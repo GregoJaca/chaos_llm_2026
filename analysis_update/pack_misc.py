@@ -16,9 +16,12 @@ for ax, n in zip(axes.flat, MODELS):
     if soft:
         z = soft[0]; a = np.median(z["dh"][:, -1, :].astype(float), axis=0)
         ax.plot(np.arange(len(a)), a, color="#d62728", lw=1.6, label="soft")
-    for mode, c, lab in [("crn", "#1f77b4", "CRN sample"), ("ind", "#2ca02c", "independent")]:
-        p = os.path.join(base, f"{mode}_T1.0", "softloop.npz")
-        if os.path.exists(p):
+    for mode, c, lab in [("crn", "#1f77b4", "CRN sample"), ("replay", "#2ca02c", "replay")]:
+        cand = [os.path.join(base, f"{mode}_T1.0", "softloop.npz"),
+                os.path.join(HERE, "results/longloop", tag.split("_")[0], "T1.0", mode, "softloop.npz"),
+                os.path.join(HERE, "results/longloop", tag, "T1.0", mode, "softloop.npz")]
+        p = next((q for q in cand if os.path.exists(q)), None)
+        if p:
             z = dict(np.load(p, allow_pickle=True))
             a = np.median(z["dh"][:, -1, :].astype(float), axis=0)
             ax.plot(np.arange(len(a)), a, color=c, lw=1.3, ls="--", label=lab)
@@ -27,7 +30,7 @@ for ax, n in zip(axes.flat, MODELS):
     ax.set_xlabel("step $t$", fontsize=7.6)
     ax.set_ylabel(r"$\|\delta h_t\|$  (median)", fontsize=7.6)
     ax.legend(fontsize=6.0); ax.grid(True, which="both", alpha=0.25)
-fig.suptitle("Soft feedback grows; sampled feedback with common random numbers stays flat", fontsize=11.2)
+fig.suptitle("Soft feedback grows; CRN and replay stay flat", fontsize=11.2)
 fig.tight_layout(rect=(0, 0, 1, 0.95))
 save(fig, "pack_sampling.png")
 

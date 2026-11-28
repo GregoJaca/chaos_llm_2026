@@ -37,7 +37,7 @@ def metrics(a):
     out["jump_frac"] = np.mean(d > np.log(2), axis=1)
     return out
 
-# ---------------------------------------------------------------- bars: M closed/replay/CRN/ind
+# ---------------------------------------------------------------- bars: M closed / CRN / replay
 fig, ax = plt.subplots(figsize=(13.0, 4.9))
 labels, series = [], []
 for n in MODELS:
@@ -45,24 +45,23 @@ for n in MODELS:
     if z is None:
         continue
     labels.append(n)
-    vals = [np.median(metrics(arr(z))["M"])]
-    vals.append(np.median(metrics(arr(zr))["M"]) if zr is not None else np.nan)
+    mC = np.median(metrics(arr(z))["M"])
+    mR = np.median(metrics(arr(zr))["M"]) if zr is not None else np.nan
     base = os.path.join(HERE, "results/softloop_sample", SAMPLE.get(n, ""))
-    for mode in ["crn", "ind"]:
-        p = os.path.join(base, f"{mode}_T1.0/softloop.npz")
-        vals.append(np.median(metrics(dict(np.load(p, allow_pickle=True))["dh"][:, -1, :].astype(float))["M"])
-                    if os.path.exists(p) else np.nan)
-    series.append(vals)
-series = np.array(series)
+    p = os.path.join(base, "crn_T1.0", "softloop.npz")
+    mCRN = (np.median(metrics(dict(np.load(p, allow_pickle=True))["dh"][:, -1, :].astype(float))["M"])
+            if os.path.exists(p) else np.nan)
+    series.append([mC, mCRN, mR])
+series = np.array(series, float)
 x = np.arange(len(labels))
-for j, (lab, c) in enumerate([("closed", "#d62728"), ("replay", "#1f77b4"),
-                              ("CRN", "#2ca02c"), ("independent", "#9467bd")]):
-    ax.bar(x + (j - 1.5) * 0.2, series[:, j], width=0.2, color=c, label=lab)
+for j, (lab, c) in enumerate([("closed (soft)", "#d62728"), ("CRN", "#2ca02c"),
+                              ("replay", "#1f77b4")]):
+    ax.bar(x + (j - 1) * 0.26, series[:, j], width=0.25, color=c, label=lab)
 ax.axhline(0, color="k", lw=0.8)
 ax.set_xticks(x); ax.set_xticklabels(labels, rotation=20, ha="right", fontsize=7.4)
 ax.set_ylabel(r"$M=\langle\log(a_t/a_1)\rangle_t$  (mean log amplification)")
-ax.set_title("Mean log amplification at $T=1$: feedback rule comparison", loc="left")
-ax.legend(fontsize=7.6, ncol=4); ax.grid(alpha=0.3, axis="y")
+ax.set_title("Mean log amplification at $T=1$: soft vs CRN vs replay", loc="left")
+ax.legend(fontsize=7.6, ncol=3); ax.grid(alpha=0.3, axis="y")
 fig.tight_layout()
 save(fig, "pack_loop_metric_M.png")
 

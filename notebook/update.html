@@ -43,7 +43,7 @@ img, table, pre, .katex-display { break-inside: avoid; page-break-inside: avoid;
 </style>
 </head><body>
 <header class="banner">
-  update.md &nbsp;&middot;&nbsp; built 2026-11-28 15:22:44 &nbsp;&middot;&nbsp;
+  update.md &nbsp;&middot;&nbsp; built 2026-11-28 15:32:16 &nbsp;&middot;&nbsp;
   <a href="update.pdf">PDF</a> &nbsp;&middot;&nbsp;
   <a href="update.md">Markdown</a> &nbsp;&middot;&nbsp;
   <a href="./">all documents</a> &nbsp;&middot;&nbsp; <a href="unified.html">unified</a> &middot; <a href="controls.html">controls</a> &middot; <a href="master.html">master</a> &middot; <a href="veto.html">veto</a> &middot; <a href="new.html">new</a> &middot; <a href="notebook.html">notebook</a>
@@ -1589,6 +1589,42 @@ and it measures something different from what $\delta h_1$ measures.</p>
 perturbation at the prompt, so $\|\delta h_t\|/r$ is the total gain from the injected
 signal, defined identically for every mode, which is why it makes the comparison
 between soft, CRN and replay fair.</p>
+<h2 id="p9-what-mamba-and-pythia-are-controlling-for-and-why-control-was-the-wrong-word">P.9 What Mamba and Pythia are controlling for (and why "control" was the wrong word)</h2>
+<p>The report calls Mamba-130m, Pythia-410m and randQwen "controls". Only the last one is
+a <strong>null</strong>; the other two are <em>trained</em> models and control for something else:</p>
+<table>
+<thead>
+<tr>
+<th>model</th>
+<th>what it isolates</th>
+<th>answer it gives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>randQwen</strong></td>
+<td>random weights, same architecture as the Qwen family</td>
+<td>the null: everything we see in trained models is absent (alignment at chance, $z=0.3$; loop gain $3.8$ nats but no saturation mechanism)</td>
+</tr>
+<tr>
+<td><strong>Mamba-130m</strong></td>
+<td><strong>no attention</strong> (state-space recurrence)</td>
+<td>the effect is not attention-specific: Mamba has the <strong>largest</strong> loop gain of all (11.3 nats) and the <strong>strongest contraction</strong> in replay (decays to 0.1 of its initial response), i.e. a contracting network with an unstable loop</td>
+</tr>
+<tr>
+<td><strong>Pythia-410m</strong></td>
+<td>a <strong>different trained family</strong> (GPT-NeoX, public corpus, no instruction tuning)</td>
+<td>the effect is not specific to Qwen/DeepSeek/Phi or to instruct tuning; Pythia shows it too, more weakly (6.4 nats, $\tau\approx330$)</td>
+</tr>
+</tbody>
+</table>
+<p>On your specific point: <strong>yes, Mamba is the "contracting network" case.</strong> In the
+replay control its response decays faster than in any transformer (to 0.09–0.1 of the
+initial value by the end of the run, versus 0.3–0.9), which is what one expects from a
+recurrent model whose Jacobian has norm below 1. That makes its <strong>11.3-nat loop gain
+the most striking single result in this project</strong>: the network contracts, and yet the
+closed loop amplifies by $10^4$. It is direct evidence that the instability is created
+by the readout→input feedback rather than by the network's own tangent dynamics.</p>
 <script src=".preview/katex/katex.min.js"></script>
 <script src=".preview/katex/contrib/auto-render.min.js"></script>
 <script>
