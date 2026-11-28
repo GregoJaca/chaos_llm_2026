@@ -73,10 +73,17 @@ fig, axes = plt.subplots(2, 4, figsize=(16.6, 7.4))
 summary = {}
 for ax, (name, tag) in zip(axes.flat, MODELS):
     drew = False
+    soft_len = None
+    for mode, c, lab in MODES:
+        if mode == "loop":
+            a0, r0, _n0 = gather_raw(tag, "loop")
+            soft_len = None if a0 is None else a0.shape[1]
     for mode, c, lab in MODES:
         a, r, n = gather_raw(tag, mode)
         if a is None:
             continue
+        if soft_len:
+            a = a[:, :soft_len]
         m = np.nanmedian(a, axis=0) / r
         lo = np.nanpercentile(a, 25, axis=0) / r
         hi = np.nanpercentile(a, 75, axis=0) / r

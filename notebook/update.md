@@ -1098,3 +1098,14 @@ recurrent model whose Jacobian has norm below 1. That makes its **11.3-nat loop 
 the most striking single result in this project**: the network contracts, and yet the
 closed loop amplifies by $10^4$. It is direct evidence that the instability is created
 by the readout→input feedback rather than by the network's own tangent dynamics.
+
+## P.10 Rotation of the amplifying subspace, for $k=1,3,10$
+
+Same idea as Fig. C3, but instead of the single top singular vector we compare the
+**top-$k$ singular subspaces** of consecutive block Jacobians, for $k=1,3,10$, and
+show the whole distribution as violins (white dot = median, bar = IQR, dashed =
+orthogonal).
+
+![Fig. P11](update_figures/pack_rotation_topk.png)
+
+**Fig. P11 — principal angle between consecutive amplifying subspaces.** Medians: $k$=1 → 88.6° (DeepSeek), 88.6° (Qwen2.5), 88.9° (Qwen3-4B), 89.0° (Qwen3.5-2B, Phi-4-mini), **87.1° (Mamba)**, **87.3° (Pythia)**, **89.3° (randQwen)**; $k$=3 → 89.1–89.6°; $k$=10 → 89.6–89.8°. **Read:** the amplifying subspace rotates by almost a right angle between consecutive blocks in every model, trained or random, and the trained models are *slightly* less rotated than the null (Mamba/Pythia by ~2°, the transformers by <1°). **Caveat on comparing $k$:** the *largest* principal angle is monotone non-decreasing in $k$ by construction (it is the worst-matched direction of a larger subspace), so the growth 88.6 → 89.7 with $k$ is not evidence of "more rotation"; the informative comparison is across models at fixed $k$. **Consequence:** a fixed direction cannot track the amplified subspace, which is why the per-block gain seen by a random perturbation is $\approx1$ (Fig. B1b) while $\sigma_{\max}\approx1.3$–$1.4$, and why the alignment excess in P.8–P.10 does not translate into extra growth (P.5).
