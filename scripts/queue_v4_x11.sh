@@ -31,13 +31,13 @@ MODEL[randqwen]=~/LLM/models--randqwen-g1.0;                         PYV[randqwe
 ORDER="ds15 qwen25 qwen34 qwen35 phi mamba pythia randqwen"
 KFOR () { case $1 in qwen34) echo 48;; phi) echo 64;; qwen35) echo 128;; *) echo 256;; esac; }
 
-sl () { # out tag temp dirs seed prompt mode loopdir
-  local out=$1 tag=$2 temp=$3 dirs=$4 seed=$5 prompt=$6 mode=$7
-  local loopdir=${8:-}
+sl () { # out tag temp dirs steps seed prompt mode loopdir
+  local out=$1 tag=$2 temp=$3 dirs=$4 steps=$5 seed=$6 prompt=$7 mode=$8
+  local loopdir=${9:-}
   [ -f "$out/softloop.npz" ] && { echo "skip $out"; return; }
   if [ "$mode" = "replay" ] && [ ! -f "$loopdir/softloop.npz" ]; then echo "no loop $out"; return; fi
   echo "=== $out T$temp K$dirs $(date)"
-  local args="--model ${MODEL[$tag]} --steps $STEPS --temp $temp --dirs $dirs --r ${RL[$tag]} \
+  local args="--model ${MODEL[$tag]} --steps $steps --temp $temp --dirs $dirs --r ${RL[$tag]} \
     --save-layers ${LL[$tag]} --dtype ${DT[$tag]} --window 4096 --seed $seed --prompt $prompt --out $out"
   if [ "$mode" = "replay" ]; then
     ${PYV[$tag]} -m chaos_llm.run_softloop $args --mode replay --replay-file "$loopdir/softloop.npz" || echo "FAILED $out"

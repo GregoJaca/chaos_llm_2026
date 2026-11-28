@@ -21,25 +21,31 @@ TAGS = {
 }
 LEGACY = {"Qwen2.5-3B": "qwen25_3b", "Qwen3-4B": "qwen3_4b", "Qwen3.5-2B": "qwen3_5",
           "Phi-4-mini": "phi4mini", "Mamba-130m": "mamba130", "Pythia-410m": "pythia410"}
-ROOTS = ["results/longloop_v3b", "results/longloop_v3", "results/longloop", "results/softloop"]
+ROOTS = ["results/longloop_v4", "results/longloop_v3b", "results/longloop_v3",
+         "results/longloop", "results/softloop"]
 
 
 def model_tags(name):
     return list(dict.fromkeys([TAGS[name]] + ([LEGACY[name]] if name in LEGACY else [])))
 
 
+SUBDIR = {"T1.0": ["T1.0", "p1"], "T2.0": ["T2.0", "T2"], "T0.5": ["T0.5"]}
+
+
 def find_dirs(tag_list, T="T1.0"):
     out = []
+    names = SUBDIR.get(T, [T])
     for root in ROOTS:
         for tag in tag_list:
-            for d in glob.glob(os.path.join(HERE, root, tag, T)):
-                if os.path.exists(os.path.join(d, "loop", "softloop.npz")) or \
-                   os.path.exists(os.path.join(d, "softloop.npz")):
-                    out.append(d)
-                # one level deeper: chunked campaigns store k1/, k2/, ...
-                for sub in glob.glob(os.path.join(d, "*")):
-                    if os.path.exists(os.path.join(sub, "loop", "softloop.npz")):
-                        out.append(sub)
+            for nm in names:
+                for d in glob.glob(os.path.join(HERE, root, tag, nm)):
+                    if os.path.exists(os.path.join(d, "loop", "softloop.npz")) or \
+                       os.path.exists(os.path.join(d, "softloop.npz")):
+                        out.append(d)
+                    # one level deeper: chunked campaigns store k1/, k2/, ...
+                    for sub in glob.glob(os.path.join(d, "*")):
+                        if os.path.exists(os.path.join(sub, "loop", "softloop.npz")):
+                            out.append(sub)
     return sorted(set(out))
 
 
@@ -120,7 +126,7 @@ def gather(name, T="T1.0", layer=-1, layer_num=None, prefer_root=None):
     stats = {r: total(v) for r, v in by_root.items()}
     # never fall back to the 600-step legacy campaign for the main curves: keep
     # roots with a horizon of at least 800 steps, then take the most directions.
-    good = {r: st for r, st in stats.items() if st[1] >= 800}
+    good = {r: st for r, st in stats.items() if st[1] >= 600}
     if not good:
         good = stats
     if prefer_root and prefer_root in good:
