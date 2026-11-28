@@ -26,7 +26,7 @@ MODELS = ["DeepSeek-1.5B", "Qwen2.5-3B", "Qwen3-4B", "Qwen3.5-2B",
 
 def mode_curve(tag, mode, layer=-1):
     """pooled per-direction curve for a feedback mode stored under longloop/<tag>/T1.0/<mode>"""
-    disk = {"loop": "loop", "crn": "crn", "ind": "ind"}[mode]
+    disk = {"loop": "loop", "crn": "crn", "replay": "replay"}[mode]
     for root in ("results/longloop_v3", "results/longloop"):
         d = os.path.join(HERE, root, tag, "T1.0", disk)
         if not os.path.isdir(d):
@@ -51,8 +51,8 @@ for ax, name in zip(axes.flat, MODELS):
     tag = TAGS[name]
     drew = False
     for mode, c, ls, lab in [("loop", "#d62728", "-", "soft (mean)"),
-                             ("crn", "#1f77b4", "--", "CRN (same draw)"),
-                             ("ind", "#2ca02c", ":", "independent")]:
+                             ("crn", "#1f77b4", "--", "CRN (shared token)"),
+                             ("replay", "#2ca02c", ":", "replay (frozen orbit)")]:
         a = mode_curve(tag, mode)
         if a is None:
             continue
@@ -82,7 +82,7 @@ fig, ax = plt.subplots(figsize=(11.0, 4.6))
 names = list(rows)
 x = np.arange(len(names))
 series = [("loop", "#d62728", "soft (mean)"), ("crn", "#1f77b4", "CRN"),
-          ("ind", "#2ca02c", "independent")]
+          ("replay", "#2ca02c", "replay")]
 for j, (mode, c, lab) in enumerate(series):
     vals = [rows[n].get(mode, {}).get("growth", np.nan) for n in names]
     ax.bar(x + (j - 1) * 0.26, vals, width=0.25, color=c, label=lab)

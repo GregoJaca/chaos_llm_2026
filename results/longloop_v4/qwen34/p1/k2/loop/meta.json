@@ -1,0 +1,21 @@
+{
+  "model": "/u0/grego/LLM/models--Qwen--Qwen3-4B-Instruct-2507",
+  "prompt_len": 64,
+  "steps": 600,
+  "temp": 1.0,
+  "mode": "loop",
+  "feedback": "soft",
+  "window": 4096,
+  "dirs": 48,
+  "r": 0.03,
+  "seed": 6002,
+  "sample_seed": 7,
+  "layers": [
+    9,
+    18,
+    27,
+    35
+  ],
+  "tied": true,
+  "wall_s": 447.7
+}

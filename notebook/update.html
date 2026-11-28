@@ -43,7 +43,7 @@ img, table, pre, .katex-display { break-inside: avoid; page-break-inside: avoid;
 </style>
 </head><body>
 <header class="banner">
-  update.md &nbsp;&middot;&nbsp; built 2026-11-28 13:42:07 &nbsp;&middot;&nbsp;
+  update.md &nbsp;&middot;&nbsp; built 2026-11-28 15:22:44 &nbsp;&middot;&nbsp;
   <a href="update.pdf">PDF</a> &nbsp;&middot;&nbsp;
   <a href="update.md">Markdown</a> &nbsp;&middot;&nbsp;
   <a href="./">all documents</a> &nbsp;&middot;&nbsp; <a href="unified.html">unified</a> &middot; <a href="controls.html">controls</a> &middot; <a href="master.html">master</a> &middot; <a href="veto.html">veto</a> &middot; <a href="new.html">new</a> &middot; <a href="notebook.html">notebook</a>
@@ -1434,6 +1434,161 @@ vectors, so the significance is a $z$-score over 264–3264 samples.</p>
 <p><strong>Fig. P5 — does that alignment buy anything?</strong> (a) Spearman $\rho$ between the alignment at layer $\ell$ and the growth $\|\delta h_{\ell+1}\|/\|\delta h_\ell\|$ through the next block, per model and per $k$; the permutation test shuffles alignment <em>within each layer</em>, 400 permutations. $\rho$ is between $-0.21$ and $+0.19$ with <strong>mixed signs</strong> — there is no consistent relation. (b) $\sigma_2/\sigma_1$ of the block Jacobian per layer: it is <strong>0.9–1.0</strong> everywhere except block 0 of Mamba. The block Jacobians are nearly degenerate over their top singular values.</p>
 <p><strong>The answer to your question.</strong> A random perturbation placed in the residual stream <em>is</em> slightly more aligned with the expanding subspace than chance — 1.3–1.9× for the transformer LLMs, ~3× for Mamba/Pythia, exactly 1.0 for the random control — and the effect is statistically overwhelming ($z$ up to 130). <strong>But it does not align progressively, and the alignment does not predict growth</strong>, because there is no single expanding direction to align with: $\sigma_1\approx\sigma_2\approx\dots\approx\sigma_{10}$ within each block. The per-block gain of a fixed vector is therefore $\approx1$, the per-block $\sigma_{\max}\approx1.3$–$1.4$ is only reachable by a direction tailored to that block, and the perturbation never becomes that direction. This closes the loop with §B: the <em>absolute</em> growth of $\delta h$ is not the perturbation climbing the singular spectrum; it is carried by the state's own growth, and the <em>relative</em> growth stays near 1.</p>
 <p><strong>Caveat.</strong> The alignment is measured against the <em>left</em> singular subspace of the block Jacobian at the reference state, i.e. the directions that block amplifies. A different (equally defensible) choice is the subspace that maximizes the <em>next-layer</em> growth after the residual connection; the two coincide only in the linearised picture. The result that alignment does not predict growth is robust to the $k$ chosen (1, 3, 10) and to the model.</p>
+<h2 id="p6-crn-and-replay-audited-the-independent-series-replaced-absolute-r-figures">P.6 CRN and replay audited; the <code>independent</code> series replaced; absolute (÷r) figures</h2>
+<p><strong>Audit of CRN and replay.</strong> I ran the same checks that exposed the <code>independent</code>
+artefact. Two independent diagnostics: (i) is the <em>input</em> what the mode claims,
+(ii) how large is the distance <em>at the first step</em>, where a "jump" would hide.</p>
+<table>
+<thead>
+<tr>
+<th>model</th>
+<th>mode</th>
+<th>inputs</th>
+<th><code>||dh_1||/||h_1||</code></th>
+<th><code>||dh_1||/r</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DeepSeek-1.5B</td>
+<td>loop</td>
+<td>own soft embedding</td>
+<td>1.0e-3</td>
+<td>15</td>
+</tr>
+<tr>
+<td></td>
+<td>replay</td>
+<td>recorded orbit (= loop's <code>e_ref</code>, bit-identical)</td>
+<td>2e-4</td>
+<td>3.6</td>
+</tr>
+<tr>
+<td></td>
+<td>CRN</td>
+<td>one token, identical for all rows (0 mismatches)</td>
+<td>2e-4</td>
+<td>2.8</td>
+</tr>
+<tr>
+<td></td>
+<td><em>independent</em></td>
+<td>own token per row (88% differ)</td>
+<td><strong>0.74</strong></td>
+<td><strong>12 064</strong></td>
+</tr>
+<tr>
+<td>Mamba-130m</td>
+<td>loop</td>
+<td></td>
+<td>4e-4</td>
+<td>1.6</td>
+</tr>
+<tr>
+<td></td>
+<td>replay</td>
+<td></td>
+<td>3e-4</td>
+<td>1.2</td>
+</tr>
+<tr>
+<td></td>
+<td>CRN</td>
+<td></td>
+<td>5e-5</td>
+<td>0.1</td>
+</tr>
+<tr>
+<td></td>
+<td><em>independent</em></td>
+<td></td>
+<td><strong>2.4</strong></td>
+<td><strong>20 622</strong></td>
+</tr>
+<tr>
+<td>randQwen</td>
+<td>loop</td>
+<td></td>
+<td>1.0e-2</td>
+<td>51</td>
+</tr>
+<tr>
+<td></td>
+<td>replay</td>
+<td></td>
+<td>1.0e-2</td>
+<td>51</td>
+</tr>
+<tr>
+<td></td>
+<td>CRN</td>
+<td></td>
+<td>1.0e-2</td>
+<td>49</td>
+</tr>
+<tr>
+<td></td>
+<td><em>independent</em></td>
+<td></td>
+<td><strong>1.0</strong></td>
+<td><strong>5 231</strong></td>
+</tr>
+</tbody>
+</table>
+<p>(The full table is <code>analysis_update/audit_modes.py</code>; it covers 7 models.)</p>
+<p><strong>Conclusion: no similar bug in CRN or replay.</strong> (i) replay's recorded orbit is
+<strong>bit-identical</strong> to the loop's <code>e_ref</code> in every pair (that is the definition of a
+matched pair, and it is what makes the ratio meaningful); CRN feeds one token,
+identical across rows, in all runs (0 mismatches), and that token is drawn from the
+<em>reference</em> distribution (it equals the reference argmax 29–80% of the time — the
+rest are plausible samples from the same distribution, not from another row's).
+(ii) Both start at $10^{-4}$–$10^{-2}$ of the state norm, the same order as the loop
+— they do <strong>not</strong> jump at $t=1$. Only <code>independent</code> starts at 0.17–2.4 (i.e. the
+same size as the state itself), which is exactly the artefact you spotted: its
+first token flip is already a full "different text" distance.</p>
+<p>Because of that, <strong>the <code>independent</code> series is removed from the figures that had it</strong>
+(F5/F5b and the flip figure P3), and those figures now show <strong>soft, CRN and replay</strong>.
+The figures that were already closed-loop vs replay are untouched.</p>
+<p><strong>Absolute gain instead of <code>||dh_t||/||dh_1||</code>.</strong> Dividing by the value at $t=1$
+forces every curve through 1 and hides how much perturbation each mode needed to get
+where it is. The new figures divide by the <em>perturbation radius</em> $r$ instead, so they
+show the actual gain per unit of injected perturbation, and the three modes are on
+one absolute scale.</p>
+<p><img alt="Fig. P6" src="update_figures/pack_loop_rnorm.png" /></p>
+<p><strong>Fig. P6 — absolute gain $\|\delta h_t\|/r$: soft vs CRN vs replay.</strong> Same data as F5, no normalisation by $t=1$; median over directions, band = IQR. <strong>Read:</strong> soft feedback reaches $10^3$–$10^4\,r$; replay and CRN stay at $10^{-1}$–$10^{2}\,r$ and decay. So the difference between mean feedback and any hard-token rule is <strong>2–3 orders of magnitude in absolute terms</strong>, not a normalisation effect. Note the different curve lengths: the newest 600-step runs are the replays with the most directions, the 3000-step ones are CRN; the shapes are what matters here.</p>
+<p><img alt="Fig. P7" src="update_figures/pack_loop_rnorm_bars.png" /></p>
+<p><strong>Fig. P7 — end-of-run absolute gain, one bar per model and mode.</strong> Soft $4\times10^2$–$1.5\times10^4\,r$; replay $0.1$–$90\,r$; CRN $0$–$20\,r$. The ordering is the same as in every other loop figure, now with a physically meaningful unit: a perturbation of norm $r=0.03$ ends up at $\sim10^2$–$10^4$ times its own size, but only if the feedback is the mean.</p>
+<h2 id="p7-violin-plots-of-the-alignment-as-requested">P.7 Violin plots of the alignment (as requested)</h2>
+<p>Same data as P.5, raw values, one figure per $k$. White dot = median, bar = IQR,
+black × = the chance level $\sqrt{k/D}$ for that model's hidden size (the analogue of
+the $90^\circ$ line in the angle figure).</p>
+<p><img alt="Fig. P8" src="update_figures/pack_align_violin_k1.png" /></p>
+<p><strong>Fig. P8 — $k$=1.</strong> Median alignment: 0.026 (DeepSeek), 0.023 (Qwen2.5), 0.022 (Qwen3-4B), 0.018 (Qwen3.5-2B), 0.019 (Phi-4-mini), 0.066 (Mamba), 0.040 (Pythia), 0.017 (randQwen). Chance: 0.026, 0.022, 0.020, 0.022, 0.018, 0.036, 0.031, 0.026. <strong>Read:</strong> the dot sits just above the × for the transformer LLMs, clearly above for Mamba (whose chance is also higher because $D$=768), and <strong>on the × for the random control</strong>. The Pythia tail up to 0.8 is block 0.</p>
+<p><img alt="Fig. P9" src="update_figures/pack_align_violin_k3.png" /></p>
+<p><strong>Fig. P9 — $k$=3.</strong> Medians 0.054, 0.052, 0.047, 0.044, 0.040, 0.142, 0.078, 0.040; chance 0.044, 0.038, 0.034, 0.038, 0.031, 0.062, 0.054, 0.044. The same ordering, the gap over chance is a little larger.</p>
+<p><img alt="Fig. P10" src="update_figures/pack_align_violin_k10.png" /></p>
+<p><strong>Fig. P10 — $k$=10</strong> (only the models whose probe used $k\ge10$, i.e. the 32-direction runs on the 3B–4B models and Mamba). Medians 0.102, 0.086, 0.075, 0.246; chance 0.070, 0.061, 0.056, 0.111. <strong>Read:</strong> the excess over chance is roughly constant in $k$ (ratio 1.5–2.2), i.e. the perturbation is <em>uniformly</em> slightly favoured inside the expanding subspace rather than concentrated in its first direction.</p>
+<h2 id="p8-on-dividing-the-loop-response-by-math722-instead-of-math723">P.8 On dividing the loop response by $\delta h_0$ instead of $\delta h_1$</h2>
+<p>Short answer: <strong>it is viable for the loop and impossible for replay/teacher forcing</strong>,
+and it measures something different from what $\delta h_1$ measures.</p>
+<ul>
+<li>In teacher forcing and replay the perturbation at layer 0 of a <em>generated</em> position
+  is <strong>exactly zero</strong> (the embedding is a vocabulary lookup; measured: all entries of
+  <code>dh_norm</code> at layer 0 are 0.0 for every direction, radius and token). So
+  $\|\delta h_t\|/\|\delta h_0\|$ is $0/0$; $\delta h_1$ is the first layer where the
+  perturbation exists.</li>
+<li>In the closed loop the input of step $t$ is a mixture of the <em>perturbed</em>
+  distribution, so $\delta h_0(t)>0$: the loop can be normalised by its own input.
+  That quantity, $\|\delta h_L(t)\|/\|\delta e(t)\|$, is the <strong>network gain of one
+  step</strong> (input embedding → output state), not the accumulated feedback gain. It is
+  worth having, and the layer-0 runs that save layer 0 (<code>--save-layers 0,...</code>) are in
+  the queue; the figure will be added when they land. It will be a <em>new</em> figure, and
+  the existing ones stay as they are.</li>
+</ul>
+<p>The $\div r$ version in P.6 is the intermediate choice: $r$ is the injected
+perturbation at the prompt, so $\|\delta h_t\|/r$ is the total gain from the injected
+signal, defined identically for every mode, which is why it makes the comparison
+between soft, CRN and replay fair.</p>
 <script src=".preview/katex/katex.min.js"></script>
 <script src=".preview/katex/contrib/auto-render.min.js"></script>
 <script>

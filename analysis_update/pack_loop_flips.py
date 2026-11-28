@@ -23,8 +23,8 @@ from matplotlib.lines import Line2D
 MODELS = [("DeepSeek-1.5B", "ds15"), ("Qwen2.5-3B", "qwen25"), ("Qwen3-4B", "qwen34"),
           ("Phi-4-mini", "phi"), ("Mamba-130m", "mamba"), ("Pythia-410m", "pythia"),
           ("randQwen", "randqwen")]
-MODES = [("loop", "#d62728", "soft loop (mean)"), ("replay", "#1f77b4", "replay"),
-         ("crn", "#2ca02c", "CRN (shared token)"), ("ind", "#9467bd", "independent")]
+MODES = [("loop", "#d62728", "soft loop (mean)"), ("crn", "#2ca02c", "CRN (shared token)"),
+         ("replay", "#1f77b4", "replay (frozen orbit)")]
 
 
 def load(tag, mode):
