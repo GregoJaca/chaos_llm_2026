@@ -43,7 +43,7 @@ img, table, pre, .katex-display { break-inside: avoid; page-break-inside: avoid;
 </style>
 </head><body>
 <header class="banner">
-  update.md &nbsp;&middot;&nbsp; built 2026-11-27 21:06:26 &nbsp;&middot;&nbsp;
+  update.md &nbsp;&middot;&nbsp; built 2026-11-28 12:56:19 &nbsp;&middot;&nbsp;
   <a href="update.pdf">PDF</a> &nbsp;&middot;&nbsp;
   <a href="update.md">Markdown</a> &nbsp;&middot;&nbsp;
   <a href="./">all documents</a> &nbsp;&middot;&nbsp; <a href="unified.html">unified</a> &middot; <a href="controls.html">controls</a> &middot; <a href="master.html">master</a> &middot; <a href="veto.html">veto</a> &middot; <a href="new.html">new</a> &middot; <a href="notebook.html">notebook</a>
@@ -1272,6 +1272,92 @@ F2-F21 above.</p>
 <li>The small-model free-run flip fractions use 20 directions and sparse perturbations; the Wilson bands are wide.</li>
 <li>The closed-loop metrics are horizon-dependent; we report the run length and the integrated quantity $M$, not a unique Lyapunov exponent.</li>
 </ul>
+<hr />
+<h1 id="p-addendum-28-nov">P. Addendum (28 Nov)</h1>
+<p>Everything below is new: either a figure that was generated but never inserted, a
+methodological detail that was not explained well enough, or a correction. The
+sections above are left as they were, except for figure files that were recomputed
+in place.</p>
+<h2 id="p1-attention-for-every-model-the-figures-you-could-not-find">P.1 Attention for every model (the figures you could not find)</h2>
+<p>They were generated but never referenced, so they were missing from the PDF. Here
+they are, at the end as requested.</p>
+<p><img alt="Fig. P1" src="update_figures/pack_attention_layers.png" /></p>
+<p><strong>Fig. P1 — prompt-attention mass, every saved layer, one panel per model ($W$=100).</strong> y-axis: fraction of the attention at generated position $t$ that lands on prompt tokens, per layer. <strong>Read:</strong> the mass stays near 1 until $t\approx W-P$ and then drops to 0 at the window edge; the deepest layer stays highest and the earliest drops first. The random control is the flat one. <strong>Why it is not very interesting:</strong> (i) only four models had data when this was made, (ii) the shape is dominated by the mask (it <em>must</em> go to zero when the last prompt token leaves the window), and (iii) the layer ordering is the same as every other layer-resolved figure. The v4 campaign is filling in the missing models; the file will update itself.</p>
+<p><img alt="Fig. P2" src="update_figures/pack_attention_collapse.png" /></p>
+<p><strong>Fig. P2 — the same data against $t/W$.</strong> (a) DeepSeek at four windows: the curves <strong>collapse</strong> onto one line once the axis is normalised by the window, which is the non-trivial part (it says the model's own attention decay is scale-free in the window). (b) all models with data, last layer. (c) best fit of three candidates. <strong>Fit:</strong> a stretched exponential $A\exp(-(t/(Wx_0))^\beta)+c$ wins for every trained model, with $\beta=1.7$ (DeepSeek), $2.9$ (Qwen2.5), $6.8$ (Phi-4-mini) — i.e. the prompt is held and then dropped sharply — while the random control has $\beta=0.74$, a smooth decay. Full numbers in <code>pack_attention_fits.json</code>.</p>
+<h2 id="p2-what-crn-and-independent-sampling-actually-are-method-details">P.2 What CRN and independent sampling actually are (method details)</h2>
+<p>You asked for the exact recipe and for a bug check. Here it is.</p>
+<p><strong>Setup.</strong> Each run is a batch of $K+1$ sequences processed in parallel:</p>
+<ul>
+<li><strong>row 0</strong> is the <em>reference</em>: the prompt embeddings are unperturbed;</li>
+<li><strong>rows $1\ldots K$</strong> are $K$ perturbation directions: identical prompt, with a different sparse perturbation of total norm $r$ added to the prompt embeddings.</li>
+</ul>
+<p>A <strong>step</strong> is one generated position (one forward pass). There is no "row = layer" anywhere.</p>
+<pre><code>E = embed(prompt)                      # (P, d)
+E[1:] += r * direction_k               # perturb only rows 1..K
+for t in 0..T-1:
+    z = model(history)[:, -1, :]       # (K+1, V) logits
+    p = softmax(z / T)                 # T = 1.0 in every run here; never 0
+    fed[t+1] = RULE(p, t)              # &lt;-- the only difference between modes
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>mode</th>
+<th>RULE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>soft (closed loop)</td>
+<td>$e_k=\sum_v p_k(v)E_v$ — row $k$ feeds <strong>its own expected embedding</strong></td>
+</tr>
+<tr>
+<td>replay</td>
+<td>$e_k=e_{\rm ref}[t]$ — the reference row's recorded input (feedback removed)</td>
+</tr>
+<tr>
+<td>CRN</td>
+<td>draw <strong>one</strong> token $v^\*$ from $p_0$ (the <em>reference</em> row) and feed $E_{v^\*}$ to <strong>every</strong> row</td>
+</tr>
+<tr>
+<td>independent</td>
+<td>each row draws its own $v_k\sim p_k$ and feeds $E_{v_k}$</td>
+</tr>
+<tr>
+<td>teacher forcing (A1)</td>
+<td>pre-recorded greedy token ids, identical for all rows</td>
+</tr>
+</tbody>
+</table>
+<p>So: <strong>CRN is not soft</strong> — it feeds a hard one-hot token, and that token is chosen once, from the reference distribution. <strong>Independent is ordinary sampled generation</strong> at the same $T=1$.</p>
+<p><strong>How $\delta h$ is measured.</strong> $\delta h_t^{(\ell)}=\|h^{(\ell)}_{\rm pert}(t)-h^{(\ell)}_{\rm ref}(t)\|_2$: Euclidean norm of the difference between the perturbed row's hidden state and the reference row's hidden state <strong>at the same layer and the same generated position</strong>. It is not a distance between different positions or different layers. Plots use $\|\delta h_t\|/\|\delta h_1\|$ (ratio to the same row's value at $t=1$) or $\|\delta h_t\|/\|h_t\|$ (relative to the state), and for the loop $a_{\rm closed}/a_{\rm replay}$ is taken <strong>per direction</strong> and only then summarised.</p>
+<p><strong>Your puzzle: why doesn't sampled generation explode?</strong> It does — at the token level — and the metric was hiding it. The new figure separates the two kinds of divergence.</p>
+<p><img alt="Fig. P3" src="update_figures/pack_loop_flips.png" /></p>
+<p><strong>Fig. P3 — discrete vs continuous divergence, all four feedback rules, $T=1$, 3000 steps.</strong> (a) fraction of generated positions where a row's greedy token differs from the reference row's greedy token; (b) the two divergence measures against each other; (c) <strong>absolute</strong> $\|\delta h_t\|$, median over rows, on a log scale. <strong>Read:</strong>
+* <strong>independent</strong>: <strong>95–100% of tokens differ from the reference from $t=0$</strong> — the trajectories do diverge fully, exactly as you expected — and the absolute distance jumps immediately to $10^2$–$10^3$. What does <em>not</em> grow is the <em>ratio</em> $\|\delta h_t\|/\|\delta h_1\|$, because $\|\delta h_1\|$ is already that large: the first token flip happened at $t=0$, so normalising by $t=1$ absorbs the entire jump and leaves a flat curve at $O(1)$. That is a normalisation artefact of the ratio, not a physics statement.
+* <strong>replay and CRN</strong>: 0% flips (replay by construction; CRN because every row receives the same sampled token), and the distance <em>decays</em> to $10^{-3}$–$10^{-1}$.
+* <strong>soft loop</strong>: 29–98% flips and the distance grows continuously from $10^{-2}$ to $10^2$–$10^3$ over ~100 steps.</p>
+<p>So the correct comparison is the <strong>absolute</strong> one (panel c): independent sampling and the soft loop end up at the same order of magnitude, but independent sampling <em>arrives there in one step</em> (a token judgement call), while the soft loop <em>climbs there continuously</em> from a 0.03-norm perturbation. The "instability" claim is about the climb, not about the final distance. This is also why the earlier statement "independent stays at $O(1)$" was misleading: it is $O(1)$ <em>relative to its own first step</em>, and $10^2$–$10^3$ in absolute units.</p>
+<p><strong>Bug check.</strong> I verified: CRN has exactly 0 token mismatches; replay has 0; independent has 95–100%; the reference row is unperturbed in every run; the same <code>--seed</code> gives the same probe directions in loop and replay; the loop and the replay of a pair share the recorded orbit. No bug: the sampled runs really do diverge, and the figure now shows it in absolute units.</p>
+<p><strong>Do we compare with non-looped generation?</strong> Yes — the whole D series is teacher-forced (A1), and "replay" is its soft-token analogue. They are the non-looped baselines.</p>
+<h2 id="p3-the-sliding-window-law-how-much-evidence-and-against-controls">P.3 The sliding-window law: how much evidence, and against controls</h2>
+<p>Short answer: <strong>the flush time is a mask identity, and it was verified exactly wherever it was measurable; it is not a statistical law that could fail for some model.</strong> The long version:</p>
+<ul>
+<li><strong>Derivation.</strong> A generated token's input embedding is unperturbed (layer 0, exactly zero). The perturbation can only reach position $t$ through attention over <em>earlier</em> positions that are (i) perturbed and (ii) still inside the mask. The perturbed prompt positions end at $p_{\rm last}$, so layer 1 loses the signal when the window no longer contains any of them: $t^*_1=W-P+p_{\rm last}$. Repeating the argument one layer up gives $t^*_\ell=t^*_1+(\ell-1)(W-1)$: each layer needs a <em>full window</em> of memory because the perturbation at layer $\ell$ can be carried by the previous token's layer $\ell-1$ state.</li>
+<li><strong>What was tested.</strong> (i) DeepSeek-1.5B, <strong>106 windows</strong> $W=60$–$265$, 7 layers, 200 tokens: residual exactly 0 to the token (E1); (ii) Qwen3-4B and Phi-4-mini, 4 windows × 11 layers, same law with their own $p_{\rm last}$ (E1b); (iii) <strong>five</strong> small models at $W=100$ with 8 layers each (E5), where the staircase lands on the predicted $t^*_\ell$; (iv) a $W$=4096 control where no staircase exists inside the run.</li>
+<li><strong>What is running now.</strong> The v4 campaign is generating the same all-layer $W$=100 / $W$=4096 pairs for the three controls (Mamba, Pythia, random transformer) and for the remaining models, 400 tokens each, so the control comparison will be complete rather than partial.</li>
+<li><strong>Why it was hard to see in some models.</strong> The staircase is visible only while the response is above the numerical floor. DeepSeek-1.5B and Phi-4-mini keep a large enough response for layers 1–3 to be visible; in the other small models the layer-1 response has already decayed to the floor by $t\approx 100$, so layers 2 and 3 flush into noise. The 14B runs used no window ($W$=4096/0), so they show token-to-token stripes instead of steps. None of that contradicts the law; it is a dynamic-range issue.</li>
+<li><strong>What would falsify it.</strong> A model whose response at layer 1 stays nonzero after <em>every</em> perturbed prompt position has left the window. We have never seen that; if it happened it would mean the perturbation is carried by the unperturbed generated tokens, which cannot happen in a pure feed-forward pass over a fixed token stream.</li>
+</ul>
+<h2 id="p4-corrections-to-earlier-text">P.4 Corrections to earlier text</h2>
+<ol>
+<li><strong>Rotation and the fixed direction (Fig. C3 and the <code>explanation2.md</code> comment).</strong> My sentence "trained models rotate less than random, and the consequence is that a fixed vector cannot follow the rotating optimal direction" was backwards in its logic. Correct version: <strong>less rotation makes it easier</strong> for a fixed vector to follow; trained models (78–87°) do rotate <em>less</em> than the random control (89°), so a fixed direction retains slightly <em>more</em> of the per-block gain in trained models. The reason a fixed vector still does not see the per-block $\sigma_{\max}$ is that even 78° is nearly orthogonal — most of the alignment is lost at every block, trained or not. Rotation is therefore a <em>second-order</em> effect here, not the explanation of the limited growth; the limited growth is simply that $\|J_\ell v\|\approx1$ for a random $v$ (Fig. B1b). The correct quantitative statement is the ratio between the gain of a fixed direction and $\sigma_{\max}$, which is what B1b/B1c show.</li>
+<li><strong>Fig. F0d from the previous revision</strong> (the first per-model log-log loop figure) is restored in the appendix below, as requested.</li>
+<li><strong>Figure numbering changed</strong> between revisions (F9 → F12 etc.). I have not reverted it, and from now on new material goes at the end.</li>
+</ol>
+<p><img alt="Old F0d" src="update_figures/pack_loop_loglog_ds15.png" /></p>
+<p><strong>Old F0d (restored) — the first log–log closed-vs-replay figure for DeepSeek-1.5B.</strong> 3000 steps, 8 directions, no smoothing of the percentiles. Superseded by <strong>F2b</strong> (<code>pack_loop_ds15.png</code>, 128 directions, per-direction ratio, zero-offset fit), but kept here because you asked for it back.</p>
 <script src=".preview/katex/katex.min.js"></script>
 <script src=".preview/katex/contrib/auto-render.min.js"></script>
 <script>

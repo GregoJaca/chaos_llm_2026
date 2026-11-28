@@ -60,14 +60,12 @@ for ax, (n, z) in zip(np.atleast_1d(axes), D.items()):
     ax2 = ax.twinx()
     mm = roll(m, 21)
     ax2.plot(t, mm, color="#1f77b4", lw=1.0, label="margin $m_t$ (ref)")
-    ax2.fill_between(t, 0, 1.0, where=(mm < 1.0), color="#2ca02c", alpha=0.18, lw=0,
-                     transform=ax2.get_xaxis_transform(), step=None)
     ax2.axhline(1.0, color="k", ls=":", lw=0.7)
     ax2.set_yscale("log")
     ax2.set_ylabel(r"$m_t$", fontsize=7.6, color="#1f77b4")
     ax2.tick_params(axis="y", labelsize=7, colors="#1f77b4")
     frac = float(np.mean(m < 1.0))
-    ax.set_title(f"{n}   —   live-gate fraction {100*frac:.0f}%   (green = $m_t<1$, growth on)",
+    ax.set_title(f"{n}   —   fraction of steps with $m_t<1$: {100*frac:.0f}%",
                  loc="left", fontsize=8.6)
     ax.set_xlim(0, len(a) - 1)
 fig.tight_layout()

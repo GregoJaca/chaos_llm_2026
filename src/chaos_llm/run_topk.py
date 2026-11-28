@@ -106,6 +106,8 @@ def main():
     k = args.k
     sig = np.zeros((len(toks), nL, k), np.float32)
     align = np.zeros((len(toks), nL, K, k), np.float32)   # fraction captured by top-k
+    norms = np.zeros((len(toks), nL, K), np.float32)      # ||delta h_l|| per direction
+    hnorm = np.zeros((len(toks), nL), np.float32)         # ||h_l|| (reference)
     theta = np.zeros((len(toks), max(nL - 1, 0), 3), np.float32)  # for kk = 1,3,10
     t0 = time.time()
 
@@ -133,8 +135,13 @@ def main():
                     v = dy[0, t] if dy.dim() == 3 else dy[t]
                     Z.append(v.float())
                 Z = torch.stack(Z, dim=1)
+                if not torch.isfinite(Z).all():
+                    break
                 Q, R = torch.linalg.qr(Z)
                 dg = torch.abs(torch.diag(R))
+            if not torch.isfinite(Q).all() or not torch.isfinite(dg).all():
+                bases.append(None)
+                continue
             sig[ti, l] = dg.detach().cpu().numpy()[:k]
             Qc = Q.detach()                      # (D,k) orthonormal basis
             bases.append(Qc)
@@ -142,6 +149,7 @@ def main():
             for dd in range(K):
                 delta = (Hp[l][dd, t] - H[l][0, t]).float()
                 nrm = delta.norm()
+                norms[ti, l, dd] = float(nrm)
                 if nrm <= 0:
                     continue
                 for kk in (1, 3, 10):
@@ -150,21 +158,29 @@ def main():
                     B = Qc[:, :kk]
                     proj = B @ (B.T @ delta)
                     align[ti, l, dd, kk - 1] = float((proj.norm() / (nrm + 1e-30)).item())
+            hnorm[ti, l] = float(H[l][0, t].float().norm())
         # principal angles between consecutive layers' subspaces
         for l in range(nL - 1):
             A_ = bases[l]
             B_ = bases[l + 1]
+            if A_ is None or B_ is None:
+                continue
             for j, kk in enumerate((1, 3, 10)):
                 if kk > k:
                     continue
                 C = (A_[:, :kk].T @ B_[:, :kk]).cpu().numpy()
-                sv = np.linalg.svd(C, compute_uv=False)
+                if not np.all(np.isfinite(C)):
+                    continue
+                try:
+                    sv = np.linalg.svd(C, compute_uv=False)
+                except np.linalg.LinAlgError:
+                    continue
                 theta[ti, l, j] = float(np.degrees(np.arccos(np.clip(sv.min(), -1, 1))))
         print(f"token {gt} done ({time.time() - t0:.0f}s)", flush=True)
 
     np.savez(os.path.join(args.out, "topk.npz"),
-             sig=sig, align=align, theta=theta, layers=np.arange(nL), tokens=np.asarray(toks),
-             k=k, dirs=K, r=args.r)
+             sig=sig, align=align, theta=theta, norms=norms, hnorm=hnorm,
+             layers=np.arange(nL), tokens=np.asarray(toks), k=k, dirs=K, r=args.r)
     save_json(os.path.join(args.out, "meta.json"),
               dict(model=args.model, run=args.run, tokens=toks, k=k, iters=args.iters,
                    dirs=K, r=args.r, elapsed_sec=round(time.time() - t0, 1)))
