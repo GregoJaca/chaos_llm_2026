@@ -1,0 +1,13 @@
+{
+  "model": "/u0/grego/LLM/models--deepseek-ai--DeepSeek-R1-Distill-Qwen-1.5B",
+  "run": "results/rstar/deepseek/p1",
+  "tokens": [
+    16,
+    140
+  ],
+  "k": 8,
+  "iters": 8,
+  "dirs": 8,
+  "r": 0.03,
+  "elapsed_sec": 138.5
+}

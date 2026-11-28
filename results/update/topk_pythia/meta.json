@@ -1,0 +1,13 @@
+{
+  "model": "/u0/grego/LLM/models--EleutherAI--pythia-410m",
+  "run": "results/ctrl/pythia410/a1i_txt",
+  "tokens": [
+    16,
+    140
+  ],
+  "k": 8,
+  "iters": 8,
+  "dirs": 8,
+  "r": 0.1,
+  "elapsed_sec": 51.2
+}

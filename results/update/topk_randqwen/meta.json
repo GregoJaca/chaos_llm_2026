@@ -1,0 +1,13 @@
+{
+  "model": "/u0/grego/LLM/models--randqwen-g1.0",
+  "run": "results/ctrl/randqwen_g1.0/a1i_txt",
+  "tokens": [
+    16,
+    140
+  ],
+  "k": 8,
+  "iters": 8,
+  "dirs": 8,
+  "r": 0.03,
+  "elapsed_sec": 209.3
+}

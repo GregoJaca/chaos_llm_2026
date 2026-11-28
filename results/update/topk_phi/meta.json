@@ -1,0 +1,14 @@
+{
+  "model": "/u0/grego/LLM/models--microsoft--Phi-4-mini-instruct",
+  "run": "results/rstar/phi4mini/p1",
+  "tokens": [
+    16,
+    50,
+    140
+  ],
+  "k": 10,
+  "iters": 10,
+  "dirs": 32,
+  "r": 0.1,
+  "elapsed_sec": 173.5
+}

@@ -1,0 +1,14 @@
+{
+  "model": "/u0/grego/LLM/models--state-spaces--mamba-130m-hf",
+  "run": "results/ctrl/mamba130/a1i_txt",
+  "tokens": [
+    16,
+    50,
+    140
+  ],
+  "k": 10,
+  "iters": 10,
+  "dirs": 32,
+  "r": 0.03,
+  "elapsed_sec": 1971.0
+}
