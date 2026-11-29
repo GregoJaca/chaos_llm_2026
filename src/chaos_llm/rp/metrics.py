@@ -369,7 +369,7 @@ def detect_loop_onset(
     D: Optional[np.ndarray] = None,
     token_ids: Optional[np.ndarray] = None,
     min_period: int = 1,
-    max_period: int = 64,
+    max_period: int = 128,
     min_repeats: int = 3,
     min_tail_tokens: int = 24,
     state_tol: float = 0.015,

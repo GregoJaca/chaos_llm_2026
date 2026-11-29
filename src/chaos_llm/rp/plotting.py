@@ -189,7 +189,7 @@ def save_continuous_rp(
     vmax: Optional[float] = None,
     symmetric_zero: bool = False,
     dpi: int = 160,
-    figsize: Tuple[float, float] = (5.8, 5.2),
+    figsize: Tuple[float, float] = (6.1, 5.2),
     max_render_dim: int = 1000,
 ) -> None:
     """Render unthresholded distance matrix or continuous difference matrix."""
@@ -213,7 +213,7 @@ def save_continuous_rp(
 
     fig = Figure(figsize=figsize, dpi=dpi, facecolor="white")
     FigureCanvasAgg(fig)
-    fig.subplots_adjust(left=0.13, right=0.87, top=0.87, bottom=0.12)
+    fig.subplots_adjust(left=0.12, right=0.78, top=0.87, bottom=0.12)
     ax = fig.add_subplot(111)
     im = ax.imshow(
         arr,
@@ -225,10 +225,10 @@ def save_continuous_rp(
         extent=[0, m, 0, n],
         interpolation="nearest",
     )
-    cax = fig.add_axes([0.89, 0.12, 0.025, 0.75])
+    cax = fig.add_axes([0.805, 0.12, 0.028, 0.75])
     cbar = fig.colorbar(im, cax=cax)
     cbar.ax.tick_params(labelsize=8)
-    cbar.set_label(cbar_label, fontsize=8.5)
+    cbar.set_label(cbar_label, fontsize=8.5, labelpad=6)
     ax.set_xlabel(xlabel, fontsize=9.5, labelpad=4)
     ax.set_ylabel(ylabel, fontsize=9.5, labelpad=4)
     ax.tick_params(labelsize=8.5)

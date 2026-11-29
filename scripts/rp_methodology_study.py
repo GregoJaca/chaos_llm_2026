@@ -10,10 +10,14 @@ Evaluates cleanly in parallel across CPU workers:
 
 from __future__ import annotations
 
+import os
+
+for _env_var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+    os.environ.setdefault(_env_var, "1")
+
 import csv
 import glob
 import json
-import os
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -209,18 +213,18 @@ def _make_figures(out_dir: str, summary: Dict[str, Any], dist_cache: Dict[str, n
 
     ax = axes[0, 1]
     z_det = [sw[k]["z_det_vs_phase"] for k in keys]
-    auc_det = [sw[k]["auc_det_vs_phase"] for k in keys]
-    auc_lam = [sw[k]["auc_lam_vs_phase"] for k in keys]
+    auc_det_phase = [sw[k]["auc_det_vs_phase"] for k in keys]
+    auc_det_shuf = [sw[k]["auc_det_vs_shuf"] for k in keys]
     ax2 = ax.twinx()
-    l1 = ax.plot(rrs, z_det, "o-", lw=2, color="#7c3aed", label="Z-score DET (vs Phase Surr)")
-    l2 = ax2.plot(rrs, auc_det, "s--", lw=1.7, color="#059669", label="ROC AUC DET (right)")
-    l3 = ax2.plot(rrs, auc_lam, "d:", lw=1.5, color="#0284c7", label="ROC AUC LAM (right)")
+    l1 = ax.plot(rrs, z_det, "o-", lw=2, color="#7c3aed", label="Z-score DET (vs Phase Surr, left)")
+    l2 = ax2.plot(rrs, auc_det_phase, "s--", lw=1.7, color="#059669", label="ROC AUC DET (vs Phase, right)")
+    l3 = ax2.plot(rrs, auc_det_shuf, "d:", lw=1.7, color="#0284c7", label="ROC AUC DET (vs IID Shuffle, right)")
     ax.axvspan(0.03, 0.05, color="#10b981", alpha=0.14)
     ax.set_xlabel("Target Recurrence Rate (RR)"); ax.set_ylabel("Z-score (Real vs Phase Surr)")
-    ax2.set_ylabel("ROC AUC"); ax2.set_ylim(0.5, 1.03)
+    ax2.set_ylabel("ROC AUC"); ax2.set_ylim(0.5, 1.04)
     ax.set_title("B. Statistical Separability vs Target RR"); ax.grid(alpha=0.3)
     lines = l1 + l2 + l3
-    ax.legend(lines, [l.get_label() for l in lines], fontsize=7.5, loc="lower right")
+    ax.legend(lines, [l.get_label() for l in lines], fontsize=7.4, loc="upper right", framealpha=0.92)
 
     ax = axes[1, 0]
     ax.plot(rrs, [sw[k]["spearman_det_vs_rr05"] for k in keys], "o-", lw=2, color="#111827", label="Spearman(DET vs RR=0.05)")
@@ -300,19 +304,22 @@ def _make_figures(out_dir: str, summary: Dict[str, Any], dist_cache: Dict[str, n
         fig3.tight_layout(rect=[0, 0, 1, 0.92])
         fig3.savefig(os.path.join(out_dir, fname), dpi=170)
 
-    fig5 = Figure(figsize=(11.5, 4.0), dpi=180, facecolor="white")
+    fig5 = Figure(figsize=(11.5, 4.6), dpi=180, facecolor="white")
     FigureCanvasAgg(fig5)
+    fig5.subplots_adjust(left=0.06, right=0.98, top=0.75, bottom=0.14, wspace=0.22)
     a5 = fig5.subplots(1, 3)
-    for ax, (lname, lbl) in zip(a5, [("layer0", "Layer 0 (Token Embedding)\nExact token-repeat zeros"), ("first", "Layer 1 (First Transformer Block)\nContextualized initial state"), ("last", "Layer L (Final Block)\nDeep abstract attractor")]):
+    for idx_ax, (ax, (lname, lbl)) in enumerate(zip(a5, [("layer0", "Layer 0 (Token Embedding)\nExact token-repeat zeros"), ("first", "Layer 1 (First Transformer Block)\nContextualized initial state"), ("last", "Layer L (Final Block)\nDeep abstract attractor")])):
         k = f"dim_phi4mini_p0_{lname}"
         if k in dist_cache:
             D = dist_cache[k]
             R, info = threshold_matrix(D, target_rr=0.05, method="quantile", theiler=1)
             m = compute_rqa(R, theiler=1, symmetric=True)
             ax.imshow(R, cmap="binary", vmin=0, vmax=1, origin="lower", aspect="equal", interpolation="nearest")
-            ax.set_title(f"{lbl}\nzeros={info['frac_near_zero']*100:.2f}% | DET={m['det']:.2f} LAM={m['lam']:.2f}", fontsize=8.5)
-    fig5.suptitle("Layer Convention: Why Layer 1 Supersedes Raw Token Embeddings (Layer 0) — Phi-4-mini", fontsize=10.5, fontweight="bold")
-    fig5.tight_layout(rect=[0, 0, 1, 0.90])
+            ax.set_title(f"{lbl}\nzeros={info['frac_near_zero']*100:.2f}% | DET={m['det']:.2f} LAM={m['lam']:.2f}", fontsize=8.5, pad=6)
+            ax.set_xlabel("Token index j", fontsize=8.5)
+            if idx_ax == 0:
+                ax.set_ylabel("Token index i", fontsize=8.5)
+    fig5.suptitle("Layer Convention: Why Layer 1 Supersedes Raw Token Embeddings (Layer 0) — Phi-4-mini", fontsize=10.5, fontweight="bold", y=0.96)
     fig5.savefig(os.path.join(out_dir, "fig5_layer0_vs_layer1_vs_last.png"), dpi=180)
 
 

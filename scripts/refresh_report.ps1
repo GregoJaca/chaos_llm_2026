@@ -44,7 +44,7 @@ finally {
 if (-not $NoCommit) {
     Push-Location $repo
     git add -A
-    git -c user.name="Research Agent" -c user.email="agent@local" commit -m "Refresh report from long-campaign data"
+    git commit -m "Refresh report from long-campaign data"
     Pop-Location
 }
 Write-Host "done: notebook/update.pdf"

@@ -259,7 +259,7 @@ def _process_unit(task: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Dict[str,
                 cp = os.path.join(fl_dir, f"crp_{task['model']}__dim_p{pi}.png")
                 save_diff_rp(cmp["R_a"], cmp["R_b"], dp, title=f"{task['model']} | Last vs Layer 1 Diff-RP (dim_p{pi})", subtitle=f"Jaccard={cmp['jaccard']:.2f} DET_L={cmp['rqa_a']['det']:.2f} DET_1={cmp['rqa_b']['det']:.2f}", label_a="Last Layer only", label_b="Layer 1 only")
                 save_binary_rp(cmp["R_crp"], cp, title=f"{task['model']} | Cross-Layer CRP (Last vs Layer 1, dim_p{pi})", subtitle=f"CRP_DET={cmp['rqa_crp']['det']:.2f} sync={cmp['crp_diag_sync_frac']:.2f}", xlabel="Layer 1 Step j", ylabel="Last Layer Step i")
-                recs.append({"plot_id": f"cmp_fl_{task['model']}_p{pi}", "png_relpath": os.path.relpath(dp, suite_root).replace("\\", "/"), "category": "first_vs_last_diff", "model": task["model"], "is_control": _is_ctrl(task["model"]), "layer": "first_vs_last", "mode": "ar_greedy", "prompt": f"dim_p{pi}", "temperature": "greedy", "pert_tag": "ref", "metric": "cosine", "threshold_method": "quantile_rr0.05", "target_rr": TARGET_RR, "eps": cmp["info_a"]["eps"], "N": int(acts.shape[2]), "has_loop": False, "loop_onset": -1, "loop_period": -1, "source_file": task["rel"], **cmp["rqa_a"]})
+                recs.append({"plot_id": f"cmp_fl_{task['model']}_p{pi}", "png_relpath": os.path.relpath(dp, suite_root).replace("\\", "/"), "category": "first_vs_last_diff", "model": task["model"], "is_control": _is_ctrl(task["model"]), "layer": "first_vs_last", "mode": "ar_greedy", "prompt": f"dim_p{pi}", "temperature": "greedy", "pert_tag": "ref", "metric": "cosine", "threshold_method": "quantile_rr0.05", "target_rr": TARGET_RR, "eps": cmp["info_a"]["eps"], "N": int(acts.shape[2]), "has_loop": False, "loop_onset": -1, "loop_period": -1, "source_file": task["rel"], "jaccard": float(cmp["jaccard"]), "dist_corr": float(cmp["dist_corr"]), "crp_sync": float(cmp.get("crp_diag_sync_frac", 0.0)), **cmp["rqa_a"]})
         return recs, packs
 
     if kind == "local_single_hlast":
@@ -347,7 +347,7 @@ def _process_unit(task: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Dict[str,
             cp = os.path.join(fl_dir, f"crp_{mkey}__{task['stem']}.png")
             save_diff_rp(cmp["R_a"], cmp["R_b"], dp, title=f"{mkey} | Last vs Layer 1 Diff ({mode}, T={Tval}, {prompt})", subtitle=f"Jaccard={cmp['jaccard']:.2f} DET_L={cmp['rqa_a']['det']:.2f} DET_1={cmp['rqa_b']['det']:.2f}", label_a="Last Layer only", label_b="Layer 1 only")
             save_binary_rp(cmp["R_crp"], cp, title=f"{mkey} | Cross-Layer CRP ({mode}, T={Tval}, {prompt})", subtitle=f"CRP_DET={cmp['rqa_crp']['det']:.2f} dist_corr={cmp['dist_corr']:.2f}", xlabel="Layer 1 Step j", ylabel="Last Layer Step i")
-            recs.append({"plot_id": f"cmp_fl_{mkey}_{task['stem']}", "png_relpath": os.path.relpath(dp, suite_root).replace("\\", "/"), "category": "first_vs_last_diff", "model": mkey, "is_control": ctrl, "layer": "first_vs_last", "mode": mode, "prompt": prompt, "temperature": str(Tval), "pert_tag": "ref", "metric": "cosine", "threshold_method": "quantile_rr0.05", "target_rr": TARGET_RR, "eps": cmp["info_a"]["eps"], "N": int(XL.shape[0]), "has_loop": False, "loop_onset": -1, "loop_period": -1, "source_file": task["rel"], **cmp["rqa_a"]})
+            recs.append({"plot_id": f"cmp_fl_{mkey}_{task['stem']}", "png_relpath": os.path.relpath(dp, suite_root).replace("\\", "/"), "category": "first_vs_last_diff", "model": mkey, "is_control": ctrl, "layer": "first_vs_last", "mode": mode, "prompt": prompt, "temperature": str(Tval), "pert_tag": "ref", "metric": "cosine", "threshold_method": "quantile_rr0.05", "target_rr": TARGET_RR, "eps": cmp["info_a"]["eps"], "N": int(XL.shape[0]), "has_loop": False, "loop_onset": -1, "loop_period": -1, "source_file": task["rel"], "jaccard": float(cmp["jaccard"]), "dist_corr": float(cmp["dist_corr"]), "crp_sync": float(cmp.get("crp_diag_sync_frac", 0.0)), **cmp["rqa_a"]})
         if "h_layer0" in d and task.get("creative", False):
             s0, _, _ = _emit_single_layer_rp(
                 d["h_layer0"][:2000], out_dir=os.path.join(suite_root, "01_first_layer", "legacy_pecs_layer0"),
@@ -390,7 +390,7 @@ def _process_unit(task: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Dict[str,
                 p_crp = os.path.join(pdir, f"tf_crp_{mkey}.png")
                 save_diff_rp(cmp["R_a"], cmp["R_b"], p_diff, title=f"{mkey} | TF Perturbed (r={float(radii[hi]):.2g}) vs Ref | Layer {lname}", subtitle=f"Jaccard={cmp['jaccard']:.2f} dist_corr={cmp['dist_corr']:.2f}", label_a="TF Perturbed only", label_b="TF Ref only")
                 save_binary_rp(cmp["R_crp"], p_crp, title=f"{mkey} | TF Cross-RP (Pert vs Ref) | Layer {lname}", subtitle=f"sync={cmp['crp_diag_sync_frac']:.2f} div@{cmp['crp_diag_first_div']}")
-                recs.append({"plot_id": f"tf_pu_{mkey}_{lname}", "png_relpath": os.path.relpath(p_diff, suite_root).replace("\\", "/"), "category": "perturbed_vs_unperturbed", "model": mkey, "is_control": ctrl, "layer": lname, "mode": "teacher_forced", "prompt": "longtf", "temperature": "greedy", "pert_tag": "pert_vs_ref", "metric": "cosine", "threshold_method": "quantile_rr0.05", "target_rr": TARGET_RR, "eps": cmp["info_a"]["eps"], "N": int(arr.shape[1]), "has_loop": False, "loop_onset": -1, "loop_period": -1, "source_file": task["rel"], **cmp["rqa_a"]})
+                recs.append({"plot_id": f"tf_pu_{mkey}_{lname}", "png_relpath": os.path.relpath(p_diff, suite_root).replace("\\", "/"), "category": "perturbed_vs_unperturbed", "model": mkey, "is_control": ctrl, "layer": lname, "mode": "teacher_forced", "prompt": "longtf", "temperature": "greedy", "pert_tag": "pert_vs_ref", "metric": "cosine", "threshold_method": "quantile_rr0.05", "target_rr": TARGET_RR, "eps": cmp["info_a"]["eps"], "N": int(arr.shape[1]), "has_loop": False, "loop_onset": -1, "loop_period": -1, "source_file": task["rel"], "jaccard": float(cmp["jaccard"]), "dist_corr": float(cmp["dist_corr"]), "crp_sync": float(cmp.get("crp_diag_sync_frac", 0.0)), **cmp["rqa_a"]})
         return recs, packs
 
     if kind == "extracted_paired_ar_or_samp":
@@ -427,7 +427,7 @@ def _process_unit(task: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Dict[str,
                 save_diff_rp(cmp["R_a"], cmp["R_b"], p_diff, title=f"{mkey} | {mode} Pert (r={float(radii[hi]):.2g}) vs Ref ({prompt}, {lname})", subtitle=f"Jaccard={cmp['jaccard']:.2f} dist_corr={cmp['dist_corr']:.2f}", label_a="Perturbed only", label_b="Unperturbed only")
                 save_binary_rp(cmp["R_crp"], os.path.join(pdir, f"{mode}_crp_{mkey}__{prompt}.png"), title=f"{mkey} | {mode} CRP (Pert vs Ref, {prompt}, {lname})", subtitle=f"sync={cmp['crp_diag_sync_frac']:.2f} div@{cmp['crp_diag_first_div']}")
                 save_continuous_rp(cmp["D_diff"], os.path.join(pdir, f"{mode}_distdiff_{mkey}__{prompt}.png"), title=f"{mkey} | {mode} Signed Dist Diff (Pert - Ref, {prompt}, {lname})", subtitle=f"mean|dD|={cmp['mean_abs_dist_diff']:.3f}", cmap="RdBu_r", cbar_label="D_pert - D_ref", symmetric_zero=True)
-                recs.append({"plot_id": f"{mode}_pu_{mkey}_{prompt}_{lname}", "png_relpath": os.path.relpath(p_diff, suite_root).replace("\\", "/"), "category": "perturbed_vs_unperturbed", "model": mkey, "is_control": ctrl, "layer": lname, "mode": mode, "prompt": prompt, "temperature": "1.0", "pert_tag": "pert_vs_ref", "metric": "cosine", "threshold_method": "quantile_rr0.05", "target_rr": TARGET_RR, "eps": cmp["info_a"]["eps"], "N": int(arr.shape[1]), "has_loop": False, "loop_onset": -1, "loop_period": -1, "source_file": task["rel"], **cmp["rqa_a"]})
+                recs.append({"plot_id": f"{mode}_pu_{mkey}_{prompt}_{lname}", "png_relpath": os.path.relpath(p_diff, suite_root).replace("\\", "/"), "category": "perturbed_vs_unperturbed", "model": mkey, "is_control": ctrl, "layer": lname, "mode": mode, "prompt": prompt, "temperature": "1.0", "pert_tag": "pert_vs_ref", "metric": "cosine", "threshold_method": "quantile_rr0.05", "target_rr": TARGET_RR, "eps": cmp["info_a"]["eps"], "N": int(arr.shape[1]), "has_loop": False, "loop_onset": -1, "loop_period": -1, "source_file": task["rel"], "jaccard": float(cmp["jaccard"]), "dist_corr": float(cmp["dist_corr"]), "crp_sync": float(cmp.get("crp_diag_sync_frac", 0.0)), **cmp["rqa_a"]})
         return recs, packs
 
     if kind == "paired_loop_replay":
@@ -448,8 +448,11 @@ def _process_unit(task: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Dict[str,
             loop_sub = os.path.join("controls", mkey) if ctrl else os.path.join("soft_loop", mkey)
             rep_sub = os.path.join("controls", mkey) if ctrl else os.path.join("replay", mkey)
 
+            keep_intermediate = abs(float(Tval) - 1.0) < 1e-6 and prompt == "history_of_computing"
             D_l0, D_r_map, D_l_map = None, {}, {}
             for ri in range(XL.shape[0]):
+                if ri not in (0, XL.shape[0] - 1) and not keep_intermediate:
+                    continue
                 ptag = "ref" if ri == 0 else f"pert_r{float(radii[ri]):.3g}"
                 s_l, D_l, _ = _emit_single_layer_rp(
                     XL[ri], out_dir=os.path.join(suite_root, suite_top, loop_sub),
@@ -472,7 +475,8 @@ def _process_unit(task: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Dict[str,
                     recs.extend(s_r)
                     D_r_map[ri] = D_r
 
-            for ri in ([1, XL.shape[0] - 1] if XL.shape[0] >= 3 else [1]):
+            cmp_ris = ([1, XL.shape[0] - 1] if (XL.shape[0] >= 3 and abs(float(Tval) - 1.0) < 1e-6 and prompt == "history_of_computing") else [XL.shape[0] - 1])
+            for ri in cmp_ris:
                 if ri not in D_l_map or ri not in D_r_map or D_l_map[ri] is None or D_r_map[ri] is None:
                     continue
                 ptag = f"r{float(radii[ri]):.3g}"
@@ -482,7 +486,7 @@ def _process_unit(task: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Dict[str,
 
                 p_diff = os.path.join(cbase, "loop_vs_replay_diff", f"{lname}_layer", f"diff_{tag_s}.png")
                 save_diff_rp(cmp["R_a"], cmp["R_b"], p_diff, title=f"{mkey} | Closed-Loop vs Replay Diff (T={Tval}, {ptag}, {prompt}, {lname})", subtitle=f"Jaccard={cmp['jaccard']:.2f} LoopDET={cmp['rqa_a']['det']:.2f} ReplayDET={cmp['rqa_b']['det']:.2f}", label_a="Closed-Loop only", label_b="Replay only")
-                base_rec = {"plot_id": f"lr_diff_{tag_s}", "png_relpath": os.path.relpath(p_diff, suite_root).replace("\\", "/"), "category": "loop_vs_replay_diff", "model": mkey, "is_control": ctrl, "layer": lname, "mode": "loop_vs_replay", "prompt": prompt, "temperature": str(Tval), "pert_tag": ptag, "metric": "cosine", "threshold_method": "quantile_rr0.05", "target_rr": TARGET_RR, "eps": cmp["info_a"]["eps"], "N": int(XL.shape[1]), "has_loop": False, "loop_onset": -1, "loop_period": -1, "source_file": task["rel_loop"], **cmp["rqa_a"]}
+                base_rec = {"plot_id": f"lr_diff_{tag_s}", "png_relpath": os.path.relpath(p_diff, suite_root).replace("\\", "/"), "category": "loop_vs_replay_diff", "model": mkey, "is_control": ctrl, "layer": lname, "mode": "loop_vs_replay", "prompt": prompt, "temperature": str(Tval), "pert_tag": ptag, "metric": "cosine", "threshold_method": "quantile_rr0.05", "target_rr": TARGET_RR, "eps": cmp["info_a"]["eps"], "N": int(XL.shape[1]), "has_loop": False, "loop_onset": -1, "loop_period": -1, "source_file": task["rel_loop"], "jaccard": float(cmp["jaccard"]), "dist_corr": float(cmp["dist_corr"]), "crp_sync": float(cmp.get("crp_diag_sync_frac", 0.0)), "replay_det": float(cmp["rqa_b"]["det"]), "replay_lam": float(cmp["rqa_b"]["lam"]), **cmp["rqa_a"]}
                 recs.append(base_rec)
 
                 p_crp = os.path.join(cbase, "loop_vs_replay_crp", f"{lname}_layer", f"crp_{tag_s}.png")
@@ -503,7 +507,7 @@ def _process_unit(task: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Dict[str,
                 pdir = os.path.join(suite_root, "04_creative_comparisons", "perturbed_vs_unperturbed", f"{lname}_layer")
                 p_pu = os.path.join(pdir, f"softloop_diff_{mkey}__{prompt}__T{Tval}.png")
                 save_diff_rp(cmp_pu["R_a"], cmp_pu["R_b"], p_pu, title=f"{mkey} | SoftLoop Pert vs Ref (T={Tval}, {prompt}, {lname})", subtitle=f"Jaccard={cmp_pu['jaccard']:.2f} dist_corr={cmp_pu['dist_corr']:.2f}", label_a="Perturbed Loop only", label_b="Unperturbed Loop only")
-                recs.append({"plot_id": f"sl_pu_{mkey}_{prompt}_T{Tval}_{lname}", "png_relpath": os.path.relpath(p_pu, suite_root).replace("\\", "/"), "category": "perturbed_vs_unperturbed", "model": mkey, "is_control": ctrl, "layer": lname, "mode": "soft_loop", "prompt": prompt, "temperature": str(Tval), "pert_tag": "pert_vs_ref", "metric": "cosine", "threshold_method": "quantile_rr0.05", "target_rr": TARGET_RR, "eps": cmp_pu["info_a"]["eps"], "N": int(XL.shape[1]), "has_loop": False, "loop_onset": -1, "loop_period": -1, "source_file": task["rel_loop"], **cmp_pu["rqa_a"]})
+                recs.append({"plot_id": f"sl_pu_{mkey}_{prompt}_T{Tval}_{lname}", "png_relpath": os.path.relpath(p_pu, suite_root).replace("\\", "/"), "category": "perturbed_vs_unperturbed", "model": mkey, "is_control": ctrl, "layer": lname, "mode": "soft_loop", "prompt": prompt, "temperature": str(Tval), "pert_tag": "pert_vs_ref", "metric": "cosine", "threshold_method": "quantile_rr0.05", "target_rr": TARGET_RR, "eps": cmp_pu["info_a"]["eps"], "N": int(XL.shape[1]), "has_loop": False, "loop_onset": -1, "loop_period": -1, "source_file": task["rel_loop"], "jaccard": float(cmp_pu["jaccard"]), "dist_corr": float(cmp_pu["dist_corr"]), "crp_sync": float(cmp_pu.get("crp_diag_sync_frac", 0.0)), **cmp_pu["rqa_a"]})
         return recs, packs
 
     if kind == "crn_vs_ind_pair":
@@ -525,7 +529,7 @@ def _process_unit(task: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Dict[str,
             p_crp = os.path.join(pdir, f"crn_vs_ind_crp_{mkey}__{prompt}.png")
             save_diff_rp(cmp["R_a"], cmp["R_b"], p_diff, title=f"{mkey} | CRN vs Ind Sampling Diff-RP ({prompt}, {lname})", subtitle=f"Jaccard={cmp['jaccard']:.2f} CRN_DET={cmp['rqa_a']['det']:.2f} Ind_DET={cmp['rqa_b']['det']:.2f}", label_a="CRN only", label_b="Independent only")
             save_binary_rp(cmp["R_crp"], p_crp, title=f"{mkey} | CRN vs Ind Cross-RP ({prompt}, {lname})", subtitle=f"CRP_DET={cmp['rqa_crp']['det']:.2f} dist_corr={cmp['dist_corr']:.2f}", xlabel="Independent Step j", ylabel="CRN Step i")
-            recs.append({"plot_id": f"crn_ind_{mkey}_{prompt}_{lname}", "png_relpath": os.path.relpath(p_diff, suite_root).replace("\\", "/"), "category": "crn_vs_ind", "model": mkey, "is_control": ctrl, "layer": lname, "mode": "crn_vs_ind", "prompt": prompt, "temperature": "1.0", "pert_tag": "pert_last", "metric": "cosine", "threshold_method": "quantile_rr0.05", "target_rr": TARGET_RR, "eps": cmp["info_a"]["eps"], "N": int(Xc.shape[0]), "has_loop": False, "loop_onset": -1, "loop_period": -1, "source_file": task["rel_crn"], **cmp["rqa_a"]})
+            recs.append({"plot_id": f"crn_ind_{mkey}_{prompt}_{lname}", "png_relpath": os.path.relpath(p_diff, suite_root).replace("\\", "/"), "category": "crn_vs_ind", "model": mkey, "is_control": ctrl, "layer": lname, "mode": "crn_vs_ind", "prompt": prompt, "temperature": "1.0", "pert_tag": "pert_last", "metric": "cosine", "threshold_method": "quantile_rr0.05", "target_rr": TARGET_RR, "eps": cmp["info_a"]["eps"], "N": int(Xc.shape[0]), "has_loop": False, "loop_onset": -1, "loop_period": -1, "source_file": task["rel_crn"], "jaccard": float(cmp["jaccard"]), "dist_corr": float(cmp["dist_corr"]), "crp_sync": float(cmp.get("crp_diag_sync_frac", 0.0)), **cmp["rqa_a"]})
         return recs, packs
 
     return recs, packs
@@ -663,7 +667,7 @@ def curate_remarkable(records: List[Dict[str, Any]], suite_root: str = SUITE_ROO
             buckets["07_spark_big"].append(r)
         elif r["is_control"]:
             buckets["06_controls"].append(r)
-        elif "soft" in r["mode"] or "replay" in r["mode"] or "crn" in r["mode"] or "ind" in r["mode"]:
+        elif any(tok in r["mode"] for tok in ("soft", "loop", "replay", "crn", "ind", "teacher", "tf")):
             buckets["03_softloop_regimes"].append(r)
         else:
             buckets["01_chaotic_ar"].append(r)

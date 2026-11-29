@@ -475,21 +475,27 @@ def cmd_run_paired(args: argparse.Namespace) -> None:
     L_count = int(getattr(model.config, "num_hidden_layers", getattr(model.config, "n_layer", 0)))
     print(f"[run_paired] loaded {mkey} D={D} layers={L_count}")
 
-    # Determine prompt set per model tier
-    if mkey in ("ds15", "qwen34", "phi", "qwen35", "qwen25", "mamba130", "pythia410", "randqwen_g1.0"):
-        prompt_names_loop = ["history_of_computing", "interstellar", "cybersecurity"] if mkey in ("ds15", "qwen34", "phi", "mamba130") else ["history_of_computing", "cybersecurity"]
-        temps = [0.2, 0.5, 1.0, 2.0] if mkey in ("ds15", "qwen34", "phi", "mamba130", "pythia410", "randqwen_g1.0") else [0.5, 1.0, 2.0]
+    # Determine prompt set per model tier (fast paired sweep for phi/qwen35 so full suite finishes promptly)
+    fast_pair = mkey in ("phi", "qwen35")
+    if fast_pair:
+        prompt_names_loop = ["history_of_computing", "cybersecurity"]
+        temps = [0.5, 1.0]
+    elif mkey in ("ds15", "qwen34", "qwen25", "mamba130", "pythia410", "randqwen_g1.0"):
+        prompt_names_loop = ["history_of_computing", "interstellar", "cybersecurity"] if mkey in ("ds15", "qwen34", "mamba130") else ["history_of_computing", "cybersecurity"]
+        temps = [0.2, 0.5, 1.0, 2.0] if mkey in ("ds15", "qwen34", "mamba130", "pythia410", "randqwen_g1.0") else [0.5, 1.0, 2.0]
     else:
         prompt_names_loop = ["history_of_computing"]
         temps = [1.0]
 
     # 1. Paired Closed-Loop vs Replay (row 0 = ref, row 1 = sparse r=0.05, row 2 = sparse r=0.3)
-    steps_loop = args.paired_steps
+    steps_loop = min(args.paired_steps, 500) if fast_pair else args.paired_steps
     for pname in prompt_names_loop:
         pids = np.asarray(tok(PROMPTS_FALLBACK[pname], return_tensors="np")["input_ids"], dtype=np.int64).ravel()
         for T in temps:
+            if fast_pair and pname != "history_of_computing" and T != 1.0:
+                continue
             # Keep multi-prompt loop across main T=1.0, and p1 across all T
-            if pname != "history_of_computing" and T not in (0.5, 1.0):
+            if not fast_pair and pname != "history_of_computing" and T not in (0.5, 1.0):
                 continue
             out_loop = os.path.join(out_root, "paired_loop_replay", mkey, f"{pname}__T{T}__loop.npz")
             out_repl = os.path.join(out_root, "paired_loop_replay", mkey, f"{pname}__T{T}__replay.npz")
@@ -507,15 +513,14 @@ def cmd_run_paired(args: argparse.Namespace) -> None:
     # 2. Paired Free-Run AR Unperturbed vs Perturbed (r=0, r=0.02, r=0.25)
     ar_prompts = ["interstellar", "cybersecurity", "childhood", "future_of_work", "great_emu_war", "history_of_computing", "evolution_of_language", "climate_models"]
     for idx_p, pname in enumerate(ar_prompts):
-        # First 2 prompts run paired (B=3), remaining 6 run unperturbed (or paired for key models) to get 8 prompts of Layer 1 + Last!
-        if idx_p < 3 or mkey in ("qwen25", "qwen34", "qwen35", "phi"):
+        if idx_p < 3 or (not fast_pair and mkey in ("qwen25", "qwen34")):
             radii = (0.0, 0.02, 0.25) if idx_p < 3 else (0.0, 0.2)
             out_ar = os.path.join(out_root, "paired_ar", mkey, f"{pname}.npz")
             if os.path.exists(out_ar) and not args.overwrite:
                 continue
             pids = np.asarray(tok(PROMPTS_FALLBACK[pname], return_tensors="np")["input_ids"], dtype=np.int64).ravel()
             t0 = time.time()
-            n_ar = 900 if idx_p < 3 else 900
+            n_ar = 600 if fast_pair else 900
             res_ar = run_softloop_states(model, pids, steps=n_ar, temperature=1.0, mode="argmax", radii=radii, seed=69)
             flips = [int(np.sum(res_ar["fed_ids"][k] != res_ar["fed_ids"][0])) for k in range(1, len(radii))]
             _save_npz(out_ar, res_ar, {"model": mkey, "mode": "free_run_ar", "prompt": pname, "N": n_ar, "flips": flips, "layer_first": 1, "layer_last": L_count})
@@ -523,7 +528,8 @@ def cmd_run_paired(args: argparse.Namespace) -> None:
 
     # 3. Paired CRN vs Independent Sampling (T=1.0)
     if mkey in ("ds15", "qwen34", "phi", "qwen35", "qwen25", "mamba130", "pythia410", "randqwen_g1.0"):
-        for pname in ["history_of_computing", "interstellar"][: (2 if mkey in ("ds15", "qwen34", "phi", "mamba130") else 1)]:
+        crn_ps = ["history_of_computing"] if fast_pair else ["history_of_computing", "interstellar"][: (2 if mkey in ("ds15", "qwen34", "mamba130") else 1)]
+        for pname in crn_ps:
             pids = np.asarray(tok(PROMPTS_FALLBACK[pname], return_tensors="np")["input_ids"], dtype=np.int64).ravel()
             for smode in ("crn", "ind"):
                 out_s = os.path.join(out_root, "paired_sampling", mkey, f"{pname}__{smode}.npz")
