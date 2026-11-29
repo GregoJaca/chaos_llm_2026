@@ -62,7 +62,7 @@ def save_binary_rp(
 
     fig = Figure(figsize=figsize, dpi=dpi, facecolor="white")
     FigureCanvasAgg(fig)
-    fig.subplots_adjust(left=0.14, right=0.97, top=0.87, bottom=0.12)
+    fig.subplots_adjust(left=0.14, right=0.96, top=0.87, bottom=0.12)
     ax = fig.add_subplot(111)
     ax.imshow(
         R_disp.astype(np.uint8),
@@ -84,7 +84,9 @@ def save_binary_rp(
     ax.tick_params(labelsize=8.5)
     full_title = title if not subtitle else f"{title}\n{subtitle}"
     if full_title:
-        ax.set_title(full_title, fontsize=9.0, pad=8)
+        mlen = max(len(title), len(subtitle))
+        fsize = 6.8 if mlen > 68 else (7.6 if mlen > 54 else 8.6)
+        ax.set_title(full_title, fontsize=fsize, pad=7)
 
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     fig.savefig(out_path, dpi=dpi, facecolor="white", pil_kwargs={"compress_level": 1})
@@ -166,7 +168,9 @@ def save_diff_rp(
 
     full_title = title if not subtitle else f"{title}\n{subtitle}"
     if full_title:
-        ax.set_title(full_title, fontsize=9.0, pad=8)
+        mlen = max(len(title), len(subtitle))
+        fsize = 6.8 if mlen > 68 else (7.6 if mlen > 54 else 8.6)
+        ax.set_title(full_title, fontsize=fsize, pad=7)
 
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     fig.savefig(out_path, dpi=dpi, facecolor="white", pil_kwargs={"compress_level": 1})
@@ -230,7 +234,9 @@ def save_continuous_rp(
     ax.tick_params(labelsize=8.5)
     full_title = title if not subtitle else f"{title}\n{subtitle}"
     if full_title:
-        ax.set_title(full_title, fontsize=9.0, pad=8)
+        mlen = max(len(title), len(subtitle))
+        fsize = 6.8 if mlen > 68 else (7.6 if mlen > 54 else 8.6)
+        ax.set_title(full_title, fontsize=fsize, pad=7)
 
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     fig.savefig(out_path, dpi=dpi, facecolor="white", pil_kwargs={"compress_level": 1})
