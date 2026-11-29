@@ -309,37 +309,49 @@ def cmd_extract_existing(args: argparse.Namespace) -> None:
             )
             print(f"  [AR] {mkey}/{subcat}/{tag} N={gids.size} ({time.time()-t0:.2f}s)")
 
-    # 1b. DeepSeek results_pecs prompts (layer 1 & layer last from saved tokens.json)
+    # 1b. DeepSeek results_pecs prompts (layer 1 & layer last from result.json + saved .pt tensors)
     if mkey == "ds15" and os.path.exists("/u0/grego/LLM/results_pecs"):
         for pdir in sorted(glob.glob("/u0/grego/LLM/results_pecs/*")):
             if not os.path.isdir(pdir) or os.path.basename(pdir) == "trash":
                 continue
-            tfile = os.path.join(pdir, "tokens.json")
-            if not os.path.exists(tfile):
+            rfile = os.path.join(pdir, "result.json")
+            if not os.path.exists(rfile):
                 continue
             tag = os.path.basename(pdir)
             out_p = os.path.join(out_root, "pecs_ds15", f"{tag}.npz")
             if os.path.exists(out_p) and not args.overwrite:
                 continue
-            tdata = json.load(open(tfile))
-            # Extract generated tokens + prompt text or ids
-            prompt_ids = np.asarray(tdata.get("prompt_ids", []), dtype=np.int64)
-            gen_ids = np.asarray(tdata.get("generated_ids", tdata.get("gen_ids", [])), dtype=np.int64)
-            if prompt_ids.size == 0 and "prompt" in tdata:
-                prompt_ids = np.asarray(tok(tdata["prompt"], add_special_tokens=True)["input_ids"], dtype=np.int64)
-            if gen_ids.size == 0 and "tokens" in tdata:
-                gen_ids = np.asarray(tdata["tokens"], dtype=np.int64)
-            if prompt_ids.size > 0 and gen_ids.size > 0:
-                gids = gen_ids[: args.max_ar_len]
+            try:
+                rdata = json.load(open(rfile))
+                prompt_text = rdata.get("prompt", "")
+                gen_text = rdata.get("generated_text", "")
+                if not prompt_text or not gen_text:
+                    continue
+                p_ids = np.asarray(tok(prompt_text, add_special_tokens=True)["input_ids"], dtype=np.int64)
+                full_ids = np.asarray(tok(prompt_text + gen_text, add_special_tokens=True)["input_ids"], dtype=np.int64)
+                g_ids = full_ids[p_ids.size:] if full_ids.size > p_ids.size + 10 else np.asarray(tok(gen_text, add_special_tokens=False)["input_ids"], dtype=np.int64)
+                if g_ids.size < 20:
+                    continue
+                gids = g_ids[: args.max_ar_len]
                 t0 = time.time()
-                h1, hL = forward_tokens_first_last(model, prompt_ids, gids)
-                # Also grab precomputed layer-0 embedding if hidden_states_first.pt exists!
+                h1, hL = forward_tokens_first_last(model, p_ids, gids)
+                payload = {"h_first": h1, "h_last": hL, "prompt_ids": p_ids, "gen_ids": gids}
+                # Also extract exact historical layer-0 tensor from hidden_states_first.pt if present
+                h0_pt = os.path.join(pdir, "hidden_states_first.pt")
+                if os.path.exists(h0_pt):
+                    t0_arr = torch.load(h0_pt, map_location="cpu", weights_only=False)
+                    if torch.is_tensor(t0_arr):
+                        if t0_arr.ndim == 3:
+                            t0_arr = t0_arr[0]
+                        payload["h_layer0"] = t0_arr[: gids.size].to(torch.float16).numpy()
                 _save_npz(
                     out_p,
-                    {"h_first": h1, "h_last": hL, "prompt_ids": prompt_ids, "gen_ids": gids},
+                    payload,
                     {"model": "ds15", "mode": "ar_pecs", "prompt": tag, "N": int(gids.size), "layer_first": 1, "layer_last": L_count},
                 )
                 print(f"  [PECS] {tag} N={gids.size} ({time.time()-t0:.2f}s)")
+            except Exception as exc:
+                print(f"  [PECS SKIP] {tag}: {exc}")
 
     # 2. Teacher-Forced (results/longtf/<longtf_key>/a1.npz) unperturbed + perturbed
     ltf = cfg["longtf"]
