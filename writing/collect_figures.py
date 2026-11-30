@@ -1,4 +1,4 @@
-"""Collect all figures needed for writing/new_findings.tex into writing/final_figures/.
+"""Collect all figures needed for writing/new_findings.tex and companion choices into writing/final_figures/.
 
 To add more figures later, append their paths or filenames to FIGURES below
 and re-run:
@@ -28,6 +28,12 @@ FIGURES = [
     "update_figures/pack_loop_loglog_ds15.png",
     "update_figures/pack_loop_feedback.png",
     "update_figures/pack_loop_sampling_modes.png",
+    "update_figures/pack_loop_sampling_modes_t600.png",
+    "update_figures/pack_loop_sampling_modes_t600_loglog.png",
+    "update_figures/pack_loop_ratio_per_model_linlin.png",
+    "update_figures/pack_loop_ratio_per_model_linlog.png",
+    "update_figures/pack_loop_ratio_all_linlin.png",
+    "update_figures/pack_loop_ratio_all_linlog.png",
     "update_figures/pack_loop_metric_T.png",
     "update_figures/pack_loop_fsle.png",
     "update_figures/pack_loop_finitetime.png",
@@ -46,19 +52,6 @@ FIGURES = [
     "update_figures/long_horizon_tf_grid.png",
     "update_figures/long_horizon_loop_grid.png",
     "update_figures/long_horizon_replay_grid.png",
-    "update_figures/long_horizon_loop_temps_grid.png",
-    "update_figures/long_horizon_ds15.png",
-    "update_figures/long_horizon_qwen25.png",
-    "update_figures/long_horizon_qwen34.png",
-    "update_figures/long_horizon_qwen35.png",
-    "update_figures/long_horizon_phi.png",
-    "update_figures/long_horizon_ds14.png",
-    "update_figures/long_horizon_qwen314.png",
-    "update_figures/long_horizon_qwen35_9b.png",
-    "update_figures/long_horizon_phi4.png",
-    "update_figures/long_horizon_mamba.png",
-    "update_figures/long_horizon_pythia.png",
-    "update_figures/long_horizon_randqwen.png",
 ]
 
 

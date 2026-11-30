@@ -16,6 +16,7 @@ for ax, n in zip(axes.flat, ORDER):
         z = big(n); a = z["dh_med"][-1, :]
     a = a / max(a[1], 1e-30)
     ax.plot(np.arange(len(a)), a, color=COL[n])
+    ax.axhline(1, color="k", ls=":", lw=0.8)
     ax.set_yscale("log"); ax.set_xlim(0, 300)
     ax.set_title(n, fontsize=8.6)
     ax.set_xlabel("generated token $t$", fontsize=7.6)

@@ -9,7 +9,7 @@
 \usepackage{float}
 \usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
 
-\title{Perturbation Dynamics and Feedback Instability in Autoregressive Language Models}
+\title{Chaos in LLMs}
 \author{}
 \date{}
 
@@ -17,7 +17,7 @@
 \maketitle
 
 \begin{abstract}
-[Placeholder for abstract.]
+This document includes the most relevant figures and comments about them from what I found. I just noticed the figures look very low quality here, i will improve that soon
 \end{abstract}
 
 \section{Notation and Definitions}
@@ -66,25 +66,22 @@ Each experiment processes a batch of $K+1$ parallel rows with the same weights a
     \item \textbf{Soft loop (closed loop):} at temperature $T$, row $k$ computes $p_k = \mathrm{softmax}(z_k / T)$ and feeds back its own expected embedding $e_k = \sum_v p_k(v)\,E_v$.
     \item \textbf{Replay (network-only):} every row feeds the recorded expected embedding $e_{\mathrm{ref}}[t]$ of the unperturbed reference row from the matched closed-loop run, removing feedback while keeping the prompt perturbation.
     \item \textbf{Common random numbers (CRN):} one hard token $v^*$ is sampled from the reference distribution $p_0$, and its embedding $E_{v^*}$ is fed to every row, matching sampling noise across rows while removing feedback.
-    \item \textbf{Independent sampling:} each row samples its own token $v_k \sim p_k$ and feeds $E_{v_k}$ (ordinary sampled generation).
 \end{itemize}
 Whenever closed-loop and replay runs are compared via their log ratio $L(t) = \log(a_{\mathrm{closed}}(t) / a_{\mathrm{replay}}(t))$, the ratio is formed per perturbation direction using matched loop--replay pairs sharing the exact same reference orbit, and then summarized by the median and interquartile range (IQR) across directions.
 
 \section{Results}
 \label{sec:results}
 
-% 1. pack_rotation_controls.png
+% 16. pack_time_all_models.png
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\textwidth]{final_figures/pack_rotation_controls.png}
-    \caption{Principal rotation angles between consecutive block Jacobians across trained LLMs and the random control.}
-    \label{fig:rotation-controls}
+    \includegraphics[width=\textwidth]{final_figures/pack_time_all_models.png}
+    \caption{Teacher-forced last-layer response $\|\delta h_{t,L}\|/\|\delta h_{1,L}\|$ vs.\ generated token $t$ across 8 trained LLMs (dotted reference line at $1$).}
+    \label{fig:time-all-models}
 \end{figure}
 
-\noindent\textbf{Data, parameters, and quantities.}
-Figure~\ref{fig:rotation-controls} plots the principal angle (in degrees) between the top right singular vectors of consecutive block Jacobians $J_\ell$ and $J_{\ell+1}$ at single token positions, comparing DeepSeek-1.5B, DeepSeek-14B, Qwen3-14B, Phi-4, and the randomly initialized control (\texttt{randQwen}). Data come from non-normal block-Jacobian measurements across 5 probe tokens and saved layers. Panel~(a) shows violin distributions (white dot = median, vertical black bar = IQR) against the $90^\circ$ orthogonal null (dashed line); panel~(b) shows the empirical cumulative distribution function (ECDF) of the same angles.
-
-Top singular vectors of consecutive block Jacobians of trained LLMs are rotated $\sim 78\text{--}87^\circ$, but more aligned than random LLMs ($\sim 89\text{--}90^\circ$). This explains why while each layer Jacobian has the \emph{capacity} to amplify perturbations, the growth is limited.
+\noindent\textbf{Parameters and details.}
+Median over perturbation directions over 300 generated tokens at radius $r=0.1$ on a log vertical axis. DeepSeek-1.5B decays to $\sim 0.2$ by $t=300$, Qwen2.5-3B, Qwen3-4B, and Phi-4-mini plateau, and the 14B models plateau or decay slowly; none grows exponentially. (For models originally run in fp16/bf16 in this summary dataset---Qwen3-4B and Phi-4-mini---absolute magnitudes are floor-limited and only the temporal shape is meaningful.)
 
 \bigskip
 
@@ -92,12 +89,12 @@ Top singular vectors of consecutive block Jacobians of trained LLMs are rotated 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{final_figures/pack_time_layers_controls.png}
-    \caption{Layer-resolved teacher-forced perturbation response over time across trained LLMs and controls (layer 0 excluded).}
+    \caption{Layer-resolved teacher-forced response $\|\delta h_{t,\ell}\| / \|\delta h_{1,\ell}\|$ across 8 trained LLMs and 3 controls (layer 0 excluded).}
     \label{fig:time-layers-controls}
 \end{figure}
 
-\noindent\textbf{Data, parameters, and quantities.}
-Figure~\ref{fig:time-layers-controls} shows the normalized perturbation response $\|\delta h_{t,\ell}\| / \|\delta h_{1,\ell}\|$ against generated token $t$ (log vertical axis) at three saved layers---the first block after layer 0, the middle block, and the last block---for 8 trained LLMs and the 3 controls (Mamba-130m, Pythia-410m, \texttt{randQwen}). The runs are teacher-forced prompt perturbations with radius $r=0.1$, 300 generated tokens, and sliding-window runs ($W=100$ for the small-model prompt-perturbation runs). Layer 0 (the token embedding) is excluded because in teacher-forced runs its perturbation is identically zero at every generated token.
+\noindent\textbf{Parameters and details.}
+Plotted at three saved layers---the first block after layer 0, the middle block, and the last block---over 300 generated tokens at radius $r=0.1$ ($W=100$ for the small-model prompt-perturbation runs; controls are Mamba-130m, Pythia-410m, and \texttt{randQwen}). Layer 0 (the token embedding) is excluded because in teacher-forced runs its perturbation is identically zero at every generated token.
 
 This clearly shows how teacher-forced generation removes the ``discrete sampling'' (we do not have a ``discrete'' step-function-like increase) compared to what we have in autoregressive generation. In general we see that there might be a transient growth, but eventually perturbations decay. We see clear differences in the response at different layers: in most cases, deeper layers retain more of the perturbation than shallow ones (though not always), whereas in the random LLM perturbations uniformly decay identically for all layers. Note that layer 1 is the \emph{second} layer; layer 0 is always just a column of the vocabulary matrix, and thus unperturbed at generated steps (unless perturbed directly). This figure answers whether the ``discrete'' step-function-like divergence seen during autoregressive generation is caused by the model itself or by sampling at each generation step: it was caused by sampling. This acts as a control that removes sampling (because every perturbed run receives the same tokens as the teacher).
 
@@ -107,33 +104,14 @@ This clearly shows how teacher-forced generation removes the ``discrete sampling
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{final_figures/pack_loop_loglog_ds15.png}
-    \caption{Closed soft loop vs.\ network-only replay at $T=1$ for DeepSeek-1.5B, and saturating fit to the feedback gain.}
+    \caption{Closed soft loop vs.\ network-only replay at $T=1$ for DeepSeek-1.5B (left) and saturating fit to the feedback log ratio (right).}
     \label{fig:loop-loglog-ds15}
 \end{figure}
 
-\noindent\textbf{Data, parameters, and quantities.}
-Following up on Figure~\ref{fig:time-layers-controls}, Figure~\ref{fig:loop-loglog-ds15} compares the closed soft loop against network-only replay for DeepSeek-1.5B at temperature $T=1$ (window $W=4096$, last saved layer). Left: normalized response $\|\delta h_t\| / \|\delta h_1\|$ on log--log axes for the closed loop (red solid, 3000 steps) and replay (blue dashed, 600 steps), with thin traces showing raw medians, thick curves showing a 5-step rolling median, and shaded bands showing the IQR across perturbation directions. Right: the per-direction feedback log ratio $L(t) = \log(a_{\mathrm{closed}}(t) / a_{\mathrm{replay}}(t))$ computed on the matched 600-step loop--replay pair sharing the same reference orbit, together with the saturating exponential fit $L(t) = L_\infty(1 - e^{-t/\tau})$ ($L_\infty = 7.7$ nats, $\tau = 50$ steps, $R^2 = 0.95$).
+\noindent\textbf{Parameters and details.}
+Following up on Figure~\ref{fig:time-layers-controls}, data are evaluated at the last saved layer with $W=4096$. Left: $\|\delta h_t\| / \|\delta h_1\|$ on log--log axes for the closed loop (red solid, 3000 steps) and replay (blue dashed, 600 steps); thin traces show raw medians, thick curves show a 5-step rolling median, and shaded bands show the IQR across directions. Right: the per-direction feedback log ratio $L(t) = \log(a_{\mathrm{closed}}(t) / a_{\mathrm{replay}}(t))$ on the matched 600-step loop--replay pair sharing the same reference orbit, fitted by $L(t) = L_\infty(1 - e^{-t/\tau})$ ($L_\infty = 7.7$ nats, $\tau = 50$ steps, $R^2 = 0.95$).
 
 Comparing the ``closed loop'' against the ``network-only replay'' (control), we see that the closed loop amplifies perturbations as it generates tokens and eventually saturates, whereas the ``replay'' stays roughly constant around $\sim 1$ (or decays slightly), meaning that the perturbation does not get amplified. We see clear differences between trained LLMs and a random control: the random control amplifies \emph{much} less (2--3 orders of magnitude less), and is exponentially unstable (but slower). Thus, trained LLMs are faster at diverging, but then saturate. This behavior reflects that LLMs exhibit repetition and self-regulation and can reach a fixed point or periodic orbit, which explains the saturation; saturation indicates that the LLM feedback has settled onto a fixed point or cycle, and normalization layers also bound the norm of the hidden states. This figure also answers whether attention alone is enough to propagate perturbations so as to make the network unstable: the answer is no---because replay is stable, feedback is also required.
-
-\bigskip
-
-% 4. pack_loop_feedback.png
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/pack_loop_feedback.png}
-    \caption{Feedback exponent $\lambda_{\mathrm{fb}}$ (a) and feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ over time (b) at $T=1$.}
-    \label{fig:loop-feedback}
-\end{figure}
-
-\noindent\textbf{Data, parameters, and quantities.}
-Figure~\ref{fig:loop-feedback} quantifies the closed-loop vs.\ replay separation at $T=1$ across matched loop--replay pairs sharing the same reference orbit (last saved layer, 200 steps shown in panel~(b)). Panel~(a) shows the per-direction linear slope $\lambda_{\mathrm{fb}} = \mathrm{d}\log(a_{\mathrm{closed}}/a_{\mathrm{replay}})/\mathrm{d}t$ (median and IQR across directions) for 7 models. Panel~(b) plots the median ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ on a logarithmic vertical axis against step $t$.
-
-In panel~(b) of Figure~\ref{fig:loop-feedback}, we clearly see that the \texttt{randQwen} random control stays near constant at $1$, while the rest are all positive. Most are either constant (with noise) or increase, and all of them become constant in the end. We can fit
-\[
-L(t) = L_\infty\bigl(1 - e^{-t/\tau}\bigr),
-\]
-where $L_\infty$ is the saturation value, a model-dependent constant. The following observation is not fully conclusive or robust across every pair: the fitted $\tau$ tends to be larger for big LLMs than smaller ones, and even larger for the random control. However, if we compare small vs.\ big versions of a model we see this clearly (for example, DeepSeek-14B $\tau = 29$ vs.\ DeepSeek-1.5B $\tau = 16$, and similarly with Qwen3). This makes sense: bigger models do not fall into these ``repetitive loops'' as quickly or at all, and the random LLM does not fall into a loop because it has none. However, this is not true everywhere, as some smaller models are less repetitive than larger models.
 
 \bigskip
 
@@ -145,107 +123,10 @@ where $L_\infty$ is the saturation value, a model-dependent constant. The follow
     \label{fig:loop-sampling-modes}
 \end{figure}
 
-\noindent\textbf{Data, parameters, and quantities.}
-Figure~\ref{fig:loop-sampling-modes} compares three feedback rules at $T=1$ over 3000 steps across 7 models (5 trained small models plus Mamba-130m, Pythia-410m, and \texttt{randQwen}; 8 perturbation directions per curve, last saved layer): soft mean feedback (red solid, $e_k = \sum_v p_k(v) E_v$), CRN (blue dashed, one hard token sampled from the reference row $p_0$ and fed to every row), and replay (green dotted, frozen reference expected embedding $e_{\mathrm{ref}}[t]$). Each panel plots $\|\delta h_t\| / \|\delta h_1\|$ on log--log axes (median and IQR band across directions).
+\noindent\textbf{Parameters and details.}
+Evaluated across 7 models (5 trained small models plus Mamba-130m, Pythia-410m, and \texttt{randQwen}; 8 perturbation directions per curve, last saved layer) plotting $\|\delta h_t\| / \|\delta h_1\|$ (median and IQR band) on a logarithmic vertical axis: soft mean feedback (red solid, $e_k = \sum_v p_k(v) E_v$), CRN (blue dashed, one hard token sampled from $p_0$ and fed to every row), and replay (green dotted, frozen $e_{\mathrm{ref}}[t]$).
 
 We compare the closed loop with other sampling methods to control for sampling effects and ensure that the divergence is caused by deterministic feedback, not by sampling. The controls remove the feedback as well as sampling noise, and they are not as unstable as the ``closed loop'' (staying stable or near $1$). In CRN, the sampled tokens are drawn from the reference closed-loop trajectory and shared across all rows.
-
-\bigskip
-
-% 6. pack_loop_metric_T.png
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/pack_loop_metric_T.png}
-    \caption{Mean log amplification $M = \langle \log(a_t / a_1) \rangle_t$ as a function of temperature $T$ for closed loop vs.\ replay.}
-    \label{fig:loop-metric-T}
-\end{figure}
-
-\noindent\textbf{Data, parameters, and quantities.}
-Figure~\ref{fig:loop-metric-T} plots the trajectory-averaged log amplification $M = \langle \log(a_t / a_1) \rangle_t$ (median over perturbation directions, 600 steps, last saved layer) against temperature $T$ on a logarithmic horizontal axis, comparing closed soft loop (red circles, solid) and network-only replay (blue squares, dashed) across 8 models. Across temperatures, closed-loop $M$ is positive almost everywhere while replay sits near zero or negative; the temperature dependence itself is orbit-specific, with the robust feature being the gap between closed loop and replay.
-
-\bigskip
-
-% 7. pack_loop_fsle.png
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/pack_loop_fsle.png}
-    \caption{Finite-scale Lyapunov exponent (FSLE) $\log S / t_S$ across amplification factors $S \in \{2,4,8,16,32,64\}$ at $T=1$.}
-    \label{fig:loop-fsle}
-\end{figure}
-
-\noindent\textbf{Data, parameters, and quantities.}
-Figure~\ref{fig:loop-fsle} shows the finite-scale growth rate $\log S / t_S$ against $\log S$ at $T=1$ for closed loop (red) and replay (blue) across 8 models, pooled over matched loop--replay pairs from the longest available orbit per model. Here $S$ is the factor by which $\|\delta h_t\|$ grows relative to $t=1$, and $t_S$ is the first step at which a direction reaches $S$; the plotted quantity is the median of $\log S / t_S$ over directions reaching $S$ (hollow markers indicate thresholds reached by fewer than $30\%$ of directions).
-
-\bigskip
-
-% 8. pack_loop_finitetime.png
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/pack_loop_finitetime.png}
-    \caption{Finite-time exponent $\Lambda(\tau) = \frac{1}{\tau}\log(a_{t+\tau}/a_t)$ vs.\ horizon $\tau$ for closed loop vs.\ replay at $T=1$.}
-    \label{fig:loop-finitetime}
-\end{figure}
-
-\noindent\textbf{Data, parameters, and quantities.}
-Figure~\ref{fig:loop-finitetime} plots the finite-time growth rate $\Lambda(\tau) = \frac{1}{\tau}\langle \log(a_{t+\tau}/a_t) \rangle_t$ against lag $\tau \in [1, 120]$ at $T=1$ (600 steps, last saved layer, median response across directions) for closed loop (red) vs.\ replay (blue) across 8 models. The closed-loop $\Lambda(\tau)$ stays positive across lags for most models while replay stays near zero or negative; because the curves are not flat, there is no single asymptotic Lyapunov exponent.
-
-Figures~\ref{fig:loop-metric-T}, \ref{fig:loop-fsle}, and \ref{fig:loop-finitetime} all quantify the growth rate from the preceding closed-loop vs.\ replay trajectories.
-
-\bigskip
-
-% 9. pack_gate_law_loglog.png
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/pack_gate_law_loglog.png}
-    \caption{The two-token readout gate law on log--log axes (a) and fitted tail slopes for $m_t/T > 1$ (b).}
-    \label{fig:gate-law-loglog}
-\end{figure}
-
-\noindent\textbf{Data, parameters, and quantities.}
-Figure~\ref{fig:gate-law-loglog} evaluates the readout cross-covariance scaling across 9 models (4--11 temperatures per model, 8--32 directions, 300--600 steps). Panel~(a) scatters the maximum singular value $\sigma_{\max}(\Sigma_p)$ against normalized margin $m_t / T$ on log--log axes. Panel~(b) reports the OLS slope of $\log \sigma_{\max}(\Sigma_p)$ vs.\ $m_t/T$ restricted to the tail $m_t/T > 1$, together with the effective pair-geometry prefactor $G_{\mathrm{eff}} = \exp(\text{intercept})$ and $R^2$. Slopes lie in $[-0.99, -0.90]$ for trained models (and $-0.83$ for \texttt{randQwen} when fitted from $m_t/T > 1$, tightening to $-1.01$ for $m_t/T > 3$).
-
-\bigskip
-
-% 10. pack_gate_law_per_model.png
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/pack_gate_law_per_model.png}
-    \caption{Per-model log--log readout gate law with tail fits ($m/T > 1$, and $m/T > 3$ for \texttt{randQwen}) and two-token identity curve.}
-    \label{fig:gate-law-per-model}
-\end{figure}
-
-\noindent\textbf{Data, parameters, and quantities.}
-Figure~\ref{fig:gate-law-per-model} shows the data of Figure~\ref{fig:gate-law-loglog} split into one panel per model. Each panel overlays the tail log-linear fit for $m_t/T > 1$ (black solid), the exact two-token softmax identity $\sigma_{\max} = \frac{G_{\mathrm{eff}}}{4}\cosh^{-2}(m_t / 2T)$ (red solid), and for \texttt{randQwen} the fit restricted to $m_t/T > 3$ (red dashed, slope $-1.01$, $R^2 = 0.99$). Dashed vertical guides mark $m_t/T = 1$ and $3$.
-
-Figures~\ref{fig:gate-law-loglog} and \ref{fig:gate-law-per-model} show that each softmax distribution is dominated by the top two tokens, and how this two-token approximation breaks down when margins become small relative to temperature $T$ (or at large $T$), showing how many tokens become relevant as a function of $T$.
-
-\bigskip
-
-% 11. pack_loop_selfreg.png
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/pack_loop_selfreg.png}
-    \caption{Closed-loop response $a_t$ (red, left axis) and 21-step rolling median margin $m_t$ (blue, right axis) at $T=1$ for small models, Qwen3.5-9B, and controls.}
-    \label{fig:loop-selfreg}
-\end{figure}
-
-\noindent\textbf{Data, parameters, and quantities.}
-Figure~\ref{fig:loop-selfreg} pairs the closed-loop normalized response $a_t = \|\delta h_t\|/\|\delta h_1\|$ (red, left log axis) with the reference row's 21-step rolling median logit margin $m_t$ (blue, right log axis) at $T=1$ across 7 models (1600--3000 steps from the long-loop runs where available, or 600 steps for Qwen2.5-3B, Phi-4-mini, Mamba-130m, and Pythia-410m in this plot). The dotted horizontal line marks the gate threshold $m_t = T = 1$; each title reports the fraction of steps with $m_t < 1$. Growth occurs while $m_t \lesssim T$ and halts once the trajectory enters a high-margin regime ($m_t > T$), whereas \texttt{randQwen} has $m_t < 1$ on $100\%$ of steps (median margin $0.09$--$0.11$ nats) and continues growing over the entire run.
-
-\bigskip
-
-% 12. pack_loop_selfreg_big.png
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/pack_loop_selfreg_big.png}
-    \caption{Closed-loop response $a_t$ (red, left axis) and reference margin $m_t$ (blue, right axis) at $T=1$ over 1600 steps for DeepSeek-14B and Qwen3-14B.}
-    \label{fig:loop-selfreg-big}
-\end{figure}
-
-\noindent\textbf{Data, parameters, and quantities.}
-Figure~\ref{fig:loop-selfreg-big} shows the same measurement as Figure~\ref{fig:loop-selfreg} for the 14B models (DeepSeek-14B and Qwen3-14B, 1600 steps at $T=1$). A single gate episode near $t \approx 200$ lifts the response by $\times 200\text{--}350$, after which $a_t$ remains on that elevated trajectory for the remaining 1400 steps even when $m_t$ later dips near or below $T$.
-
-Figures~\ref{fig:loop-selfreg} and \ref{fig:loop-selfreg-big} are quite clear at explaining the saturation: the LLMs reach a repeated loop---either a stable fixed point or a fixed cycle---and get stuck there. Many models get stuck repeating 2 or 3 tokens, while others repeat a full 27--40 token paragraph (and some, such as Qwen3-4B, keep producing non-periodic text while the response still saturates on an attracting trajectory).
 
 \bigskip
 
@@ -257,10 +138,113 @@ Figures~\ref{fig:loop-selfreg} and \ref{fig:loop-selfreg-big} are quite clear at
     \label{fig:loop-metric-M}
 \end{figure}
 
-\noindent\textbf{Data, parameters, and quantities.}
-Figure~\ref{fig:loop-metric-M} compares the trajectory-averaged log amplification $M = \langle \log(a_t / a_1) \rangle_t$ (median over directions, 300--600 steps, $T=1$, last saved layer) across three modes: closed soft loop (red), CRN shared-token sampling (green), and network-only replay (blue). Closed-loop $M$ lies between $1$ and $7$ nats, whereas replay and CRN remain at or below $0$.
+\noindent\textbf{Parameters and details.}
+Medians over perturbation directions across 300--600 steps at the last saved layer. Closed-loop $M$ lies between $1$ and $7$ nats, whereas replay and CRN remain at or below $0$.
 
 Here we clearly see how amplification occurs only in the closed-loop case, and not in the replay case (control).
+
+\bigskip
+
+% 4. pack_loop_feedback.png
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{final_figures/pack_loop_feedback.png}
+    \caption{Feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ over time at $T=1$ across 7 models.}
+    \label{fig:loop-feedback}
+\end{figure}
+
+\noindent\textbf{Parameters and details.}
+Computed from matched loop--replay pairs sharing the same reference orbit at the last saved layer over steps $t \le 200$, plotting the median ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ on a logarithmic vertical axis.
+
+In Figure~\ref{fig:loop-feedback}, we clearly see that the \texttt{randQwen} random control stays near constant at $1$, while the rest are all positive. Most are either constant (with noise) or increase, and all of them become constant in the end. We can fit
+\[
+L(t) = L_\infty\bigl(1 - e^{-t/\tau}\bigr),
+\]
+where $L_\infty$ is the saturation value, a model-dependent constant. The following observation is not fully conclusive or robust across every pair: the fitted $\tau$ tends to be larger for big LLMs than smaller ones, and even larger for the random control. However, if we compare small vs.\ big versions of a model we see this clearly (for example, DeepSeek-14B $\tau = 29$ vs.\ DeepSeek-1.5B $\tau = 16$, and similarly with Qwen3). This makes sense: bigger models do not fall into these ``repetitive loops'' as quickly or at all, and the random LLM does not fall into a loop because it has none. However, this is not true everywhere, as some smaller models are less repetitive than larger models.
+
+\bigskip
+
+% 6. pack_loop_metric_T.png
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_loop_metric_T.png}
+    \caption{Mean log amplification $M = \langle \log(a_t / a_1) \rangle_t$ vs.\ temperature $T$ for closed loop vs.\ replay.}
+    \label{fig:loop-metric-T}
+\end{figure}
+
+\noindent\textbf{Parameters and details.}
+Medians over perturbation directions over 600 steps at the last saved layer across 8 models (logarithmic temperature axis). Closed-loop $M$ is positive almost everywhere while replay sits near zero or negative; the temperature dependence itself is orbit-specific, with the robust feature being the gap between closed loop and replay.
+
+\bigskip
+
+% 7. pack_loop_fsle.png
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_loop_fsle.png}
+    \caption{Finite-scale Lyapunov exponent (FSLE) $\log S / t_S$ across amplification factors $S \in \{2,4,8,16,32,64\}$ at $T=1$.}
+    \label{fig:loop-fsle}
+\end{figure}
+
+\noindent\textbf{Parameters and details.}
+Pooled over matched loop--replay pairs from the longest available orbit per model across 8 models. Here $S$ is the factor by which $\|\delta h_t\|$ grows relative to $t=1$, and $t_S$ is the first step at which a direction reaches $S$; markers show the median of $\log S / t_S$ over directions reaching $S$ (hollow markers indicate thresholds reached by fewer than $30\%$ of directions).
+
+\bigskip
+
+% 8. pack_loop_finitetime.png
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_loop_finitetime.png}
+    \caption{Finite-time exponent $\Lambda(\tau) = \frac{1}{\tau}\log(a_{t+\tau}/a_t)$ vs.\ horizon $\tau$ for closed loop vs.\ replay at $T=1$.}
+    \label{fig:loop-finitetime}
+\end{figure}
+
+\noindent\textbf{Parameters and details.}
+Evaluated over lags $\tau \in [1, 120]$ from 600-step trajectories at the last saved layer (median response across directions) across 8 models. Closed-loop $\Lambda(\tau)$ stays positive across lags for most models while replay stays near zero or negative; because the curves are not flat, there is no single asymptotic Lyapunov exponent.
+
+Figures~\ref{fig:loop-metric-T}, \ref{fig:loop-fsle}, and \ref{fig:loop-finitetime} all quantify the growth rate from the preceding closed-loop vs.\ replay trajectories.
+
+\bigskip
+
+% 11. pack_loop_selfreg.png
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_loop_selfreg.png}
+    \caption{Closed-loop response $a_t$ (red, left axis) and 21-step rolling median margin $m_t$ (blue, right axis) vs.\ step $t$ (log axis) at $T=1$.}
+    \label{fig:loop-selfreg}
+\end{figure}
+
+\noindent\textbf{Parameters and details.}
+Covers 7 models (1600--3000 steps from long-loop runs where available, or 600 steps for Qwen2.5-3B, Phi-4-mini, Mamba-130m, and Pythia-410m in this plot), with $a_t = \|\delta h_t\|/\|\delta h_1\|$ and the reference row's $m_t$ on logarithmic vertical axes against $\log t$. The dotted horizontal line marks $m_t = T = 1$; each title reports the fraction of steps with $m_t < 1$. Growth occurs while $m_t \lesssim T$ and halts once the trajectory enters a high-margin regime ($m_t > T$), whereas \texttt{randQwen} has $m_t < 1$ on $100\%$ of steps (median margin $0.09$--$0.11$ nats) and continues growing over the entire run.
+
+\bigskip
+
+% 12. pack_loop_selfreg_big.png
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_loop_selfreg_big.png}
+    \caption{Closed-loop response $a_t$ (red, left axis) and reference margin $m_t$ (blue, right axis) at $T=1$ over 1600 steps for DeepSeek-14B and Qwen3-14B.}
+    \label{fig:loop-selfreg-big}
+\end{figure}
+
+\noindent\textbf{Parameters and details.}
+Same quantities as Figure~\ref{fig:loop-selfreg} for the 14B models. A single gate episode near $t \approx 200$ lifts the response by $\times 200\text{--}350$, after which $a_t$ remains on that elevated trajectory for the remaining 1400 steps even when $m_t$ later dips near or below $T$.
+
+Figures~\ref{fig:loop-selfreg} and \ref{fig:loop-selfreg-big} are quite clear at explaining the saturation: the LLMs reach a repeated loop---either a stable fixed point or a fixed cycle---and get stuck there. Many models get stuck repeating 2 or 3 tokens, while others repeat a full 27--40 token paragraph (and some, such as Qwen3-4B, keep producing non-periodic text while the response still saturates on an attracting trajectory).
+
+\bigskip
+
+% 1. pack_rotation_controls.png
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_rotation_controls.png}
+    \caption{Principal rotation angles between consecutive block Jacobians across trained LLMs and the random control.}
+    \label{fig:rotation-controls}
+\end{figure}
+
+\noindent\textbf{Parameters and details.}
+Principal angle (in degrees) between the top right singular vectors of consecutive block Jacobians $J_\ell$ and $J_{\ell+1}$ at single token positions (5 probe tokens across saved layers) for DeepSeek-1.5B, DeepSeek-14B, Qwen3-14B, Phi-4, and \texttt{randQwen}. Panel~(a) shows violin distributions (white dot = median, vertical bar = IQR) against the $90^\circ$ orthogonal null (dashed); panel~(b) shows the ECDF.
+
+Top singular vectors of consecutive block Jacobians of trained LLMs are rotated $\sim 78\text{--}87^\circ$, but more aligned than random LLMs ($\sim 89\text{--}90^\circ$). This explains why while each layer Jacobian has the \emph{capacity} to amplify perturbations, the growth is limited.
 
 \bigskip
 
@@ -272,10 +256,38 @@ Here we clearly see how amplification occurs only in the closed-loop case, and n
     \label{fig:depth-relative-grid}
 \end{figure}
 
-\noindent\textbf{Data, parameters, and quantities.}
-Figure~\ref{fig:depth-relative-grid} plots the relative perturbation $R_\ell = \|\delta h_\ell\| / \|h_\ell\|$ at generated token $t=50$, normalized by its layer-1 value $R_1$, against normalized depth $\ell / (L - 1)$ (log vertical axis, shaded band = IQR over perturbation directions). Data come from teacher-forced prompt perturbations at $r=0.1$ (small models across all layers; 14B models sampled at 9--14 layers; plus the three controls Mamba-130m, Pythia-410m, and \texttt{randQwen}). Dividing $A_\ell = \|\delta h_\ell\|$ by the growing reference state norm $S_\ell = \|h_\ell\|$ isolates whether the perturbation becomes more or less significant relative to the residual stream.
+\noindent\textbf{Parameters and details.}
+Here $R_\ell = A_\ell / S_\ell = \|\delta h_\ell\| / \|h_\ell\|$ (normalized to layer~1, log vertical axis, shaded band = IQR over perturbation directions) under teacher-forced prompt perturbations at $r=0.1$ (all layers for small models; 9--14 sampled layers for 14B models; plus Mamba-130m, Pythia-410m, and \texttt{randQwen}). Dividing $A_\ell$ by the growing reference state norm $S_\ell$ isolates whether the perturbation becomes more or less significant relative to the residual stream.
 
 The relative response initially increases. For small models it either keeps increasing or stays constant and larger than $1$. For large models, it decreases below $1$. The random LLM (\texttt{randQwen}) increases.
+
+\bigskip
+
+% 9. pack_gate_law_loglog.png
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_gate_law_loglog.png}
+    \caption{Two-token readout gate law on log--log axes (a) and fitted tail slopes for $m_t/T > 1$ (b).}
+    \label{fig:gate-law-loglog}
+\end{figure}
+
+\noindent\textbf{Parameters and details.}
+Evaluated across 9 models (4--11 temperatures per model, 8--32 directions, 300--600 steps). Panel~(a) scatters $\sigma_{\max}(\Sigma_p)$ against $m_t / T$; panel~(b) reports the OLS slope of $\log \sigma_{\max}(\Sigma_p)$ vs.\ $m_t/T$ for $m_t/T > 1$, together with $G_{\mathrm{eff}} = \exp(\text{intercept})$ and $R^2$. Slopes lie in $[-0.99, -0.90]$ for trained models (and $-0.83$ for \texttt{randQwen} from $m_t/T > 1$, tightening to $-1.01$ for $m_t/T > 3$).
+
+\bigskip
+
+% 10. pack_gate_law_per_model.png
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_gate_law_per_model.png}
+    \caption{Per-model log--log readout gate law with tail fits and two-token identity curve.}
+    \label{fig:gate-law-per-model}
+\end{figure}
+
+\noindent\textbf{Parameters and details.}
+Same dataset as Figure~\ref{fig:gate-law-loglog} split per model, overlaying the tail log-linear fit for $m_t/T > 1$ (black solid), the two-token softmax identity $\sigma_{\max} = \frac{G_{\mathrm{eff}}}{4}\cosh^{-2}(m_t / 2T)$ (red solid), and for \texttt{randQwen} the fit restricted to $m_t/T > 3$ (red dashed, slope $-1.01$, $R^2 = 0.99$). Dashed vertical guides mark $m_t/T = 1$ and $3$.
+
+Figures~\ref{fig:gate-law-loglog} and \ref{fig:gate-law-per-model} show that each softmax distribution is dominated by the top two tokens, and how this two-token approximation breaks down when margins become small relative to temperature $T$ (or at large $T$), showing how many tokens become relevant as a function of $T$.
 
 \bigskip
 
@@ -283,40 +295,14 @@ The relative response initially increases. For small models it either keeps incr
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{final_figures/pack_gate_linlog_per_model.png}
-    \caption{Per-model readout gain $\sigma_{\max}(\Sigma_p)$ vs.\ $m_t/T$ on linear--log axes with two-token identity and tail slope fits.}
+    \caption{Per-model readout gain $\sigma_{\max}(\Sigma_p)$ vs.\ $m_t/T$ on linear--log axes.}
     \label{fig:gate-linlog-per-model}
 \end{figure}
 
-\noindent\textbf{Data, parameters, and quantities.}
-Figure~\ref{fig:gate-linlog-per-model} replots the readout gate data of Figure~\ref{fig:gate-law-per-model} on linear--log axes ($m_t/T$ linear on the horizontal axis, $\sigma_{\max}(\Sigma_p)$ logarithmic on the vertical axis). Each panel shows the exact two-token identity $G_{\mathrm{eff}} / (4 \cosh^2(m_t / 2T))$ (red solid) and the exponential tail fit for $m_t/T > 1$ (black dashed). For most trained models the identity curve lies slightly above the measured points at large $m_t/T$, while the tail slope captures the decay rate across all models.
+\noindent\textbf{Parameters and details.}
+Replots Figure~\ref{fig:gate-law-per-model} with linear $m_t/T$ and logarithmic $\sigma_{\max}(\Sigma_p)$, overlaying the two-token identity $G_{\mathrm{eff}} / (4 \cosh^2(m_t / 2T))$ (red solid) and the exponential tail fit for $m_t/T > 1$ (black dashed). For most trained models the identity curve lies slightly above the measured points at large $m_t/T$, while the tail slope captures the decay rate across all models.
 
 This shows the fit for every model on linear--log axes.
-
-\bigskip
-
-% 16. pack_time_all_models.png
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/pack_time_all_models.png}
-    \caption{Teacher-forced prompt perturbation response $\|\delta h_{t,L}\|/\|\delta h_{1,L}\|$ vs.\ generated token $t$ across 8 trained LLMs.}
-    \label{fig:time-all-models}
-\end{figure}
-
-\noindent\textbf{Data, parameters, and quantities.}
-Figure~\ref{fig:time-all-models} shows the last-layer normalized response $\|\delta h_{t,L}\| / \|\delta h_{1,L}\|$ (median over directions, log vertical axis) over 300 generated tokens for 8 trained LLMs under teacher-forced prompt perturbations at $r=0.1$. DeepSeek-1.5B decays to $\sim 0.2$ by $t=300$, Qwen2.5-3B, Qwen3-4B, and Phi-4-mini plateau, and the 14B models plateau or decay slowly; none grows exponentially. (Note: for models originally run in fp16/bf16 in this summary dataset---Qwen3-4B and Phi-4-mini---absolute magnitudes are floor-limited and only the temporal shape is meaningful.)
-
-\bigskip
-
-% 17. pack_time_layers_controls.png (second placement as requested)
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/pack_time_layers_controls.png}
-    \caption{Layer-resolved teacher-forced response across trained LLMs and controls (first post-embedding, middle, and last saved layers).}
-    \label{fig:time-layers-controls-repeat}
-\end{figure}
-
-\noindent\textbf{Data, parameters, and quantities.}
-Figures~\ref{fig:time-all-models} and \ref{fig:time-layers-controls-repeat} (the same layer-resolved control dataset as Figure~\ref{fig:time-layers-controls}) show how teacher-forced generation removes the ``discrete sampling'' discontinuity seen in the autoregressive case: without sampling at each step, the step-function jumps disappear and perturbations either plateau or decay across layers.
 
 \bigskip
 
@@ -342,12 +328,12 @@ Figures~\ref{fig:time-all-models} and \ref{fig:time-layers-controls-repeat} (the
     \label{fig:entropy-ecdf-all}
 \end{figure}
 
-\noindent\textbf{Data, parameters, and quantities.}
-Figures~\ref{fig:entropy}, \ref{fig:entropy-all-grid}, and \ref{fig:entropy-ecdf-all} show the Shannon entropy $H = -\sum_v p_v \log p_v$ of the unperturbed reference distribution $p = \mathrm{softmax}(z_t)$ evaluated at $T=1$ (in nats), plotted against the top-two logit margin $m_t = z_t^{(1)} - z_t^{(2)}$ and as a complementary ECDF $P(H > x)$. Note that $H$ is recorded at $T=1$ regardless of the run temperature, so it measures a property of the logits along each trajectory rather than a direct temperature scaling of the softmax. The dashed curve in panel~(a) of Figure~\ref{fig:entropy} and in Figure~\ref{fig:entropy-all-grid} is the exact two-token entropy
+\noindent\textbf{Parameters and details.}
+Plots the Shannon entropy $H = -\sum_v p_v \log p_v$ of the unperturbed distribution $p = \mathrm{softmax}(z_t)$ evaluated at $T=1$ (in nats), regardless of the run temperature, so it measures a property of the logits along each trajectory. The dashed curve in Figure~\ref{fig:entropy}(a) and Figure~\ref{fig:entropy-all-grid} is the exact two-token entropy
 \[
 H_2(m) = -p\log p - (1-p)\log(1-p), \qquad p = \frac{1}{1 + e^{-m}},
 \]
-which acts as a tight lower envelope for all trained models. Extending Figure~\ref{fig:entropy} (4 models) to all 12 models in Figures~\ref{fig:entropy-all-grid} and \ref{fig:entropy-ecdf-all} (pooling all available closed-loop trajectories per model: $4{,}800$--$25{,}800$ steps per model) confirms that every trained model---including Mamba-130m and Pythia-410m---concentrates at low entropy (median $H = 0.08$--$0.65$ nats, with $30$--$54\%$ of steps having $H < 0.1$ nats), whereas the random control \texttt{randQwen} sits near the uniform vocabulary ceiling $\log V_{\mathrm{Qwen}} = 11.93$ nats (median $H = 11.62$ nats, $0\%$ below $0.1$).
+which acts as a tight lower envelope for all trained models. Extending the 4-model view to all 12 models (pooling $4{,}800$--$25{,}800$ closed-loop steps per model) confirms that every trained model---including Mamba-130m and Pythia-410m---concentrates at low entropy (median $H = 0.08$--$0.65$ nats, with $30$--$54\%$ of steps having $H < 0.1$ nats), whereas \texttt{randQwen} sits near the uniform vocabulary ceiling $\log V_{\mathrm{Qwen}} = 11.93$ nats (median $H = 11.62$ nats, $0\%$ below $0.1$).
 
 \bigskip
 
@@ -362,8 +348,8 @@ which acts as a tight lower envelope for all trained models. Extending Figure~\r
     \label{fig:long-horizon-4k}
 \end{figure}
 
-\noindent\textbf{Data, parameters, and quantities.}
-Figure~\ref{fig:long-horizon-4k} remakes the 4000-token DeepSeek-1.5B long-horizon plot keeping only panel~(a), plotting the absolute layer-resolved perturbation norm $a(t,\ell) = \|\delta h_{t,\ell}\|$ (median over 2 perturbation directions, $r=0.1$, teacher-forced with sliding window $W=100$, saved layers $\ell \in \{7, 14, 21, 27\}$) against generated token $t$ on log--log axes. Values below $10^{-12}$ are floored at $10^{-12}$; the sharp drops around $t = 669, 1362, 2055, 2649$ occur when the sliding window $W=100$ flushes the perturbed prompt from each successive layer group.
+\noindent\textbf{Parameters and details.}
+Median over 2 perturbation directions at $r=0.1$, teacher-forced with sliding window $W=100$ at saved layers $\ell \in \{7, 14, 21, 27\}$ (values below $10^{-12}$ floored at $10^{-12}$). The sharp drops around $t = 669, 1362, 2055, 2649$ occur when the sliding window $W=100$ flushes the perturbed prompt from each successive layer group.
 
 \begin{figure}[H]
     \centering
@@ -386,108 +372,12 @@ Figure~\ref{fig:long-horizon-4k} remakes the 4000-token DeepSeek-1.5B long-horiz
     \label{fig:long-horizon-replay-grid}
 \end{figure}
 
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/long_horizon_loop_temps_grid.png}
-    \caption{Closed soft-loop last-layer response $a(t,L) = \|\delta h_{t,L}\|$ across temperatures $T \in \{0.5, 1.0, 2.0\}$ for all models with temperature-sweep data.}
-    \label{fig:long-horizon-loop-temps}
-\end{figure}
-
-\noindent\textbf{Data, parameters, and quantities for Figures~\ref{fig:long-horizon-tf-grid}--\ref{fig:long-horizon-loop-temps}.}
+\noindent\textbf{Parameters and details for Figures~\ref{fig:long-horizon-tf-grid}--\ref{fig:long-horizon-replay-grid}.}
 All panels retain only the panel~(a) format: the unnormalized Euclidean perturbation norm $a(t,\ell) = \|\delta h_{t,\ell}\|$ (median across directions, floored at $10^{-12}$) against generated token $t$ on log--log axes for four evenly spaced saved layers across the model stack, all using unwindowed attention ($W=4096$).
 \begin{itemize}
     \item \textbf{Teacher-forced (Figure~\ref{fig:long-horizon-tf-grid}):} latest fp32 runs of 1000 tokens for small models and controls (8 directions, $r=0.03$ for DeepSeek-1.5B, Qwen2.5-3B, Qwen3-4B, Mamba-130m, \texttt{randQwen}; $r=0.1$ for Phi-4-mini, Pythia-410m), 800 tokens for the larger models (DeepSeek-14B, Qwen3-14B, Qwen3.5-9B, Phi-4, 8 directions, $r=0.1$), and 300 tokens for Qwen3.5-2B (128 directions, $r=0.1$). Without window truncation ($W=4096$), perturbations do not jump to zero; they decay smoothly or plateau below their initial scale.
     \item \textbf{Closed soft loop at $T=1$ (Figure~\ref{fig:long-horizon-loop-grid}):} 3000 steps for small models and controls (8 directions), 1600 steps for the 14B and 9B models (8 directions), and 800 steps for Qwen3.5-2B (128 directions pooled across 4 chunks), at $r=0.03$ (DeepSeek-1.5B, Qwen2.5-3B, Qwen3-4B, Qwen3.5-2B, Mamba-130m, \texttt{randQwen}) or $r=0.1$ (Phi-4-mini, Pythia-410m, 9B/14B models). In every model, all saved layers climb together by orders of magnitude and saturate (except \texttt{randQwen}, which grows steadily without saturating).
     \item \textbf{Network-only soft replay at $T=1$ (Figure~\ref{fig:long-horizon-replay-grid}):} matched replay trajectories feeding the recorded reference soft embeddings $e_{\mathrm{ref}}[t]$ from the same closed-loop runs. With feedback removed, every model and control stays bounded and decays or plateaus, matching the teacher-forced behavior.
-    \item \textbf{Temperature dependence in the closed soft loop (Figure~\ref{fig:long-horizon-loop-temps}):} last-layer norm $a(t,L)$ at $T=0.5$ (blue), $T=1.0$ (red), and $T=2.0$ (green) across all models with multi-temperature long-loop data.
 \end{itemize}
-
-\subsection*{Per-Model Long-Horizon Comparisons (Teacher-Forced, Closed Soft Loop, and Replay)}
-
-Figures~\ref{fig:long-horizon-ds15}--\ref{fig:long-horizon-randqwen} show each of the 12 models individually in the same panel~(a) format ($a(t,\ell)=\|\delta h_{t,\ell}\|$ vs.\ $t$ on log--log axes across the four saved layers, $W=4096$), placing the latest teacher-forced, closed soft-loop ($T=1$), and soft-replay ($T=1$) runs side by side.
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/long_horizon_ds15.png}
-    \caption{DeepSeek-1.5B: layer-resolved long-horizon response $a(t,\ell)=\|\delta h_{t,\ell}\|$ under teacher forcing (a), closed soft loop (b), and soft replay (c).}
-    \label{fig:long-horizon-ds15}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/long_horizon_qwen25.png}
-    \caption{Qwen2.5-3B: layer-resolved long-horizon response $a(t,\ell)=\|\delta h_{t,\ell}\|$ under teacher forcing (a), closed soft loop (b), and soft replay (c).}
-    \label{fig:long-horizon-qwen25}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/long_horizon_qwen34.png}
-    \caption{Qwen3-4B: layer-resolved long-horizon response $a(t,\ell)=\|\delta h_{t,\ell}\|$ under teacher forcing (a), closed soft loop (b), and soft replay (c).}
-    \label{fig:long-horizon-qwen34}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/long_horizon_qwen35.png}
-    \caption{Qwen3.5-2B: layer-resolved long-horizon response $a(t,\ell)=\|\delta h_{t,\ell}\|$ under teacher forcing (a), closed soft loop (b), and soft replay (c).}
-    \label{fig:long-horizon-qwen35}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/long_horizon_phi.png}
-    \caption{Phi-4-mini: layer-resolved long-horizon response $a(t,\ell)=\|\delta h_{t,\ell}\|$ under teacher forcing (a), closed soft loop (b), and soft replay (c).}
-    \label{fig:long-horizon-phi}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/long_horizon_ds14.png}
-    \caption{DeepSeek-14B: layer-resolved long-horizon response $a(t,\ell)=\|\delta h_{t,\ell}\|$ under teacher forcing (a), closed soft loop (b), and soft replay (c).}
-    \label{fig:long-horizon-ds14}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/long_horizon_qwen314.png}
-    \caption{Qwen3-14B: layer-resolved long-horizon response $a(t,\ell)=\|\delta h_{t,\ell}\|$ under teacher forcing (a), closed soft loop (b), and soft replay (c).}
-    \label{fig:long-horizon-qwen314}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/long_horizon_qwen35_9b.png}
-    \caption{Qwen3.5-9B: layer-resolved long-horizon response $a(t,\ell)=\|\delta h_{t,\ell}\|$ under teacher forcing (a), closed soft loop (b), and soft replay (c).}
-    \label{fig:long-horizon-qwen35-9b}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/long_horizon_phi4.png}
-    \caption{Phi-4: layer-resolved long-horizon response $a(t,\ell)=\|\delta h_{t,\ell}\|$ under teacher forcing (a), closed soft loop (b), and soft replay (c).}
-    \label{fig:long-horizon-phi4}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/long_horizon_mamba.png}
-    \caption{Mamba-130m (control): layer-resolved long-horizon response $a(t,\ell)=\|\delta h_{t,\ell}\|$ under teacher forcing (a), closed soft loop (b), and soft replay (c).}
-    \label{fig:long-horizon-mamba}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/long_horizon_pythia.png}
-    \caption{Pythia-410m (control): layer-resolved long-horizon response $a(t,\ell)=\|\delta h_{t,\ell}\|$ under teacher forcing (a), closed soft loop (b), and soft replay (c).}
-    \label{fig:long-horizon-pythia}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\textwidth]{final_figures/long_horizon_randqwen.png}
-    \caption{\texttt{randQwen} (random control): layer-resolved long-horizon response $a(t,\ell)=\|\delta h_{t,\ell}\|$ under teacher forcing (a), closed soft loop (b), and soft replay (c).}
-    \label{fig:long-horizon-randqwen}
-\end{figure}
 
 \end{document}
