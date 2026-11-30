@@ -20,7 +20,7 @@ outputs_microsoft_0.0001/*
 analysis_outputs_microsoft_OLD/*
 analysis_outputs_microsoft_NEW/*
 outputs_microsoft_0.00001/*
-analysis_outputs_0.0001/*
+analysis_outputs_microsoft_OLD/*
 .env
 *.pt
 *.pkl
@@ -43,3 +43,21 @@ notebook/.preview/*.tmp*
 assets/
 results_big/softloop/*
 results_big/softloop*/
+# user-requested: archives + big data + big image folders
+*.tar
+*.tar.gz
+*.zip
+results/
+results_big/
+results_big_small/
+notebook/
+notebook_big/
+_tmp/
+unified_figures/
+update_figures/
+writing/plots/
+writing/plots_new/
+writing/Chaos_in_LLM/figures/
+writing/Chaos_in_LLM/figures_pdf/
+writing/Chaos_in_LLM/plots/
+writing/Chaos_in_LLM/plots_new/
