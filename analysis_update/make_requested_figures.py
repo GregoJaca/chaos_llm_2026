@@ -265,4 +265,57 @@ for ax, (n, z) in zip(np.atleast_1d(axes), SD.items()):
     ax.set_xlabel("step $t$ (log)", fontsize=7.4)
 fig.tight_layout()
 save(fig, "pack_loop_selfreg.png")
+
+
+# ---------------------------------------------------------------- 9. pack_loop_loglog_ds15.png (fixed median/pairing + ratio without log)
+from scipy.optimize import curve_fit
+_zc = np.load(os.path.join(HERE, "results/longloop/ds15/T1.0/loop/softloop.npz"), allow_pickle=True)
+_zr = np.load(os.path.join(HERE, "results/longloop/ds15/T1.0/replay/softloop.npz"), allow_pickle=True)
+_ac = _zc["dh"][:, -1, :].astype(float); _ac = _ac / np.maximum(_ac[:, [1]], 1e-30)
+_ar = _zr["dh"][:, -1, :].astype(float); _ar = _ar / np.maximum(_ar[:, [1]], 1e-30)
+_T = min(_ac.shape[1], _ar.shape[1])
+_ac, _ar = _ac[:, :_T], _ar[:, :_T]
+_t = np.arange(_T)
+
+fig, axes = plt.subplots(1, 2, figsize=(13.2, 4.6))
+ax = axes[0]
+for _a, _c, _ls, _lab in [
+    (_ac, "#d62728", "-", f"closed loop ({_T} steps, {_ac.shape[0]} dirs)"),
+    (_ar, "#1f77b4", "--", f"replay (network only) ({_T} steps, {_ar.shape[0]} dirs)"),
+]:
+    _m = np.median(_a, axis=0)
+    _lo, _hi = np.percentile(_a, [25, 75], axis=0)
+    ax.fill_between(_t[1:], np.maximum(_lo[1:], 1e-8), _hi[1:], color=_c, alpha=0.12, lw=0)
+    ax.plot(_t[1:], _m[1:], color=_c, ls=_ls, lw=1.3, label=_lab)
+ax.axhline(1.0, color="k", ls=":", lw=0.8)
+ax.set_xscale("log"); ax.set_yscale("log")
+ax.set_xlabel("step $t$")
+ax.set_ylabel(r"$\|\delta h_t\|/\|\delta h_1\|$")
+ax.set_title("DeepSeek-1.5B: closed loop vs replay, $T=1$", loc="left", fontsize=9.4)
+ax.legend(fontsize=7.2, loc="upper left"); ax.grid(True, which="both", alpha=0.28)
+
+ax = axes[1]
+_rat = _ac / np.maximum(_ar, 1e-30)
+_rm = np.median(_rat, axis=0)
+_rlo, _rhi = np.percentile(_rat, [25, 75], axis=0)
+ax.fill_between(_t[1:], np.maximum(_rlo[1:], 1e-8), _rhi[1:], color="#2ca02c", alpha=0.14, lw=0)
+ax.plot(_t[1:], _rm[1:], color="#2ca02c", lw=1.3,
+        label=rf"$a_{{\mathrm{{closed}}}}(t)/a_{{\mathrm{{replay}}}}(t)$ ({_T} steps)")
+_lm = np.median(np.log(np.maximum(_rat, 1e-30)), axis=0)
+def _sat(tt, L, tau):
+    return L * (1.0 - np.exp(-tt / tau))
+_popt, _ = curve_fit(_sat, _t[1:], _lm[1:], p0=[max(_lm[-1], 1.0), 50.0],
+                     bounds=([0.0, 0.5], [60.0, 5e4]), maxfev=40000)
+_tt = np.linspace(1, _T - 1, 400)
+_r2 = 1.0 - np.sum((_lm[1:] - _sat(_t[1:], *_popt)) ** 2) / np.sum((_lm[1:] - _lm[1:].mean()) ** 2)
+ax.plot(_tt, np.exp(_sat(_tt, *_popt)), "k--", lw=1.1,
+        label=rf"fit $\exp[L_\infty(1-e^{{-t/\tau}})]$: $L_\infty$={_popt[0]:.1f}, $\tau$={_popt[1]:.0f} ($R^2$={_r2:.2f})")
+ax.axhline(1.0, color="k", lw=0.8)
+ax.set_yscale("log")
+ax.set_xlabel("step $t$")
+ax.set_ylabel(r"$a_{\mathrm{closed}}(t) / a_{\mathrm{replay}}(t)$")
+ax.set_title("feedback gain: saturating, not exponential", loc="left", fontsize=9.4)
+ax.legend(fontsize=6.8, loc="lower right"); ax.grid(True, which="both", alpha=0.28)
+fig.tight_layout()
+save(fig, "pack_loop_loglog_ds15.png")
 print("all requested figures generated")
