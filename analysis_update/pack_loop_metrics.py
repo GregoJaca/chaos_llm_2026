@@ -86,6 +86,8 @@ for ax, n in zip(axes.flat, MODELS):
         ax.plot(tt, vv, "s--", color="#1f77b4", label="replay")
     ax.axhline(0, color="k", lw=0.7)
     ax.set_xscale("log")
+    from matplotlib.ticker import NullFormatter
+    ax.xaxis.set_minor_formatter(NullFormatter())
     ax.set_title(n, fontsize=8.4)
     ax.set_xlabel("$T$", fontsize=7.4); ax.set_ylabel(r"$M$", fontsize=7.4)
     ax.legend(fontsize=6.0); ax.grid(True, which="both", alpha=0.25)
