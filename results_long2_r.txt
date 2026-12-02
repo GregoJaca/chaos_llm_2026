@@ -1,0 +1,15 @@
+# tag      r      kchunk   (dense Gaussian total-norm r, directions per run)
+# --- x11, calibrated from 600-token probes (results/pilot2s) ---
+ds15      0.20   64
+qwen25    0.02   64
+qwen34    0.03   16
+qwen35    0.10   64
+phi       0.02   16
+mamba     6.0    128
+pythia    1.5    16
+randqwen  0.02   64
+# --- large models (spark), calibrated from 600-token probes ---
+ds14      0.005  128
+qwen314   0.3    128
+qwen35_9b 0.5    128
+phi4      2.0    128
