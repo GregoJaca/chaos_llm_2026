@@ -20,6 +20,10 @@ def main():
     ap.add_argument('--radii', default='0.1')
     ap.add_argument('--layers', default='7,14,21,27')
     ap.add_argument('--window4d', action='store_true')
+    ap.add_argument('--direction-mode', default='simplex', choices=['simplex', 'dense'],
+                    help='simplex: K one-coordinate directions; dense: K dense Gaussian '
+                         'unit vectors (total norm r; legacy convention r_pc=r/sqrt(P*D))')
+    ap.add_argument('--prompt-index', type=int, default=0)
     ap.add_argument('--out', required=True)
     ap.add_argument('--dtype', default='auto')
     args = ap.parse_args()
@@ -27,7 +31,8 @@ def main():
 
     text = args.prompt
     if text.startswith('@'):
-        line = open(text[1:]).read().splitlines()[0]
+        lines = open(text[1:]).read().splitlines()
+        line = lines[int(args.prompt_index)]
         text = line.split('\t', 1)[1] if '\t' in line else line
     fd = np.load(args.fixed_tokens_from, allow_pickle=True)
     pids = torch.as_tensor(fd['prompt_ids'], device='cuda', dtype=torch.long)[None]
@@ -65,6 +70,12 @@ def main():
         torch.cuda.empty_cache()
 
     simplex, sub = make_directions(args.num_directions, P, D, 69)
+    if args.direction_mode == 'dense':
+        rng = np.random.default_rng(69 + 20250000)
+        U = rng.standard_normal((args.num_directions, P * D), dtype=np.float32)
+        U /= np.linalg.norm(U, axis=1, keepdims=True)
+        simplex = U
+        sub = np.arange(P * D, dtype=np.int64)
     sub_t = torch.as_tensor(sub, device='cuda', dtype=torch.long)
     K = args.num_directions; nl = len(layers); nr = len(radii)
     dh_norm = np.zeros((nr, K, nl, T), np.float32)
@@ -105,6 +116,7 @@ def main():
     save_json(os.path.join(args.out, 'meta.json'), dict(model=args.model, window=args.window,
                prompt=text, prompt_len=P, max_new_tokens=T, num_directions=K, radii=radii,
                layers=layers, fixed_tokens_from=args.fixed_tokens_from,
+               direction_mode=args.direction_mode, prompt_index=args.prompt_index,
                elapsed_sec=round(time.time() - t0, 1)))
     print('saved', args.out)
 

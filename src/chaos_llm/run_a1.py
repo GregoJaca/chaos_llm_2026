@@ -114,7 +114,7 @@ def main():
 
     simplex, sub = make_directions(args.num_directions, P, D, args.seed)
     if args.dense:
-        rng = np.random.default_rng(args.seed)
+        rng = np.random.default_rng(args.seed + 20250000)
         U = rng.normal(size=(args.num_directions, P * D)).astype(np.float32)
         U /= np.linalg.norm(U, axis=1, keepdims=True)
         simplex = U

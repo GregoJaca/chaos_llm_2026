@@ -38,9 +38,10 @@ import torch
 from chaos_llm.protocol import load_model, set_window, save_json
 
 
-def read_prompt(spec):
+def read_prompt(spec, index=0):
     if spec.startswith("@"):
-        line = open(spec[1:]).read().splitlines()[0]
+        lines = open(spec[1:]).read().splitlines()
+        line = lines[int(index)]
         return line.split("\t", 1)[1] if "\t" in line else line
     return spec
 
@@ -148,6 +149,13 @@ def main():
                          "sample_crn=sampled token, SAME draw for every row "
                          "(common random numbers: isolates the state dynamics); "
                          "sample_ind=each row samples its own token")
+    ap.add_argument("--direction-mode", default="simplex", choices=["simplex", "dense"],
+                    help="prompt perturbation directions: simplex (repo default: K "
+                         "one-coordinate directions, total norm r) or dense (K dense "
+                         "Gaussian unit vectors, total norm r; matches the legacy "
+                         "per-coordinate convention r_pc = r/sqrt(P*D))")
+    ap.add_argument("--prompt-index", type=int, default=0,
+                    help="line index into the prompt file")
     ap.add_argument("--sample-seed", type=int, default=7)
     ap.add_argument("--dtype", default="auto", choices=["auto", "float32", "float16"],
                     help="model precision (default: protocol auto rule)")
@@ -171,7 +179,7 @@ def main():
     else:
         Wout, tied = Emb, True
 
-    pids = tok(read_prompt(args.prompt), return_tensors="pt").input_ids.cuda()
+    pids = tok(read_prompt(args.prompt, args.prompt_index), return_tensors="pt").input_ids.cuda()
     P = int(pids.shape[1])
     K = args.dirs
     B = 1 + K
@@ -191,15 +199,31 @@ def main():
         layers = sorted(set([0, nl // 4, nl // 2, 3 * nl // 4, nl]))
     NL = len(layers)
 
-    # baseline greedy run (token feeding), for the T->0 check
-    greedy_ids = model.generate(pids, max_new_tokens=steps, do_sample=False,
-                                eos_token_id=None, pad_token_id=0)[0, P:].cpu().numpy()
+    # baseline greedy run (token feeding), only needed for the T->0 loop check;
+    # it costs a full 1600-token generate and is skipped otherwise
+    greedy_ids = np.zeros(0, np.int64)
+    if args.mode == "loop" and args.temp < 1e-3:
+        greedy_ids = model.generate(pids, max_new_tokens=steps, do_sample=False,
+                                    eos_token_id=None, pad_token_id=0)[0, P:].cpu().numpy()
 
     # batch: 1 reference + K perturbed, prompt perturbation in the prompt rows
     Eb = model.get_input_embeddings()(pids)[0][None].expand(B, -1, -1).clone()
-    flat = Eb[1:].reshape(K, -1)
-    for k in range(K):
-        flat[k, idx_t] += args.r * srows_t[k]
+    if args.direction_mode == "simplex":
+        flat = Eb[1:].reshape(K, -1)
+        for k in range(K):
+            flat[k, idx_t] += args.r * srows_t[k]
+        dir_seed = args.seed
+    else:
+        # Dense Gaussian directions, each of unit norm and total norm r.
+        # This matches the legacy convention r_pc = r / sqrt(P*D) per coordinate.
+        rng = np.random.default_rng(args.seed + 20250000)
+        U = rng.standard_normal((K, P * D), dtype=np.float32)
+        U /= np.linalg.norm(U, axis=1, keepdims=True)
+        U *= args.r
+        delta = torch.as_tensor(U.reshape(K, P, D), device="cuda", dtype=Eb.dtype)
+        Eb[1:] += delta
+        del delta, U
+        dir_seed = args.seed + 20250000
 
     if args.mode == "replay":
         d = np.load(args.replay_file)
@@ -240,11 +264,17 @@ def main():
 
         # reference statistics (prediction for generated token t)
         zr = logits[0]
+        # argmax per row (the token each row actually feeds in argmax mode).
+        # Use row 0's argmax as the reference: torch.topk can return a different
+        # index than torch.argmax when logits tie (common in fp16), which used to
+        # flag every row as diverged on a tie step.
+        am = torch.argmax(logits, -1)
+        top1_ref[t] = int(am[0])
         top2 = torch.topk(zr, 2)
+        top2_ref[t] = (int(top2.indices[1]) if int(top2.indices[0]) == top1_ref[t]
+                       else int(top2.indices[0]))
         m_ref[t] = float(top2.values[0] - top2.values[1])
         ent_ref[t] = float(-(torch.softmax(zr, -1) * torch.log_softmax(zr, -1)).sum())
-        top1_ref[t] = int(top2.indices[0])
-        top2_ref[t] = int(top2.indices[1])
         p = torch.softmax(zr / args.temp, -1)
         sig, sv = topk_crosscov_sigma(p, Emb, Wout, sv_out=16)
         sig_read[t] = sig
@@ -253,10 +283,8 @@ def main():
         # e_ref is recorded after the feed section from what the reference
         # row actually received (avoids a [V,d] product per step)
 
-        # argmax per row (flip record)
-        am = torch.argmax(logits, -1)
         top1_rows[:, t] = am.cpu().numpy()
-        flips[:, t] = (am[1:].cpu().numpy() != top1_ref[t]).astype(np.int8)
+        flips[:, t] = (am[1:] != am[0]).cpu().numpy().astype(np.int8)
 
         # next input embedding
         if args.mode == "replay":
@@ -270,6 +298,9 @@ def main():
             ids = torch.argmax(logits, -1)
             e_next = Emb[ids].to(embed_dtype)
             fed_ids[:, t] = ids.cpu().numpy()
+            # row 0's fed embedding, so this run can serve as a replay file
+            # (mode=replay) that reproduces the AR reference trajectory exactly
+            e_ref[t] = Emb[ids[0]].float().cpu().numpy()
         elif args.feedback == "sample_crn":
             p_ref = torch.softmax(logits[0] / args.temp, -1)
             tok = int(torch.multinomial(p_ref, 1, generator=sgen).item())
@@ -310,6 +341,9 @@ def main():
         am_match = int((top1_rows[0] == greedy_ids).sum())
         print(f"T->0 CHECK: loop argmax == greedy tokens on {am_match}/{steps} steps",
               flush=True)
+    elif greedy_ids.size == 0 and args.feedback == "argmax":
+        # keep the key populated with the in-batch greedy stream
+        greedy_ids = fed_ids[0]
 
     np.savez(os.path.join(args.out, "softloop.npz"),
              dh=dh, h0n=h0n, e_ref=e_ref, m_ref=m_ref, ent_ref=ent_ref,
@@ -321,6 +355,8 @@ def main():
     save_json(os.path.join(args.out, "meta.json"), dict(
         model=path, prompt_len=P, steps=steps, temp=args.temp, mode=args.mode,
         feedback=args.feedback, window=args.window, dirs=K, r=args.r,
+        direction_mode=args.direction_mode, dir_seed=dir_seed,
+        prompt_index=args.prompt_index,
         seed=args.seed, sample_seed=args.sample_seed, layers=layers,
         tied=tied, wall_s=round(time.time() - t0, 1)))
     print("saved", args.out, f"({time.time()-t0:.0f}s)")
