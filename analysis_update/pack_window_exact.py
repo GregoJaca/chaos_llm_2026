@@ -72,8 +72,11 @@ fig, axes = plt.subplots(1, 2, figsize=(12.8, 4.8))
 ax = axes[0]
 for m, D, c in [("qwen3_4b", 2560, COL["Qwen3-4B"]), ("phi4mini", 3072, COL["Phi-4-mini"])]:
     ps = sorted(glob.glob(os.path.join(HERE, f"results/local_data/window4d/{m}/w*/a1.npz")),
-                key=lambda p: int(re.search(r"w(\d+)", p).group(1)))
-    Ws2 = np.array([int(re.search(r"w(\d+)", p).group(1)) for p in ps])
+                key=lambda p: int(os.path.basename(os.path.dirname(p))[1:]))
+    Ws2 = np.array([int(os.path.basename(os.path.dirname(p))[1:]) for p in ps])
+    ok_w = Ws2 < 500
+    ps = [p for p, ok in zip(ps, ok_w) if ok]
+    Ws2 = Ws2[ok_w]
     ref = np.load(ps[-1], allow_pickle=True); P2 = len(ref["prompt_ids"]); pl = int(np.max(ref["subspace"]) // D)
     fl1 = []
     for p in ps:
@@ -87,11 +90,12 @@ ax.legend(fontsize=7.4); ax.grid(alpha=0.3)
 ax = axes[1]
 for m, D, c in [("qwen3_4b", 2560, COL["Qwen3-4B"]), ("phi4mini", 3072, COL["Phi-4-mini"])]:
     ps = sorted(glob.glob(os.path.join(HERE, f"results/local_data/window4d/{m}/w*/a1.npz")),
-                key=lambda p: int(re.search(r"w(\d+)", p).group(1)))
+                key=lambda p: int(os.path.basename(os.path.dirname(p))[1:]))
+    ps = [p for p in ps if int(os.path.basename(os.path.dirname(p))[1:]) < 500]
     ref = np.load(ps[-1], allow_pickle=True); P2 = len(ref["prompt_ids"]); pl = int(np.max(ref["subspace"]) // D)
     for p in ps[:3]:
         z = np.load(p, allow_pickle=True); a = z["dh_norm"][0].max(axis=0)
-        W = int(re.search(r"w(\d+)", p).group(1)); fl = []
+        W = int(os.path.basename(os.path.dirname(p))[1:]); fl = []
         for l in range(a.shape[0]):
             nz = np.where(a[l] > 1e-7)[0]; fl.append(int(nz.max() + 1) if len(nz) else 0)
         fl = np.array(fl, float); fl[fl >= 300] = np.nan

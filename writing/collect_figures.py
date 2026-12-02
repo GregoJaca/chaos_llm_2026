@@ -48,6 +48,8 @@ FIGURES = [
     "update_figures/fig_entropy.png",
     "update_figures/fig_entropy_all_grid.png",
     "update_figures/fig_entropy_ecdf_all.png",
+    "update_figures/pack_window_exact.png",
+    "update_figures/pack_window_exact_models.png",
     "update_figures/long_horizon_4k_deepseek.png",
     "update_figures/long_horizon_tf_grid.png",
     "update_figures/long_horizon_loop_grid.png",

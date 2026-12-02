@@ -1,4 +1,4 @@
-       % ****** Start of file aipsamp.tex ******
+% ****** Start of file aipsamp.tex ******
 %
 %   This file is part of the AIP files in the AIP distribution for REVTeX 4.
 %   Version 4.1 of REVTeX, October 2009
@@ -81,7 +81,6 @@
 \newcommand{\purple}[1]{\textcolor{purple}{#1}}
 \newcommand{\mage}[1]{\textcolor{magenta}{#1}}
 \newcommand{\red}[1]{\textcolor{red}{#1}}
-% Environment used to mark newly added/modified passages (2026-07 revision)
 \newenvironment{orangeblock}{\color{black}}{\color{black}}
 
 %% Apr 2021: AIP requests that the corresponding 
@@ -99,69 +98,75 @@
 
 \preprint{AIP/123-QED}
 
-\title[Chaos in reason]{Chaos in reason:\\How chain-of-thought LLMs can look for an answer}
+\title[Chaos in LLMs]{Chaos in LLMs}
 
 % Force line breaks with \\
 \author{Gregorio Jaca}
-\affiliation{Department of Theoretical Physics, Institute of Physics, Budapest University of Technology and Economics, Műegyetem rkp. 3, Budapest, H-1111, Hungary}%Lines break automatically or can be forced with \\
+\affiliation{Department of Theoretical Physics, Institute of Physics, Budapest University of Technology and Economics, Műegyetem rkp. 3, Budapest, H-1111, Hungary}
 \author{János Török}%
 \affiliation{Department of Theoretical Physics, Institute of Physics, Budapest University of Technology and Economics, Műegyetem rkp. 3, Budapest, H-1111, Hungary}
 \affiliation{HUN-REN-BME Morphodynamics Research Group, Műegyetem rkp. 3, Budapest, 1111, Hungary}
 \email{torok.janos@ttk.bme.hu}
 
-
 \author{Kristóf Benedek}
 \affiliation{Department of Theoretical Physics, Institute of Physics, Budapest University of Technology and Economics, Műegyetem rkp. 3, Budapest, H-1111, Hungary}
-\affiliation{Institute of Technical Physics and Materials Science, HUN-REN Centre for Energy Research, Konkoly-Thege Miklós út 29-33, P.O. Box 49, Budapest, H-1525, Hungary}%
-% \email{kristof.benedek@edu.bme.hu}
+\affiliation{Institute of Technical Physics and Materials Science, HUN-REN Centre for Energy Research, Konkoly-Thege Miklós út 29-33, P.O. Box 49, Budapest, H-1525, Hungary}
 
-\date{\today}% It is always \today, today,
-             %  but any date may be explicitly specified
+\date{\today}
 
 \begin{abstract}
-Large Language Models (LLMs) have achieved remarkable performance across a wide range of tasks, yet their internal dynamics remain poorly understood. In this work, we apply the tools of nonlinear dynamics and chaos theory to LLMs. By analyzing both text and hidden state trajectories, we demonstrate that LLMs exhibit hallmark signatures of chaos, including \orange{strong sensitivity to initial conditions, manifested as intermittent, jump-like divergence of nearby trajectories combined with bounded evolution,} with consistent results across different distance metrics. \orange{An exact Jacobian analysis of the Transformer's sub-blocks shows that self-attention and the feed-forward network expand and propagate perturbations, while normalization and residual connections counteract this expansion and promote stability.} Recurrence plots show structural similarities between LLMs and canonical chaotic systems such as the Lorenz attractor, while dimension analysis reveals fractal structures in the hidden state space, particularly pronounced in the last layers. We propose that the nonlinear coupling induced by attention mechanisms plays a key role in driving this chaotic behavior.
+Large Language Models (LLMs) operate as high-dimensional nonlinear systems during inference, yet whether their internal dynamics exhibit genuine chaos or discrete threshold sensitivity remains unclear. In this work, we analyze perturbation propagation in LLMs across layers and generated tokens using tools from nonlinear dynamics and exact Jacobian measurements, comparing trained Transformers against a state-space model without attention (\texttt{Mamba-130m}) and a randomly initialized Transformer (\texttt{randQwen}). Under standard greedy autoregressive decoding, small perturbations to the prompt embedding stay small for many tokens before causing sudden trajectory divergence once a different token is selected. By isolating the network with teacher-forced controls, we show that the network itself does not amplify perturbations exponentially over time; instead, perturbations decay or plateau, and their lifetime under sliding-window attention follows an exact layer-by-layer formula. Greedy divergence is governed by a discrete decision-boundary crossing at small top-two logit margins, and a single teacher-forced pass predicts whether and at which token a free run will diverge. Across network depth, individual attention and feed-forward blocks have spectral norms exceeding unity, but consecutive amplification directions rotate by $78^\circ\text{--}87^\circ$ and hidden-state norms grow rapidly, keeping the relative perturbation bounded or decaying in large models. Continuous perturbation amplification does appear when we close the feedback loop using temperature-weighted expected embeddings instead of discrete tokens: perturbations grow by orders of magnitude before saturating once the trajectory enters high-margin repetitive regimes, whereas network-only replay and shared-token sampling controls remain stable. Finally, recurrence plots capture how hidden-state geometry organizes across depth and reveal structural transitions such as reasoning segments and repetition loops.
 \end{abstract}
 
 \maketitle
 
+\section{Introduction}\label{sec:intro}
 
-\section{Introduction: How does IT think?}\label{sec:intro}
-Since the introduction of the transformer architecture with Attention Is All You Need in 2017 \cite{attention}, large language models (LLMs) have rapidly evolved into highly capable systems, culminating in their widespread adoption and public impact beginning in 2022. These models exhibit striking emergent abilities, particularly in reasoning-intensive tasks. A notable milestone was the observation that prompting models to generate intermediate reasoning steps-so-called chain-of-thought (CoT) reasoning-substantially improves performance on complex problems \cite{wei2023chainofthoughtpromptingelicitsreasoning}. This discovery raised fundamental questions about the nature of reasoning in artificial systems and the mechanisms by which such behavior arises.
+Large Language Models (LLMs) are high-dimensional nonlinear systems built from stacked Transformer blocks and trained on large text corpora to predict next-token probabilities. During inference, an LLM generates text sequentially by conditioning each step on its previous outputs. Despite their deterministic operation under greedy decoding, small changes to the input prompt, numerical precision, or batching can produce completely different continuations while still preserving fluent, coherent text~\cite{he2025nondeterminism}.
 
-In human cognition, reasoning is traditionally associated with logical inference, a formal discipline with thousands of years old deep roots in philosophy and mathematics. By contrast, LLMs are trained through large-scale statistical optimization and operate without explicit symbolic rules. This contrast invites a natural question: How is this reasoning perceived by a machine, in particular by an LLM? Does it follow some pattern, or is it stochastic? Does it have a simple or a complex structure? Or is it by any chance chaotic?
+From the standpoint of nonlinear dynamics, an LLM forward pass defines a discrete-time mapping on a bounded high-dimensional hidden-state space. As summarized in Table~\ref{tab:analogy}, concepts from dynamical systems---such as state vectors, trajectories, stretching, folding, and initial conditions---have direct counterparts in Transformer inference. However, standard autoregressive generation differs from classical autonomous maps in two important ways: first, each step maps a continuous hidden state onto a discrete token before feeding it back into the network; second, looking up an unperturbed embedding from the vocabulary at each new token introduces a fresh, unperturbed state at layer~0, diluting any earlier prompt perturbation as the sequence grows.
 
-From a theoretical standpoint, LLMs can be viewed as high-dimensional nonlinear dynamical systems. At each generation step, the model updates an internal hidden state via a sequence of nonlinear transformations involving self-attention and feedforward layers. The autoregressive generation of tokens corresponds to a discrete-time evolution rule, with the initial prompt acting as an initial condition. Under this interpretation, a generated text sequence after some layers, for instance, in the latent space, can be viewed as a trajectory.
+Because of these differences, observing that two nearby greedy trajectories diverge does not by itself prove deterministic chaos in the dynamical-systems sense. Divergence could arise from continuous exponential amplification inside the network, or simply from a small, non-amplifying perturbation crossing a discrete token-selection boundary. Similarly, finding that individual Transformer blocks have local Jacobian norms above unity does not guarantee that perturbations grow across the full depth or over long generation horizons.
 
-This perspective enables a direct analogy between classical chaotic systems and LLMs, summarized in Table \ref{tab:analogy}. Concepts such as phase space, trajectories, nonlinear coupling, and sensitivity to initial conditions have natural counterparts in the context of machine learning. In particular, the self-attention mechanism introduces strong nonlinear coupling between components of the hidden state, a structural feature reminiscent of the stretching-and-folding mechanisms that underlie chaos in low-dimensional systems.
+In this work, we test these mechanisms directly by separating network propagation, discrete token selection, and continuous feedback across nine trained Transformer LLMs, a state-space model without attention (\texttt{Mamba-130m}), and a randomly initialized Transformer (\texttt{randQwen}). Our main contributions are:
+\begin{enumerate}
+    \item \textbf{Single-block vs.\ multi-layer propagation:} Exact operator-level Jacobians show that self-attention and feed-forward blocks locally stretch perturbations while normalization removes the radial component. Across the full network depth, however, consecutive singular directions rotate by $78^\circ\text{--}87^\circ$ and the residual-stream norm grows substantially, so the relative perturbation remains controlled and decreases across depth in large ($14\mathrm{B}$) models.
+    \item \textbf{Autoregressive divergence vs.\ teacher forcing:} Using teacher forcing to eliminate discrete token divergence shows that the Transformer forward map does not amplify prompt perturbations exponentially over generated tokens. Under sliding-window attention, the exact step at which a perturbation exits each layer follows a deterministic formula verified to zero-token error.
+    \item \textbf{Logit-margin thresholds:} In greedy decoding, divergence occurs when a linear perturbation crosses a small top-two logit margin ($m_t$). A signed local threshold measured from a single teacher-forced pass predicts whether and at which exact token a free run diverges.
+    \item \textbf{Closed-loop distributional feedback:} When the model feeds back its own probability-weighted expected embedding at temperature $T$ instead of discrete tokens, the resulting autonomous system amplifies perturbations by orders of magnitude before saturating onto high-margin attractors, whereas matched network-only replay and shared-token sampling controls stay bounded.
+    \item \textbf{Trajectory geometry:} Recurrence plots show how token representations organize from uncorrelated early-layer states into coherent temporal patterns in deeper layers, highlighting structural transitions such as reasoning segments and repetition loops.
+\end{enumerate}
 
-\begin{table}[h]
+\begin{table*}[t]
 \centering
-\begin{tabular}{@{}ll@{}}
+\begin{tabular}{@{}p{0.28\textwidth}p{0.66\textwidth}@{}}
 \toprule
-\textbf{Chaotic System} & \textbf{LLMs} \\ \midrule
-Phase Space & Embedding / Hidden State Space \\
-State Vector & Hidden State Vector \\
-Phase-Space Trajectory & Sequence of Token Text or Hidden States \\
-Continuous Time Evolution & Discrete Token Generation Step \\
-Differential Equation & Autoregressive Function \\
-Numerical Integration & Forward-Pass Inference \\
-Nonlinear Coupling & Self-Attention Mechanism \\
-Stretching & Attention / MLP Layers \\
-Folding & Normalization Layers \\
-Initial Condition & Initial Prompt Text or Embedding \\
-Measurement Uncertainty & Floating-Point Precision, Quantization \\ \bottomrule
+\textbf{Dynamical Systems Concept} & \textbf{LLM Counterpart} \\ \midrule
+Phase Space & Embedding and hidden-state space ($\mathbb{R}^d$) \\
+State Vector & Hidden-state vector $h_\ell(t) \in \mathbb{R}^d$ (or full context-window stack) \\
+Phase-Space Trajectory & Sequence across generation steps $t$ (horizontal) or layers $\ell$ (vertical) \\
+Discrete Time Step & Token generation step $t$ (horizontal) or Transformer block $\ell$ (vertical) \\
+Evolution Rule & Autoregressive forward pass (horizontal) or single Transformer block (vertical) \\
+Autonomous vs.\ Non-autonomous & Closed soft loop feeding back expected embeddings (autonomous) vs.\ teacher forcing or greedy vocabulary lookup introducing fresh embeddings at each step (non-autonomous in prompt perturbations) \\
+Nonlinear Coupling & Self-attention mechanism across the context window \\
+Local Stretching & Attention and MLP layers ($\sigma_{\max} > 1$ locally) \\
+Confinement / Folding & RMSNorm radial projection, layer-to-layer singular-vector rotation, high-margin saturation ($m_t > T$), and sliding-window truncation \\
+Decision Boundary & Top-two logit margin $m_t = z_t^{(1)} - z_t^{(2)}$ (token flip when $\delta m_t \le -m_t$) \\
+Initial Condition & Input prompt embedding tensor $E \in \mathbb{R}^{P \times d}$ \\
+Measurement Uncertainty & Floating-point precision floor (FP32 / FP16) \\ \bottomrule
 \end{tabular}
-\caption{Analogies between concepts in chaos theory and LLMs.}
+\caption{Analogies between concepts in dynamical systems and Large Language Models.}
 \label{tab:analogy}
-\end{table}
-
-Modern LLMs are known to exhibit stable generative behavior: they produce fluent, contextually consistent text over long sequences, while simultaneously allowing for variability in their outputs. This coexistence of boundedness and sensitivity is a defining characteristic of chaotic systems in nonlinear dynamics. Chaotic systems evolve within a constrained region of phase space yet display exponential sensitivity to perturbations in their initial conditions, quantified by positive Lyapunov exponents. The similarity is suggestive: small changes in prompts, embeddings, or numerical precision can lead to qualitatively different generation steps, reasoning steps, despite the overall coherence of the model’s behavior.
-
-Understanding whether the internal evolution of LLM representations exhibits genuine signatures of chaos is therefore of both theoretical and practical interest. From a scientific perspective, it offers a principled framework for interpreting model behavior beyond purely statistical descriptions. From an engineering standpoint, it may shed light on issues such as reproducibility, robustness, and controllability in large-scale generative models.
-
-In this work, we apply tools from nonlinear dynamics and chaos theory to the analysis of LLMs. By examining both token-level outputs and hidden-state trajectories, we investigate sensitivity to initial conditions, Lyapunov spectra, recurrence structures, and effective dimensionality of the latent space. Our results suggest that key hallmarks of chaotic dynamics are present in LLMs, with particularly rich structure emerging in the deeper layers of the network. We further argue that the nonlinear coupling induced by self-attention plays a central role in shaping this behavior. \orange{Beyond these global, trajectory-level diagnostics, we complement the analysis with an exact Jacobian characterization of the individual Transformer sub-blocks, self-attention, the feed-forward network, normalization, and the residual connection, in order to identify, at the level of single operators, which components amplify perturbations (stretching) and which suppress them (folding). This bridges the macroscopic chaotic signatures observed in generated trajectories with a microscopic, mechanistic picture of how each architectural component contributes to them.}
+\end{table*}
+% CCC: Table tab:analogy expanded to include Autonomous vs. Non-autonomous, Decision Boundary (logit margin), and the updated Confinement/Folding mechanisms (rotation + high-margin saturation + window truncation). If you want to shorten this table later, the easiest rows to remove are "Phase Space" (redundant with State Vector) and "Discrete Time Step" (obvious from Phase-Space Trajectory), or merge "Autonomous vs. Non-autonomous" into "Evolution Rule".
 
 \section{Previous work}\label{sec:prev_work}
+% CCC: Suggested recent/relevant papers to review and add when you update this section:
+% 1. Halloran, Gulati, and Roysdon, "Mamba State-Space Models Are Lyapunov-Stable Learners" (arXiv:2406.00209, TMLR) -- proves Lyapunov stability for Mamba SSMs, directly supporting our use of Mamba-130m as a provably contracting/stable non-attention control.
+% 2. Gu and Dao, "Mamba: Linear-Time Sequence Modeling with Selective State Spaces" (arXiv:2312.00752) -- foundational selective SSM paper.
+% 3. Jiang et al., "Mistral 7B" (arXiv:2310.06825) and Beltagy et al., "Longformer" (arXiv:2004.05150) -- discuss sliding-window attention and the L*W theoretical receptive-field scaling across stacked layers (our Eq. for t^*_\ell gives the exact perturbation exit horizon).
+% 4. Zhang et al., "Soft Thinking: Unlocking the Reasoning Potential of LLMs in Continuous Concept Space" (arXiv:2505.15778) and Shao et al., "Continuous Autoregressive Language Models (CALM)" (2025) -- recent work that actually feeds probability-weighted expected embeddings ("soft tokens") back into LLMs, making our closed soft-loop stability analysis directly relevant to continuous-token generation.
+% 5. Politi and Torcini, "Stable Chaos" (in Nonlinear Dynamics and Chaos, Springer, 2010) -- classical dynamical-systems framing for systems with negative Lyapunov exponents that still exhibit irregular, threshold-triggered unpredictability.
 
 The application of dynamical systems theory to modern neural networks is a relatively unexplored field, but might shed light to questions regarding interpretability and reproducibility. While early work primarily examined low-dimensional recurrent networks, recent studies have begun to analyze Transformer architectures and large language models (LLMs) through the lens of nonlinear dynamics, providing the foundation for the present work.
 
@@ -172,47 +177,42 @@ Analytically tractable models further support this view. Dynamical mean-field an
 
 \begin{orangeblock}
 \paragraph{Jacobian and Spectral Analysis of Transformer Stability.}
-A complementary line of work probes stability directly through the Jacobian of individual network components rather than through end-to-end trajectories. The classical starting point is the demonstration of a transition to chaos in random recurrent networks~\cite{sompolinsky1988chaos}, together with the observation that computational capability of recurrent networks peaks near the order--chaos boundary~\cite{bertschinger2004edge}. This tradition was developed further in the mean-field theory of randomly initialized feedforward networks, where signal and gradient propagation across depth were shown to undergo an order-to-chaos transition controlled by the spectrum of the layer Jacobian, with trainable networks confined to a critical ``edge of chaos'' manifold~\cite{poole2016exponential_expressivity,schoenholz2017deep_information_propagation}. Residual connections were later shown to soften this transition, turning exponential signal decay or blow-up into sub-exponential, polynomial dynamics~\cite{yang2017meanfield_resnets_edge_of_chaos}, and gated recurrent architectures were analyzed through the same lens~\cite{chen2018dynamical_isometry_rnn}. For Transformers specifically, the self-attention Jacobian has been shown to be state-dependent and not globally Lipschitz over an unbounded input domain~\cite{kim2021lipschitzconstantselfattention}, while the softmax nonlinearity it embeds admits an exact, dimension-independent Lipschitz bound of $1/2$~\cite{nair2025softmax12lipschitztightbound}, recently generalized into a full geometric characterization of attention sensitivity~\cite{emadi2026exactattentionsensitivitygeometry}. Collapsing attention entropy, i.e.\ attention rows saturating to near one-hot vectors, has independently been identified as a source of training instability, motivating explicit spectral reparametrizations or preconditioning of the attention Jacobian~\cite{zhai2023attention_entropy_collapse,saratchandran2026spectral_conditioning_attention}. At the scale of full production models, direct Jacobian eigendecomposition of the residual stream reveals a systematic transition from non-normal, rotation-dominated early layers to near-symmetric late layers, together with a low-rank bottleneck that funnels perturbations into a shrinking effective subspace with depth~\cite{fernando2026transformer_residual_stream_dynamics}, a trend consistent with the layer-dependent expansion and dimensionality reduction we report in Secs.~\ref{subsec:layer_perturbations} and~\ref{subsec:dimensionality}. Our own operator-level Jacobian analysis (Sec.~\ref{subsec:computational_jacobian}) is closest in spirit to this line of work, but is aimed at explaining the coexistence of stretching and folding required for chaos in a trained, autoregressive LLM, rather than at trainability or optimizer design.
+A complementary line of work probes stability directly through the Jacobian of individual network components rather than through end-to-end trajectories. The classical starting point is the demonstration of a transition to chaos in random recurrent networks~\cite{sompolinsky1988chaos}, together with the observation that computational capability of recurrent networks peaks near the order--chaos boundary~\cite{bertschinger2004edge}. This tradition was developed further in the mean-field theory of randomly initialized feedforward networks, where signal and gradient propagation across depth were shown to undergo an order-to-chaos transition controlled by the spectrum of the layer Jacobian, with trainable networks confined to a critical ``edge of chaos'' manifold~\cite{poole2016exponential_expressivity,schoenholz2017deep_information_propagation}. Residual connections were later shown to soften this transition, turning exponential signal decay or blow-up into sub-exponential, polynomial dynamics~\cite{yang2017meanfield_resnets_edge_of_chaos}, and gated recurrent architectures were analyzed through the same lens~\cite{chen2018dynamical_isometry_rnn}. For Transformers specifically, the self-attention Jacobian has been shown to be state-dependent and not globally Lipschitz over an unbounded input domain~\cite{kim2021lipschitzconstantselfattention}, while the softmax nonlinearity it embeds admits an exact, dimension-independent Lipschitz bound of $1/2$~\cite{nair2025softmax12lipschitztightbound}, recently generalized into a full geometric characterization of attention sensitivity~\cite{emadi2026exactattentionsensitivitygeometry}. Collapsing attention entropy, i.e.\ attention rows saturating to near one-hot vectors, has independently been identified as a source of training instability, motivating explicit spectral reparametrizations or preconditioning of the attention Jacobian~\cite{zhai2023attention_entropy_collapse,saratchandran2026spectral_conditioning_attention}. At the scale of full production models, direct Jacobian eigendecomposition of the residual stream reveals a systematic transition from non-normal, rotation-dominated early layers to near-symmetric late layers, together with a low-rank bottleneck that funnels perturbations into a shrinking effective subspace with depth~\cite{fernando2026transformer_residual_stream_dynamics}, a trend consistent with the layer-dependent behavior we report in Sec.~\ref{subsec:layer_perturbations}. Our own operator-level Jacobian analysis (Sec.~\ref{subsec:computational_jacobian}) is closest in spirit to this line of work, but is aimed at explaining the coexistence of stretching and folding in a trained, autoregressive LLM, rather than at trainability or optimizer design.
 \end{orangeblock}
 
 \paragraph{Sensitivity, Determinism, and Attractors in Generative Models.}
-Recent studies also focus on deterministic inference. He \textit{et al.}~\cite{he2025nondeterminism} show that GPU-level batch variance and floating-point effects can lead to divergent outputs, highlighting the intrinsic sensitivity of autoregressive generation. At a higher level, attractor-like behavior has been observed in generative models. Wang \textit{et al.}~\cite{wang2025unveiling_attractor_cycles} report convergence to periodic attractor cycles in LLM-based paraphrasing, leading to reduced linguistic diversity. Similar phenomena appear in image generation: analyses of CycleGAN models~\cite{cyclegan} reveal chaotic attractors with positive Lyapunov exponents and effective dimensions comparable to the intrinsic dimensionality of the training data. These results illustrate how chaotic dynamics can coexist with bounded generation on a learned manifold.
+Recent studies also focus on deterministic inference. He \textit{et al.}~\cite{he2025nondeterminism} show that GPU-level batch variance and floating-point errors can lead to divergent outputs, highlighting the intrinsic sensitivity of autoregressive generation. At a higher level, attractor-like behavior has been observed in generative models. Wang \textit{et al.}~\cite{wang2025unveiling_attractor_cycles} report convergence to periodic attractor cycles in LLM-based paraphrasing, leading to reduced linguistic diversity. Similar phenomena appear in image generation: analyses of CycleGAN models~\cite{cyclegan} reveal chaotic attractors with positive Lyapunov exponents and effective dimensions comparable to the intrinsic dimensionality of the training data. These results illustrate how chaotic dynamics can coexist with bounded generation on a learned manifold.
 
 \paragraph{Dynamical Perspectives on Interpretability.}
-
-Dynamical systems tools have also been used to interpret neural computations. Sussillo and Barak~\cite{sussillo2013} showed that fixed points and local linearization in trained recurrent networks provide interpretable descriptions of network function. More recently, Zhang \textit{et al.}~\cite{zhang2024intelligence_edge_of_chaos} argue that optimal performance emerges at at an optimal complexity level, a regime neither fully ordered nor chaotic or random. Systems with overly ordered or overly chaotic regimes exhibit degraded behavior. In the context of language models, Zhou \textit{et al.}~\cite{zhou2025geometryreasoningflowinglogics} interpret chain-of-thought reasoning as smooth flows in embedding space, aligning naturally with a dynamical view of inference. \orange{This dynamical perspective complements the mechanistic-interpretability programme, which explains model behavior bottom-up by identifying circuits and analyzing attention patterns~\cite{olah2020zoom,ameisen2025circuit,lindsey2025biology}; chaos-theoretic diagnostics instead quantify emergent global properties such as stability, divergence, and attractor structure.}
+Dynamical systems tools have also been used to interpret neural computations. Sussillo and Barak~\cite{sussillo2013} showed that fixed points and local linearization in trained recurrent networks provide interpretable descriptions of network function. More recently, Zhang \textit{et al.}~\cite{zhang2024intelligence_edge_of_chaos} argue that optimal performance emerges at an optimal complexity level, a regime neither fully ordered nor chaotic or random. Systems with overly ordered or overly chaotic regimes exhibit degraded behavior. In the context of language models, Zhou \textit{et al.}~\cite{zhou2025geometryreasoningflowinglogics} interpret chain-of-thought reasoning as smooth flows in embedding space, aligning naturally with a dynamical view of inference. \orange{This dynamical perspective complements the mechanistic-interpretability programme, which explains model behavior bottom-up by identifying circuits and analyzing attention patterns~\cite{olah2020zoom,ameisen2025circuit,lindsey2025biology}; chaos-theoretic diagnostics instead quantify emergent global properties such as stability, divergence, and attractor structure.}
 
 \paragraph{Scope of the Present Work.}
-
-While prior studies have identified individual dynamical signatures in Transformers and generative models, a unified chaos-theoretic analysis of LLMs remains limited. The present work complements existing approaches by systematically analyzing both hidden-state trajectories and generated text using multiple diagnostics from nonlinear dynamics, enabling a cohesive characterization of chaotic behavior in large language models. \orange{Crucially, we connect the two traditions surveyed above explicitly: alongside trajectory-level diagnostics (divergence, recurrence, dimensionality), we derive and numerically measure the exact Jacobians of each architectural sub-block, self-attention, the feed-forward network, normalization, and the residual connection, in a trained, autoregressive LLM. This provides a component-resolved, mechanistic account of which operators stretch and which fold, directly linking the mean-field/Jacobian-spectrum tradition of Sec.~\ref{sec:prev_work} with the trajectory-based chaos diagnostics used throughout the rest of this paper.}
+While prior studies have identified individual dynamical signatures in Transformers and generative models, a unified chaos-theoretic analysis of LLMs remains limited. The present work complements existing approaches by systematically analyzing both hidden-state trajectories and generated text using multiple diagnostics from nonlinear dynamics, enabling a cohesive characterization of perturbation propagation and feedback in large language models. \orange{Crucially, we connect the two traditions surveyed above explicitly: alongside trajectory-level diagnostics and controlled generation modes, we derive and numerically measure the exact Jacobians of each architectural sub-block, self-attention, the feed-forward network, normalization, and the residual connection, in trained autoregressive LLMs.}
 
 \section{Preliminaries}
 \label{sec:preliminaries}
 
-This section introduces the concepts from nonlinear dynamics and chaos theory required to interpret large language models (LLMs) as dynamical systems. We then describe the transformer architecture from a latent-state perspective and formalize autoregressive inference as a discrete-time evolution in high-dimensional space. These preliminaries provide the conceptual and mathematical foundation for the methods introduced in Sec.~\ref{sec:methods}.
+This section introduces the dynamical-systems concepts and Transformer notation used throughout the paper.
 
-\subsection{Nonlinear Dynamics and Chaos}
+\subsection{Nonlinear Dynamics and Sensitivity}
 \label{subsec:nonlinear_dynamics}
 
-A \textbf{dynamical system} describes the evolution of a system’s state over time according to deterministic rules. The state is represented by a vector $\mathbf{x}(t)$ in a \textbf{phase space}, whose coordinates correspond to the system’s degrees of freedom. In continuous time, the evolution is governed by ordinary differential equations,
-\begin{equation}
-\frac{d\mathbf{x}}{dt} = \mathbf{F}(\mathbf{x}),
-\end{equation}
-while in discrete time it is described by iterated maps,
+A \textbf{dynamical system} describes the evolution of a state vector $\mathbf{x}(t)$ in a \textbf{phase space} according to a deterministic rule. In discrete time, the evolution is given by an iterated map,
 \begin{equation}
 \mathbf{x}_{t+1} = \mathbf{f}(\mathbf{x}_t).
 \end{equation}
-A system is \textbf{deterministic} if its future evolution is uniquely determined by its current state. The resulting trajectory traces the system’s evolution in phase space, and its geometry encodes the qualitative behavior of the dynamics.
+If the rule depends explicitly on the step index $t$ or on an external driving sequence, the system is \textbf{non-autonomous}, $\mathbf{x}_{t+1} = \mathbf{f}_t(\mathbf{x}_t)$.
 
-Chaotic systems form a subclass of deterministic nonlinear systems characterized by aperiodic behavior and \textbf{sensitivity to initial conditions}. Two trajectories starting from infinitesimally close initial states, $\mathbf{x}(0)$ and $\mathbf{x}(0)+\boldsymbol{\delta}(0)$, diverge exponentially in time,
+A standard diagnostic for sensitivity to initial conditions is the growth of the separation $\boldsymbol{\delta}(t)$ between two trajectories starting from nearby states $\mathbf{x}(0)$ and $\mathbf{x}(0) + \boldsymbol{\delta}(0)$. In a chaotic system, small perturbations grow exponentially in the pre-saturation regime,
 \begin{equation}
 \|\boldsymbol{\delta}(t)\| \approx \|\boldsymbol{\delta}(0)\| e^{\lambda t},
 \end{equation}
-where $\lambda$ is the \textbf{maximal Lyapunov exponent}. A positive maximal Lyapunov exponent is a defining signature of chaos, indicating exponential amplification of arbitrarily small uncertainties.
+with a positive maximal Lyapunov exponent $\lambda > 0$. However, transient positive growth can also occur in non-chaotic systems (for instance, due to non-normal operators or discontinuous thresholds), so sustained amplification must be distinguished from finite-time or threshold-induced jumps.
+
+To examine geometric structure in a single trajectory $\{\mathbf{x}_t\}_{t=1}^T$, we use \textbf{recurrence plots}~\cite{MARWAN2007237}, which display the pairs of time indices $(i, j)$ at which the trajectory revisits a neighborhood in phase space. As illustrated in Fig.~\ref{fig:rp_examples}, periodic motion produces long parallel diagonal lines, white noise produces isolated random points, Brownian motion shows broad patches, and chaotic systems such as the Lorenz attractor~\cite{DeterministicNonperiodicFlow} exhibit short diagonal segments mixed with more complex blocks.
 
 \begin{figure}[H]
     \centering
-    % Row 1
     \begin{subfigure}{0.48\linewidth}
         \centering
         \includegraphics[width=\linewidth]{figures_pdf/RP/compare_systems/sine_rp.pdf}
@@ -225,9 +225,8 @@ where $\lambda$ is the \textbf{maximal Lyapunov exponent}. A positive maximal Ly
         \caption{}
     \end{subfigure}
 
-    \vspace{2pt} % Vertical gap between rows
+    \vspace{2pt}
 
-    % Row 2
     \begin{subfigure}{0.48\linewidth}
         \centering
         \includegraphics[width=\linewidth]{figures_pdf/RP/compare_systems/white_noise_rp.pdf}
@@ -240,490 +239,356 @@ where $\lambda$ is the \textbf{maximal Lyapunov exponent}. A positive maximal Ly
         \caption{}
     \end{subfigure}
 
-    \caption{Exemplary recurrence plots of (a) a periodic motion with one frequency, (b) the chaotic Lorenz system, (c) of normally distributed white noise, (d) brownian motion.}
+    \caption{Exemplary recurrence plots of (a) periodic motion with one frequency, (b) the chaotic Lorenz system, (c) normally distributed white noise, and (d) Brownian motion.}
     \label{fig:rp_examples}
 \end{figure}
 
-
-
-In an $n$-dimensional phase space, a dynamical system admits a Lyapunov spectrum $\{\lambda_1,\dots,\lambda_n\}$, characterizing expansion and contraction along different directions. Chaotic systems simultaneously exhibit stretching ($\lambda_i>0$) and contraction ($\lambda_i<0$), leading to the formation of \textbf{strange attractors}: bounded invariant sets with fractal geometry and non-integer effective dimensionality.
-
-A commonly used measure of attractor geometry is the \textbf{correlation dimension} $D_2$.
-Periodic systems yield integer values, while chaotic attractors exhibit non-integer dimensions reflecting fractal structure.
-
-% Another powerful diagnostic is \textbf{recurrence analysis} \cite{MARWAN2007237}, which visualizes the times at which a trajectory revisits neighborhoods in phase space. Periodic, stochastic, and chaotic systems produce qualitatively distinct recurrence plot structures, which can be quantified using \textbf{Recurrence Quantification Analysis (RQA)}.
-
-\subsection{Large Language Models as Dynamical Systems}
+\subsection{Transformer Inference and Logit Margins}
 \label{subsec:llms_dynamics}
 
-Large language models are deep neural networks based on the Transformer architecture, trained to model conditional token distributions and used autoregressively during inference. From a latent-space perspective, this autoregressive process naturally defines a discrete-time dynamical system.
+Let $\mathcal{V} = \{1,\dots,V\}$ be the model vocabulary and $\Phi : \mathcal{V} \to \mathbb{R}^d$ be the learned token embedding map, where $d$ is the hidden dimension. Given a prompt of length $P$ with token indices $(v_1,\dots,v_P)$, the initial layer-0 embedding matrix is
+\begin{equation}
+E = (\mathbf{e}_1,\dots,\mathbf{e}_P) \in \mathbb{R}^{P \times d}, \qquad \mathbf{e}_p = \Phi(v_p).
+\end{equation}
+The model processes sequences through $L$ Transformer blocks indexed by $\ell = 1,\dots,L$ (with $\ell=0$ denoting the input embeddings). Each block applies pre-normalization (RMSNorm), multi-head causal self-attention (possibly restricted to a sliding window of $W$ tokens), a feed-forward MLP block (SwiGLU in the Qwen/DeepSeek families), and residual connections. We write $h_\ell(t) \in \mathbb{R}^d$ for the residual-stream hidden state of generated token step $t$ ($t = 1, 2, \dots$) at layer $\ell$.
 
-Let the model vocabulary be
-\begin{equation}
-\mathcal{V} = \{1,\dots,|\mathcal{V}|\},
-\end{equation}
-and let the learned token embedding map be
-\begin{equation}
-\Phi : \mathcal{V} \rightarrow \mathbb{R}^D,
-\end{equation}
-where $D$ is the hidden dimension. A prompt of length $L_p$ with tokens $(v_1,\dots,v_{L_p})$ is mapped to an initial embedding sequence
-\begin{equation}
-\mathbf{E}_0 = (\mathbf{e}_1,\dots,\mathbf{e}_{L_p}), 
-\qquad 
-\mathbf{e}_i = \Phi(v_i).
-\end{equation}
+Two trajectory views arise naturally:
+\begin{itemize}
+    \item A \textbf{horizontal trajectory} $\{h_\ell(t)\}_{t=1}^T$ tracks the hidden state at a fixed layer $\ell$ across generated tokens $t$.
+    \item A \textbf{vertical trajectory} $\{h_\ell(t)\}_{\ell=0}^L$ tracks a single token's representation across layers $\ell$ within one forward pass. Because each layer has distinct weights, the vertical map is non-autonomous in $\ell$.
+\end{itemize}
 
-During inference, the transformer evolves a context window of hidden states of size $L$. Let
+At generated step $t$, the unembedding head $W_U \in \mathbb{R}^{V \times d}$ maps the final normalized hidden state to vocabulary logits,
 \begin{equation}
-\mathbf{H}_t = (\mathbf{h}_{t-L+1},\dots,\mathbf{h}_t) \in \mathbb{R}^{L \times D}
+z_t = W_U\,\mathrm{norm}(h_L(t)) + b \in \mathbb{R}^V.
 \end{equation}
-denote the hidden states available at generation step $t$. The forward pass defines a deterministic update rule,
+Let $z_t^{(1)} \ge z_t^{(2)}$ be the two largest logits at step $t$. Their difference is the \textbf{top-two logit margin},
 \begin{equation}
-\mathbf{H}_{t+1} = F(\mathbf{H}_t),
+m_t = z_t^{(1)} - z_t^{(2)} \ge 0,
 \end{equation}
-where $F$ represents the composition of self-attention, feedforward, and normalization layers.
-
-At each step, the context window is updated by discarding the oldest state and appending the newly generated one, inducing a nonlinear discrete-time mapping on a bounded subset of $\mathbb{R}^{L \times D}$. For analysis, we focus on the hidden state of the most recent token,
-\begin{equation}
-\mathbf{h}_t \in \mathbb{R}^D,
-\end{equation}
-and treat the sequence
-\begin{equation}
-\{\mathbf{h}_t\}_{t=1}^T\equiv (h_1, h_2,\ldots,h_T)
-\end{equation}
-as a \textbf{trajectory} in latent space.
-
-\orange{Two complementary trajectory notions arise naturally in this setting. A \textbf{horizontal} trajectory follows the hidden state of the newest token across generation steps $t$ at a fixed layer; it is the object of the divergence, recurrence, and dimensionality analyses below. A \textbf{vertical} trajectory follows the hidden state of a single token across the layers $\ell = 1\dots L$ within one forward pass; since every layer has its own weights, this map is non-autonomous, and it is the object of the operator-level perturbation analysis of Sec.~\ref{subsec:layer_perturbations}.}
-
-Self-attention introduces nonlinear, state-dependent coupling between token representations within the context window, enabling amplification of small perturbations. Feedforward (MLP) layers further contribute to nonlinear transformations, while normalization layers constrain activation magnitudes, ensuring bounded trajectories. This alternation of stretching and folding operations parallels the geometric mechanisms underlying classical chaotic systems.
+measured in nats. Under greedy decoding ($T=0$), the model selects the argmax token $v_t = \arg\max_v z_t(v)$ and feeds its vocabulary vector $\Phi(v_t)$ back as the layer-0 input for step $t+1$. Under temperature-$T$ probabilistic or soft decoding, the next-token distribution is $p_t = \mathrm{softmax}(z_t / T)$.
+% CCC: Intuition on logit margins (m_t):
+% Think of logits z_t as raw scores (in log-probability units, i.e., nats) assigned to every token in the vocabulary before softmax.
+% Under greedy decoding, the model simply picks the token with the highest score z_t^(1). The margin m_t = z_t^(1) - z_t^(2) is the gap between the winning token and the runner-up.
+% Why does this matter? Because in greedy decoding, hidden-state perturbations CANNOT change the output text unless they close this gap! Even if a perturbation moves the hidden state by some amount, as long as the top-1 token still beats the runner-up (m_t' > 0), the exact same token is chosen.
+% Under temperature-T softmax, the ratio of probabilities of the top two tokens is p^(1)/p^(2) = exp(m_t / T). When m_t >> T, p^(1) is near 1 (almost deterministic, "closed gate"), whereas when m_t < T, multiple tokens have non-negligible probability ("open gate").
 
 \subsection{Initial Conditions and Perturbations}
 \label{subsec:init_conditions}
 
-To probe sensitivity to initial conditions, we treat small perturbations of the initial embedding tensor $\mathbf{E}_0$ as nearby initial states of the dynamical system. Given a fixed prompt embedding $\mathbf{E}_0 \in \mathbb{R}^{L \times D}$, we generate perturbed initial conditions
+All vector and tensor norms $\|\cdot\|$ in this work are Euclidean ($L_2$) norms. To probe sensitivity in a controlled way, we perturb the initial prompt embedding matrix $E \in \mathbb{R}^{P \times d}$ while keeping the model weights and decoding rule fixed:
 \begin{equation}
-\mathbf{E}_0^{(k)} = \mathbf{E}_0 + \boldsymbol{\Delta}^{(k)},
+E^{(k)} = E + r\,u^{(k)}, \qquad \|u^{(k)}\|_2 = 1,
 \end{equation}
-where $\boldsymbol{\Delta}^{(k)} \in \mathbb{R}^{L \times D}$ is a random perturbation of fixed norm,
+where $r > 0$ is the perturbation radius and $u^{(k)} \in \mathbb{R}^{P \times d}$ is a unit direction. Generated token positions themselves are never directly perturbed, except in dedicated single-token injection checks. The resulting hidden-state response at layer $\ell$ and generated token step $t$ is
 \begin{equation}
-\|\boldsymbol{\Delta}^{(k)}\| = r.
+\delta h_\ell(t) = h'_\ell(t) - h_\ell(t),
 \end{equation}
-The perturbations were done in the embedding space, instead of the text space, to be able to control its magnitude.
-Each perturbed embedding is evolved deterministically under the same mapping $F$, yielding an ensemble of nearby trajectories in latent space.
+with absolute response norm $A_\ell(t) = \|\delta h_\ell(t)\|$ (also written $a(t,\ell)$ when plotted across layers), reference state norm $S_\ell(t) = \|h_\ell(t)\|$, and relative perturbation norm
+\begin{equation}
+R_\ell(t) = \frac{A_\ell(t)}{S_\ell(t)} = \frac{\|\delta h_\ell(t)\|}{\|h_\ell(t)\|}.
+\end{equation}
+When comparing temporal amplification across runs or modes at the last saved layer $L$, we normalize by step $t=1$:
+\begin{equation}
+a_t = \frac{\|\delta h_L(t)\|}{\|\delta h_L(1)\|}.
+\end{equation}
 
-By analyzing the divergence, recurrence structure, and effective dimensionality of these trajectories, we assess whether the internal dynamics of LLMs exhibit signatures of deterministic chaos. The quantitative diagnostics and experimental procedures used for this analysis are described in Sec.~\ref{sec:methods}.
-
-
-\section{Methods}
+\section{Methods and Experimental Setup}
 \label{sec:methods}
 
-This section describes the methodological framework used to characterize chaotic signatures in large language models (LLMs). Building on the dynamical-systems formalism introduced in Sec.~\ref{sec:preliminaries}, we analyze divergence, recurrence structure, and effective dimensionality of latent-state trajectories. Our analysis combines complementary trajectory distance metrics, Lyapunov exponent estimation, recurrence analysis, and fractal dimension estimation. \orange{We further complement these trajectory-level diagnostics with an exact, operator-level Jacobian analysis of the model's architectural sub-blocks (Sec.~\ref{subsec:computational_jacobian}).} We conclude by detailing the experimental setup and data acquisition procedures.
+\subsection{Models, Controls, and Numerical Protocol}
+\label{subsec:experiments}
 
-\subsection{Trajectory Distance Metrics}
-\label{subsec:trajectory_distance_metrics}
-
-Let
-\begin{equation}
-\mathbf{X} = (\mathbf{x}_1,\dots,\mathbf{x}_n), \qquad
-\mathbf{Y} = (\mathbf{y}_1,\dots,\mathbf{y}_m)
-\end{equation}
-denote two latent-state trajectories, where $\mathbf{x}_i,\mathbf{y}_j \in \mathbb{R}^D$. The length can differ ($n$ and $m$), since an LLM does not return a fixed-length answer; after reaching the token corresponding to the stopping, it ends answer generation. To quantify divergence between trajectories, we employ a suite of complementary distance metrics capturing both local (pointwise) and global (geometric) differences.
-
-There is no canonical distance measure in high-dimensional latent or semantic spaces. Different metrics emphasize different geometric properties, such as orientation, alignment, or global shape. To ensure robustness and to avoid artifacts arising from a specific choice of metric, we therefore employ multiple complementary measures. Similar approaches have been used successfully in the analysis of vector representations of text and embeddings \cite{text2vec,reimers2019sentencebertsentenceembeddingsusing}.
-
-\subsubsection{Vector-wise Metrics}
-\label{sssec:methods_vector_metrics}
-
-Vector-wise metrics compare corresponding points along two trajectories and yield a time series of distances. The primary metric we used is the \textbf{cosine distance},
-\begin{equation}
-d_{\mathrm{cos}}(\mathbf{x},\mathbf{y})
-=
-1 - \frac{\mathbf{x}\cdot\mathbf{y}}{\|\mathbf{x}\|\,\|\mathbf{y}\|},
-\end{equation}
-which measures angular dissimilarity between vectors. Cosine distance is widely used in embedding spaces and is well-suited for normalized hidden states. When vectors are normalized, cosine and Euclidean distances are monotonically related and yield qualitatively similar results.
-
-\subsubsection{Trajectory-wise Metrics}
-\label{sssec:methods_trajectory_metrics}
-
-Trajectory-wise metrics treat trajectories as geometric objects rather than as pointwise-aligned sequences. These metrics yield a single scalar distance between two trajectory segments. To obtain time-resolved divergence curves, we apply them within a sliding window of increasing size (Sec.~\ref{sssec:methods_sliding_window}). Unless otherwise stated, Euclidean distance is used as the base metric between individual points.
-
+Our primary trajectory and Jacobian analyses focus on \texttt{DeepSeek-R1-Distill-Qwen-1.5B} (\texttt{DeepSeek-1.5B}, $L=28$, $d=1536$, $V=151936$), and we replicate the long-horizon, depth-propagation, rotation, and closed-loop experiments across a suite of trained decoder-only models:
 \begin{itemize}
-\item \textbf{Dynamic Time Warping (DTW)} \cite{SalvadorChan2007} computes an optimal nonlinear alignment between two sequences. Given a cost matrix $C_{i,j}=\|\mathbf{x}_i-\mathbf{y}_j\|$, the accumulated cost matrix satisfies
-\begin{equation}
-D_{i,j} = C_{i,j} + \min(D_{i-1,j},D_{i,j-1},D_{i-1,j-1}).
-\end{equation}
-
-\item \textbf{Discrete Fréchet Distance} \cite{Denaxas2023,EiterMannila1994} measures the minimal maximum separation between two curves under monotonic reparameterization,
-\begin{equation}
-d_F(X,Y) = \min_{\pi} \max_{(i,j)\in\pi} \|\mathbf{x}_i-\mathbf{y}_j\|,
-\end{equation}
-where $\pi$ ranges over all monotonic couplings of the sampled points.
-
-\item \textbf{Hausdorff Distance} \cite{SciPyDirectedHausdorff} quantifies the maximum mismatch between two point sets,
-{\small
-\begin{equation}
-d_H(X,Y) =
-\max\!\left(
-\sup_{\mathbf{x}\in X}\inf_{\mathbf{y}\in Y}\|\mathbf{x}-\mathbf{y}\|,
-\sup_{\mathbf{y}\in Y}\inf_{\mathbf{x}\in X}\|\mathbf{x}-\mathbf{y}\|
-\right).
-\end{equation}
-}
-
-
-\item \textbf{Cross-Correlation Dissimilarity.}
-This metric compares internal self-similarity structures. For each trajectory, a cosine self-similarity matrix $S_X$ is computed and flattened. The dissimilarity is defined as
-\begin{equation}
-d = 1 - \rho
-=
-1 - \frac{\operatorname{cov}(S_X^{\mathrm{flat}},S_Y^{\mathrm{flat}})}
-{\sigma_{S_X^{\mathrm{flat}}}\sigma_{S_Y^{\mathrm{flat}}}},
-\end{equation}
-where $\rho$ is the Pearson correlation coefficient.
+    \item \textbf{Small and medium Transformers:} \texttt{DeepSeek-1.5B} ($L=28, d=1536$), \texttt{Qwen2.5-3B} ($L=36, d=2048$), \texttt{Qwen3-4B} ($L=36, d=2560$), \texttt{Qwen3.5-2B} ($L=24, d=2048$, hybrid Gated DeltaNet / full attention), \texttt{Phi-4-mini} ($L=32, d=3072$), and \texttt{Pythia-410m} ($L=24, d=1024$).
+    \item \textbf{Larger Transformers:} \texttt{Qwen3.5-9B} ($L=32, d=4096$, 3:1 Gated DeltaNet / full attention), \texttt{DeepSeek-R1-Distill-Qwen-14B} (\texttt{DeepSeek-14B}, $L=48, d=5120$), \texttt{Qwen3-14B} ($L=40, d=5120$), and \texttt{Phi-4} ($L=40, d=5120$).
+    \item \textbf{Structural controls:} \texttt{Mamba-130m} ($L=24, d=768$), a selective state-space model (SSM) without self-attention whose internal recurrent state update $s_t = \exp(\Delta_t A) s_{t-1} + \Delta_t B_t x_t$ has strictly negative diagonal exponents ($\exp(\Delta_t A) \in (0,1)$) and is therefore non-expanding under fixed-token input; and \texttt{randQwen}, a randomly initialized Transformer sharing the exact 28-layer \texttt{DeepSeek-1.5B} architecture, which tests whether a behavior comes from learned weights or from architecture alone.
 \end{itemize}
+% CCC: Precision note for you: Core DeepSeek-1.5B, small-model A1/longloop/control runs, and Qwen3.5-9B A1 were run in FP32, whereas some large-model (14B) and older summary runs (e.g., Qwen3-4B/Phi-4-mini in pack_time_all_models, and the 14B/9B softloop runs) ran in fp16/bf16 due to GPU memory limits. In fp16/bf16, small perturbations hit a rounding floor around 1e-3, so absolute magnitudes at tiny r are floor-limited, whereas discrete flips and large closed-loop amplification remain valid. Per your instruction, I kept this out of the main text and only stated the core protocol concisely below.
 
-\subsubsection{Sliding Window Analysis}
-\label{sssec:methods_sliding_window}
+To avoid cross-batch reduction noise, every experiment processes a batch of $1 + K$ parallel rows with identical weights and prompt: row $0$ is the unperturbed reference ($r=0$), and rows $1,\dots,K$ receive independent perturbations of radius $r$. In the single-block Jacobian, finite-size layer scaling, and threshold experiments, $K$ directions are drawn either as orthogonal sparse-simplex unit vectors on the flattened prompt tensor $E \in \mathbb{R}^{P \times d}$ or as dense Gaussian unit vectors of total norm $r$, using fixed-length generation (no early end-of-sequence truncation). Unless a sliding-window experiment specifies a smaller window $W$, long-horizon runs use $W=4096$ (untruncated over the generated horizon). Prompts span multiple topics, with the primary prompt (\textit{interstellar propulsion}, $P=64\text{--}67$ tokens depending on tokenizer) and two additional prompts (\textit{childhood personality development} and \textit{cybersecurity}) listed in Appendix~\ref{sec:ex_prompt}.
 
-Trajectory-wise metrics yield a single scalar distance for a pair of trajectories. To obtain a timeseries of the divergence, we apply each metric within a sliding window that advances synchronously along both trajectories. Each window produces a scalar distance value, yielding a distance time series.
+\subsection{Generation and Feedback Controls}
+\label{subsec:generation_modes}
 
-The use of sliding windows reflects the finite context window of autoregressive LLM inference, where the current state depends on a bounded history of previous states. For cosine distance, an optional windowed variant is used in which vectors within each window are averaged prior to pointwise comparison.
+To separate network propagation from discrete token sampling and feedback, we compare four main generation modes (plus a fifth sampling control) that differ solely in what layer-0 embedding is fed at each generated step $t$:
+\begin{enumerate}
+    \item \textbf{Greedy autoregressive (free run, $T=0$):} Each row independently feeds the vocabulary embedding $\Phi(v_t^{(k)})$ of its own argmax token $v_t^{(k)} = \arg\max_v z_t^{(k)}(v)$.
+    \item \textbf{Teacher-forced (TF):} Every row receives the fixed token embeddings from the unperturbed greedy reference trajectory. Because all rows see the exact same input tokens, token divergence and feedback are eliminated, isolating how the network propagates the prompt perturbation across tokens and layers.
+    \item \textbf{Closed soft loop (temperature $T > 0$):} Each row computes its next-token probability distribution $p_t^{(k)} = \mathrm{softmax}(z_t^{(k)} / T)$ and feeds back its own probability-weighted \textbf{expected embedding},
+    \begin{equation}
+        e_t^{(k)} = \sum_{v=1}^V p_t^{(k)}(v)\,\Phi(v).
+    \end{equation}
+    This removes discrete token jumps and makes the system continuous and autonomous in the feedback path; as $T \to 0$, $e_t^{(k)} \to \Phi(v_t^{(k)})$, recovering greedy decoding.
+    \item \textbf{Network-only soft replay (control):} Every perturbed row feeds the pre-recorded expected embedding $e_t^{(0)}$ of the unperturbed reference row from the matched closed-loop run. This preserves the exact sequence of soft inputs seen by the reference trajectory while removing feedback of the perturbation.
+    \item \textbf{Common random numbers (CRN, sampling control):} One hard token $v_t^*$ is sampled from the reference distribution $p_t^{(0)}$ at temperature $T$, and its embedding $\Phi(v_t^*)$ is fed to every row. This controls for stochastic token sampling while removing feedback.
+\end{enumerate}
+Whenever closed-loop and replay runs are compared via their feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ or log ratio $L(t) = \log\big(a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)\big)$, the ratio is computed per perturbation direction on matched pairs sharing the same reference orbit, then summarized by the median and interquartile range (IQR) across directions.
 
-\subsection{Lyapunov Exponent Estimation}
-\label{subsec:methods_lyapu}
-
-To quantify sensitivity to initial conditions, we estimate maximal Lyapunov exponents from the divergence of nearby trajectories in latent space. A central challenge is that hidden-state trajectories are bounded due to normalization and extremely large number of dimensions, implying that inter-trajectory Euclidean distances inevitably saturate and generally extremely fast. Consequently, Lyapunov exponents can only be estimated from the initial, pre-saturation regime of divergence.
-
-For each prompt, we generate an ensemble of perturbed trajectories as described in Sec.~\ref{subsec:init_conditions}. Distances are computed between corresponding hidden states of the final transformer layer or of the sentence embedding vectors using cosine distance. Because the effective dynamical state is distributed across the context window, we apply a sliding window of size $w=16$ (results were robust for $w\in\{8,32\}$). This yields a time series of distances $d(t)$.
-
-For each trajectory pair, an exponential growth model,
-\begin{equation}
-d(t) \approx d_0 \, e^{\lambda t},
-\end{equation}
-\orange{is fitted over a contiguous interval starting at the first generated token and ending before saturation; in a chaotic system this yields a positive exponent. As shown in Sec.~\ref{res:lyapunov}, however, the observed divergence is dominated by discrete, jump-like events rather than by smooth exponential growth, so such fits generally attain only a low coefficient of determination. We therefore complement the finite-time exponent with a more robust characteristic quantity: the \textbf{first-divergence time}, the number of generated tokens until two trajectories first select a different token, whose distribution over an ensemble of perturbed trajectories serves as an inverse measure of chaoticity analogous to a Lyapunov time.}
-
-\subsection{Recurrence Analysis}
-\label{subsec:recurrence_analysis_methods}
-
-To characterize the geometric and temporal structure of trajectories, we employ recurrence analysis. Given a trajectory $\{\mathbf{x}_i\}_{i=1}^N$, we construct a recurrence matrix by thresholding the pairwise distance matrix,
-\begin{equation}
-R_{i,j}(\epsilon)
-=
-\Theta\!\left(\epsilon - d(\mathbf{x}_i,\mathbf{x}_j)\right),
-\end{equation}
-where $d(\cdot,\cdot)$ denotes the chosen distance metric and $\epsilon$ is a recurrence threshold.
-
-Recurrence plots provide a qualitative visualization of dynamical structure. 
-%, while quantitative measures are obtained via Recurrence Quantification Analysis (RQA). We compute standard RQA metrics: recurrence rate (RR), determinism (DET), laminarity (LAM), and entropy (ENT)
-To ensure comparability across trajectories and representations, thresholds are selected such that the recurrence rate is held fixed, rather than fixing $\epsilon$ directly. This procedure controls for differences in scale and metric choice.
-
-\subsection{Dimensionality Estimation}
-\label{subsec:dimensionality_methods}
-
-We estimate the correlation dimension $D_2$ of trajectories using the Grassberger--Procaccia algorithm \cite{GRASSBERGER1983189}. The correlation integral,
-\begin{equation}
-C(\epsilon)
-=
-\frac{1}{N(N-1)}
-\sum_{i\neq j}
-\Theta\!\left(\epsilon-\|\mathbf{x}_i-\mathbf{x}_j\|\right),
-\end{equation}
-measures the probability that two points on the trajectory are separated by less than $\epsilon$. For sufficiently small $\epsilon$, the correlation integral scales as
-\begin{equation}
-C(\epsilon) \sim \epsilon^{D_2}.
-\end{equation}
-The correlation dimension is obtained from the slope of the linear region in a log--log plot of $C(\epsilon)$ versus $\epsilon$. This method allows us to distinguish low-dimensional structured dynamics from high-dimensional stochastic behavior. \orange{Throughout, ``low-dimensional'' is to be understood relative to the ambient space: the diagnostic detects trajectories concentrating on a manifold whose effective dimension is orders of magnitude below the hidden dimension $D$.}
-
-\begin{orangeblock}
-\subsection{Computational Jacobian Analysis}
+\subsection{Operator-Level Jacobian and Composition Analysis}
 \label{subsec:computational_jacobian}
 
-The diagnostics above characterize the global geometry of a trajectory but do not indicate \textbf{which} architectural components are responsible for the observed stretching and folding. To answer this, we complement the trajectory-level analysis with an exact, operator-level Jacobian analysis of the Transformer block, in the spirit of the mean-field tradition of studying stability through the layer Jacobian spectrum (Sec.~\ref{sec:prev_work}), but applied directly to a trained, autoregressive LLM rather than to a randomly initialized network. Because of the high dimensionality of the hidden state, direct computation and storage of a full-sequence Jacobian is memory-prohibitive; we instead extract intermediate activations via forward hooks on each sub-block during a standard forward pass and compute Jacobians locally, one sub-block at a time.
+To identify which architectural components stretch or contract perturbations, we extract intermediate activations via forward hooks during a standard pass and compute Jacobians one sub-block at a time.
 
-\subsubsection{Local Token-wise Operators}
+\subsubsection{Local Token-Wise Operators}
 \label{sssec:methods_jacobian_local}
-For token-wise operators (the feed-forward block and the normalization layers), the Jacobian $\mathbf{J}(\mathbf{x}) = \partial \mathbf{f}(\mathbf{x})/\partial \mathbf{x} \in \mathbb{R}^{D \times D}$ acts independently on each token and can be computed exactly using vectorized reverse-mode automatic differentiation,
+For token-wise operators (the MLP and RMSNorm blocks), the local Jacobian $\mathbf{J}(\mathbf{x}) = \partial \mathbf{f}(\mathbf{x})/\partial \mathbf{x} \in \mathbb{R}^{d \times d}$ acts independently on each token and is computed exactly via vectorized reverse-mode automatic differentiation,
 \begin{equation}
-\mathbf{J}_{\text{chunk}}(\mathbf{x}) = \texttt{vmap}(\texttt{jacrev}(f))(\mathbf{x}),
+\mathbf{J}_{\text{chunk}}(\mathbf{x}) = \texttt{vmap}(\texttt{jacrev}(f))(\mathbf{x}).
 \end{equation}
-applied in chunks along the token dimension. From $\mathbf{J}(\mathbf{x})$ we extract the spectral norm $\|\mathbf{J}(\mathbf{x})\|_2 = \sigma_{\max}(\mathbf{J}(\mathbf{x}))$, which bounds the maximal local stretching of a perturbation along its most expansive direction, and the expected isotropic expansion
+From $\mathbf{J}(\mathbf{x})$ we extract the spectral norm $\|\mathbf{J}(\mathbf{x})\|_2 = \sigma_{\max}(\mathbf{J}(\mathbf{x}))$ (maximal local stretching) and the expected isotropic expansion
 \begin{equation}
-\bar\lambda = \frac{1}{D}\|\mathbf{J}(\mathbf{x})\|_F^2,
+\bar\lambda = \frac{1}{d}\|\mathbf{J}(\mathbf{x})\|_F^2,
 \end{equation}
-which gives the average stretching factor applied to a randomly oriented perturbation; $\bar\lambda>1$ indicates net local phase-space expansion on average. Static weight metrics (e.g.\ scaled Frobenius norms of the projection matrices) are computed directly from the model parameters, while dynamic activation densities are obtained from the intermediate pre- and post-activation hidden states.
+which is the mean squared stretching factor for a randomly oriented unit perturbation ($\bar\lambda > 1$ indicates net local expansion on average).
 
 \subsubsection{Global Sequence Attention Jacobian}
 \label{sssec:methods_jacobian_attn}
-Self-attention couples all $N$ tokens in the context window and therefore cannot be reduced to a token-wise operator. We instead define the global sequence Jacobian $\mathbf{J}_{\text{Attn}} = \partial \mathbf{Y}/\partial \mathbf{X} \in \mathbb{R}^{(ND)\times(ND)}$, relating a perturbation of the full sequence matrix $\mathbf{X}\in\mathbb{R}^{N\times D}$ to the corresponding output perturbation. Materializing $\mathbf{J}_{\text{Attn}}$ explicitly requires $\mathcal{O}(N^2D^2)$ memory, which is not feasible even for moderate context lengths. We instead estimate its spectral norm $\|\mathbf{J}_{\text{Attn}}\|_2$ with a matrix-free power iteration that never constructs the full matrix: starting from a random unit-norm direction $\mathbf{v}_0\in\mathbb{R}^{N\times D}$, at each iteration $k$ we compute the pushforward (JVP) and pullback (VJP) of the attention operator directly on the automatic-differentiation graph,
+Because causal self-attention couples all $N$ tokens in the context window, we evaluate its global sequence Jacobian $\mathbf{J}_{\text{Attn}} = \partial \mathbf{Y}/\partial \mathbf{X} \in \mathbb{R}^{(Nd)\times(Nd)}$ matrix-free using $K=50$ steps of power iteration with forward-mode (JVP) and reverse-mode (VJP) automatic differentiation:
 \begin{align}
 \mathbf{u}_k &= \mathbf{J}_{\text{Attn}}\mathbf{v}_k = \texttt{jvp}(\text{Attn},(\mathbf{X},),(\mathbf{v}_k,))_1,\\
 \mathbf{w}_k &= \mathbf{J}_{\text{Attn}}^{T}\mathbf{u}_k = \texttt{vjp}(\text{Attn},\mathbf{X})(\mathbf{u}_k)_1,
 \end{align}
-and update $\mathbf{v}_{k+1}=\mathbf{w}_k/\|\mathbf{w}_k\|_F$. After $K=50$ iterations, the Rayleigh quotient
+updating $\mathbf{v}_{k+1} = \mathbf{w}_k / \|\mathbf{w}_k\|_F$ and estimating $\sigma_{\max}(\mathbf{J}_{\text{Attn}}) \approx \sqrt{\langle \mathbf{w}_k, \mathbf{v}_k \rangle / \langle \mathbf{v}_k, \mathbf{v}_k \rangle}$.
+
+\subsubsection{Block Composition and Singular-Vector Rotation}
+To test whether local expansion compounds across layers, we also evaluate the full-block Jacobian $J_\ell = \partial h_{\ell}(t) / \partial h_{\ell-1}(t)$ at individual probe token positions (holding earlier key/value states fixed at their reference values) and measure the principal angle $\theta_\ell \in [0^\circ, 90^\circ]$ between the top right singular vectors of consecutive blocks $J_\ell$ and $J_{\ell+1}$. If $\theta_\ell$ is close to $90^\circ$, a direction stretched by block $\ell$ does not align with the maximally stretched direction of block $\ell+1$.
+
+\subsection{Logit-Margin Thresholds and Amplification Metrics}
+\label{subsec:methods_thresholds}
+
+Under greedy decoding, a perturbation changes the selected token at step $t$ when the perturbed top-two margin drops to zero or below. Let $\delta m_t(u) = m_t(u) - m_t$ denote the signed change in the margin between the baseline top-1 and top-2 logits induced by a teacher-forced prompt perturbation of norm $r$ along direction $u$. A flip requires $\delta m_t(u) \le -m_t$. In the linear-response regime, the smallest radius at which direction $u$ closes the margin at step $t$ is the \textbf{signed local threshold}
 \begin{equation}
-\sigma_{\max}(\mathbf{J}_{\text{Attn}}) \approx \sqrt{\frac{\langle \mathbf{w}_k,\mathbf{v}_k\rangle}{\langle \mathbf{v}_k,\mathbf{v}_k\rangle}}
+r_c^-(t, u) =
+\begin{cases}
+\dfrac{m_t \, r}{-\delta m_t(u)}, & \delta m_t(u) < 0, \\[6pt]
++\infty, & \delta m_t(u) \ge 0.
+\end{cases}
+\label{eq:signed_rc}
 \end{equation}
-gives a numerically stable estimate of the dominant singular value of the global attention Jacobian, capturing perturbation growth mediated jointly across tokens and feature dimensions.
-\end{orangeblock}
+When $\delta m_t(u) \ge 0$, the perturbation widens the gap between the top two tokens and cannot flip step $t$ to linear order. The predicted first-flip step at radius $r$ is therefore
+\begin{equation}
+T_{\mathrm{pred}}(r, u) = \min\{t : r \ge r_c^-(t, u)\}.
+\label{eq:t_pred}
+\end{equation}
+% CCC: Step-by-step explanation of Eqs. (eq:signed_rc)-(eq:t_pred) so you can verify everything:
+% 1. At step t, the unperturbed model has top-1 logit z_t^(1) and top-2 logit z_t^(2), with gap m_t = z_t^(1) - z_t^(2) > 0.
+% 2. Under perturbation E' = E + r u, the teacher-forced pass changes those two logits by delta z_t^(1) and delta z_t^(2). The margin changes by delta m_t(u) = delta z_t^(1) - delta z_t^(2).
+% 3. The perturbed gap is m_t' = m_t + delta m_t(u). To flip the argmax token to the runner-up, we need m_t' <= 0, i.e., delta m_t(u) <= -m_t.
+% 4. In the linear regime (where response scales linearly with r), scaling r by a factor c scales delta m_t by c. So if delta m_t(u) < 0 (the perturbation shrinks the gap), the critical radius where c * |delta m_t(u)| = m_t is r_c^-(t, u) = r * (m_t / (-delta m_t(u))).
+% 5. Why "signed" matters: earlier scripts computed m_t * r / |delta m_t| (ignoring the sign). That treats perturbations that WIDEN the margin (delta m_t > 0) as if they could flip the token, causing ~10% false alarms. Using max(-delta m_t, 0) fixes this completely.
+% 6. Also keep in mind: this linear scaling only holds up to r ~ 0.3 (and assumes a third token doesn't jump over both top-1 and top-2). Measuring delta m_t directly at the target radius r gives 318/320 accuracy on DeepSeek-1.5B.
 
-\subsection{Experimental Setup}
-\label{subsec:experiments}
+To summarize amplification over a trajectory of $T$ steps in closed-loop and control modes, our primary scalar metric is the \textbf{mean log amplification},
+\begin{equation}
+M = \left\langle \log\!\left(\frac{a_t}{a_1}\right) \right\rangle_t = \frac{1}{T-1}\sum_{t=2}^T \log a_t,
+\end{equation}
+where $M > 0$ indicates net amplification relative to $t=1$ and $M \le 0$ indicates boundedness or decay. Complementary diagnostics—the finite-scale Lyapunov exponent $\mathrm{FSLE}(S) = \log S / t_S$, the finite-time exponent $\Lambda(\tau) = \frac{1}{\tau}\langle \log(a_{t+\tau}/a_t) \rangle_t$, and the temperature dependence $M(T)$—are reported in Appendix~\ref{app:loop_metrics}.
 
-All experiments were conducted using the \texttt{DeepSeek-R1-Distill-Qwen-1.5B} model \cite{deepseek2025r1distillqwen1.5b}. \orange{The operator-level Jacobian and layer-wise perturbation analyses of Sec.~\ref{subsec:layer_perturbations} were additionally replicated on the architecturally distinct, 3.8-billion-parameter \texttt{Phi-4-mini-instruct} model~\cite{microsoft2025phi4minitechnicalreportcompact}, with qualitatively identical results~\cite{jaca2026thesis}.} Inference was performed on a Tesla T4 GPU using greedy decoding (temperature $T=0$) to ensure deterministic generation. The context window length was set to 3096 tokens. Hidden states were extracted after each transformer block, yielding tensors of shape (layers, tokens, hidden dimension).
+\subsection{Recurrence Analysis}
+\label{subsec:recurrence_analysis_methods}
 
-Perturbation magnitudes were chosen empirically to preserve topical coherence while inducing measurable divergence, with $r\in[2.5\times10^{-4},5\times10^{-4}]$ (for more details c.f. \ref{sec:experiments}).
-
-Alongside hidden-state trajectories, we analyze trajectories constructed from sentence-level embeddings of the generated text. Generated outputs are segmented into sentences, each mapped to a fixed-dimensional vector using a pretrained sentence encoder, and treated as a trajectory in semantic space. Because sentence embeddings aggregate information over multiple tokens, they provide smoother, lower-noise representations than single-token hidden states.
-
-Applying the same divergence and recurrence analyses reveals qualitatively similar signatures of sensitivity to initial conditions and recurrence structure in both spaces. This indicates that the observed behavior is not specific to a particular internal representation. Unless otherwise stated, results shown in the main text use the \texttt{all-mpnet-base-v2} encoder
-\footnote{\orange{We compared the results using three different embedding models: \texttt{all-mpnet-base-v2}, \texttt{intfloat/e5-large-v2}, and \texttt{facebook/contriever}, with no significant differences between them.}}.
+To inspect the temporal structure of individual hidden-state trajectories $\{h_\ell(t)\}_{t=1}^T$, we construct recurrence matrices by thresholding pairwise cosine distances,
+\begin{equation}
+R_{i,j}(\epsilon) = \Theta\!\left(\epsilon - d_{\mathrm{cos}}\big(h_\ell(i), h_\ell(j)\big)\right),
+\end{equation}
+where $d_{\mathrm{cos}}(\mathbf{x},\mathbf{y}) = 1 - (\mathbf{x}\cdot\mathbf{y})/(\|\mathbf{x}\|\|\mathbf{y}\|)$ and $\Theta$ is the Heaviside step function. To compare across prompts and layers without scale bias, the threshold $\epsilon$ is chosen to fix the recurrence rate (fraction of nonzero entries) at $0.03$ or $0.05$.
 
 \section{Results}
 \label{sec:results}
-This section presents empirical evidence that the internal dynamics of LLMs exhibit key signatures associated with deterministic chaos. \orange{We first examine, at the level of individual architectural sub-blocks, how a local perturbation is amplified or suppressed as it propagates across the layers of the model.} We then analyze trajectory divergence and Lyapunov exponents, \orange{study how the divergence of trajectories depends on the size of the attention window,} characterize recurrence structure, and finally investigate the effective dimensionality of hidden-state trajectories across layers.
 
-\begin{orangeblock}
-\subsection{Propagation of Perturbations Across Layers}
+\subsection{Single-Block Jacobians and Linear Response}
 \label{subsec:layer_perturbations}
 
-Before examining how perturbations manifest in the generated trajectory, we first characterize, at the level of a single Transformer block, how a local perturbation is amplified or suppressed as it propagates forward. This decomposes the trajectory-level chaos reported in the remainder of this section into the contributions of four architectural components: self-attention, the feed-forward (MLP) block, normalization, and the residual connection.
+We first examine how a single Transformer block transforms local perturbations by analyzing its four components: the feed-forward (MLP) block, self-attention, normalization, and residual connections.
 
 \subsubsection{Feed-Forward (MLP) Block}
-For an input hidden-state vector $\mathbf{x}\in\mathbb{R}^D$, the SwiGLU feed-forward block computes
+For an input hidden-state vector $\mathbf{x}\in\mathbb{R}^d$, the SwiGLU feed-forward block computes
 \begin{equation}
 \text{MLP}(\mathbf{x}) = W_{\text{down}}\big(\text{SiLU}(W_{\text{gate}}\mathbf{x})\odot(W_{\text{up}}\mathbf{x})\big),
 \end{equation}
-where $W_{\text{gate}},W_{\text{up}}\in\mathbb{R}^{D_{\text{ff}}\times D}$, $W_{\text{down}}\in\mathbb{R}^{D\times D_{\text{ff}}}$, $\text{SiLU}$ is the Sigmoid Linear Unit, and $\odot$ is the Hadamard product. Differentiating with respect to $\mathbf{x}$ gives the Jacobian
+where $W_{\text{gate}},W_{\text{up}}\in\mathbb{R}^{d_{\text{ff}}\times d}$, $W_{\text{down}}\in\mathbb{R}^{d\times d_{\text{ff}}}$, $\text{SiLU}$ is the Sigmoid Linear Unit, and $\odot$ is the Hadamard product. Differentiating with respect to $\mathbf{x}$ yields the Jacobian
 \begin{equation}
 \mathbf{J}(\mathbf{x}) = W_{\text{down}}\big[\text{diag}(\mathbf{s}_x)W_{\text{up}} + \text{diag}(\mathbf{d}_x)W_{\text{gate}}\big],
 \end{equation}
-with $\mathbf{s}_x = \text{SiLU}(W_{\text{gate}}\mathbf{x})$ and $\mathbf{d}_x = (W_{\text{up}}\mathbf{x})\odot\text{SiLU}'(W_{\text{gate}}\mathbf{x})$ the gating and gating-sensitivity activations. We track the spectral norm $\|\mathbf{J}(\mathbf{x})\|_2$, the isotropic expansion $\bar\lambda = \|\mathbf{J}(\mathbf{x})\|_F^2/D$, the activation densities $\overline{s_x^2}=\|\mathbf{s}_x\|_2^2/D_{\text{ff}}$ and $\overline{d_x^2}=\|\mathbf{d}_x\|_2^2/D_{\text{ff}}$, and the scaled Frobenius norms $\tilde F_{\{\text{gate,up,down}\}}$ of the static weight matrices (Sec.~\ref{subsec:computational_jacobian}).
+with $\mathbf{s}_x = \text{SiLU}(W_{\text{gate}}\mathbf{x})$ and $\mathbf{d}_x = (W_{\text{up}}\mathbf{x})\odot\text{SiLU}'(W_{\text{gate}}\mathbf{x})$. We measure $\|\mathbf{J}(\mathbf{x})\|_2$ and $\bar\lambda = \|\mathbf{J}(\mathbf{x})\|_F^2/d$ across all layers of \texttt{DeepSeek-1.5B} (Fig.~\ref{fig:jacobian_norm_and_lambda}). Both quantities grow toward the final layers: $\|\mathbf{J}(\mathbf{x})\|_2 > 1$ at every layer and $\bar\lambda > 1$ beyond the first few layers, showing that the isolated MLP block can stretch perturbations locally.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{plots_new/deepseek/jacobians_MLP/jacobian_together_jacobian_base_All_Prompts_Aggregated_aggregated_harmonic_xscale-linear_yscale-log.png}
-\caption{Jacobian spectral norm $\|\mathbf{J}(\mathbf{x})\|_2$ and isotropic expansion $\bar\lambda$ of the feed-forward block, per layer. Shaded bands show the 10th--90th (light) and 25th--75th (dark) percentile ranges.}
+\caption{Spectral norm $\|\mathbf{J}(\mathbf{x})\|_2$ and isotropic expansion $\bar\lambda$ of the MLP block across layers in \texttt{DeepSeek-1.5B}. Shaded bands show the 10th--90th (light) and 25th--75th (dark) percentile ranges.}
 \label{fig:jacobian_norm_and_lambda}
 \end{figure}
 
-The static weight Frobenius norms exceed $1$ at every layer, indicating the capacity to amplify perturbations. Consistent with this, activation densities and the measured Jacobian stretching (Fig.~\ref{fig:jacobian_norm_and_lambda}) both increase toward the final layers, where the dynamics are most active. The Jacobian spectral norm, $|\mathbf{J}(\mathbf{x})|_2$, exceeds $1$ throughout the network, and the average expansion factor, $\bar\lambda$, exceeds $1$ everywhere except the first few layers, confirming that the feed-forward block is generally expansive.
-
-\paragraph{Mean-field prediction.} Expanding $\|\mathbf{J}(\mathbf{x})\|_F^2$ mixes the static weight matrices with the dynamic activations through cross-terms of the form $(W_{\text{down}}^TW_{\text{down}})\odot(W_{\text{up}}W_{\text{up}}^T)$. Neglecting off-diagonal correlations between the rows of the weight matrices and assuming their norms are approximately uniformly distributed, both standard mean-field simplifications in the study of random and trained networks alike~\cite{poole2016exponential_expressivity,schoenholz2017deep_information_propagation,yang2017meanfield_resnets_edge_of_chaos}, yields a closed-form estimate for the isotropic expansion that requires only the static weight norms and the activation densities (full derivation in Appendix~\ref{app:mft}):
+Expanding $\|\mathbf{J}(\mathbf{x})\|_F^2$ mixes static weights with dynamic activations. Neglecting off-diagonal row correlations and assuming approximately uniform weight-matrix row norms yields a closed-form mean-field estimate using only static scaled Frobenius norms $\tilde F$ and activation densities $\overline{s_x^2}=\|\mathbf{s}_x\|_2^2/d_{\text{ff}}$, $\overline{d_x^2}=\|\mathbf{d}_x\|_2^2/d_{\text{ff}}$ (derived and validated in Appendix~\ref{app:mft}):
 \begin{equation}
 \bar\lambda \approx \tilde F_{\text{down}}\left[\tilde F_{\text{gate}}\,\overline{d_x^2} + \tilde F_{\text{up}}\,\overline{s_x^2}\right].
 \end{equation}
+As shown in Fig.~\ref{fig:mft}, this estimate tracks the measured $\bar\lambda$ across layers, with deviations mainly in layers 2--3 where outlier tokens inflate the arithmetic mean.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{plots_new/deepseek/jacobians_MLP/mft_comparison_jacobian_base_All_Prompts_Aggregated_aggregated_xscale-linear_yscale-log.png}
-\caption{Measured $\bar\lambda$ compared with the value predicted by the mean-field formula above. Shaded bands as in Fig.~\ref{fig:jacobian_norm_and_lambda}.}
+\caption{Measured $\bar\lambda$ compared with the mean-field prediction across layers in \texttt{DeepSeek-1.5B}. Shaded bands as in Fig.~\ref{fig:jacobian_norm_and_lambda}.}
 \label{fig:mft}
 \end{figure}
 
-Fig.~\ref{fig:mft} shows that this simple closed-form estimate tracks the exact, empirically measured expansion factor across all layers, with the main discrepancy located in the second and third layers, where outlier tokens whose perturbation aligns with the dominant Jacobian direction inflate the (outlier-sensitive) mean used for this comparison. The assumptions underlying the formula are validated numerically in Appendix~\ref{app:mft}.
-
-\subsubsection{Attention}
-Let $\mathbf{X}\in\mathbb{R}^{N\times D}$ be the input sequence of $N$ tokens. A single attention head computes $\mathbf{Y}=\mathbf{A}\mathbf{X}W_VW_O$, with $\mathbf{A}=\text{softmax}(\mathbf{Z})$ applied row-wise to the causally masked logits $\mathbf{Z} = \mathbf{X}W_QW_K^T\mathbf{X}^T/\sqrt{d_k} + \mathcal{M}$. Differentiating $\mathbf{Y}$ with respect to a perturbation $\delta\mathbf{X}$ splits the response into two qualitatively different terms,
+\subsubsection{Self-Attention}
+For an input sequence matrix $\mathbf{X}\in\mathbb{R}^{N\times d}$, a single attention head computes $\mathbf{Y}=\mathbf{A}\mathbf{X}W_VW_O$, where $\mathbf{A}=\text{softmax}(\mathbf{Z})$ is applied row-wise to causally masked logits $\mathbf{Z} = \mathbf{X}W_QW_K^T\mathbf{X}^T/\sqrt{d_k} + \mathcal{M}$. Differentiating with respect to $\delta\mathbf{X}$ gives two terms:
 \begin{equation}
 \delta\mathbf{Y} = \underbrace{(\delta\mathbf{A})\mathbf{X}W_VW_O}_{\text{nonlinear routing}} + \underbrace{\mathbf{A}(\delta\mathbf{X})W_VW_O}_{\text{static linear mixing}}.
 \end{equation}
-Because $\mathbf{A}$ is row-stochastic, the second, static term is a convex combination of the perturbed value vectors and, by the triangle inequality, cannot itself amplify the perturbation norm beyond the projection weight norm $\|W_VW_O\|_2$; the attention matrix can only ever \textbf{mix}, not \textbf{stretch}, through this term. All state-dependent amplification instead originates in the first, nonlinear term, whose logit perturbation $\delta\mathbf{Z}$ is bilinear in $\delta\mathbf{X}$ and $\mathbf{X}$, making $\delta\mathbf{Y}_{\text{route}}$ quadratic in $\mathbf{X}$ and hence genuinely nonlinear. The relevant softmax Jacobian $\mathbf{J}_{\text{sm}}(\mathbf{a}_i)=\text{diag}(\mathbf{a}_i)-\mathbf{a}_i\mathbf{a}_i^T$ vanishes only if a row of $\mathbf{A}$ saturates to a one-hot vector; otherwise it obeys the state-independent bound $\|\mathbf{J}_{\text{sm}}\|_2\le 1/2$~\cite{nair2025softmax12lipschitztightbound,emadi2026exactattentionsensitivitygeometry}, consistent with the more general non-Lipschitz behavior of self-attention on unbounded domains~\cite{kim2021lipschitzconstantselfattention}. We measure the attention-entropy ratio (entropy normalized by its causal maximum) across all heads and layers and find it fluctuating between $0.4$ and $0.8$: attention does not one-hot saturate, so the nonlinear routing term remains active throughout inference, and entropy collapse~\cite{zhai2023attention_entropy_collapse} is not observed at inference time in this model.
+Because $\mathbf{A}$ is row-stochastic, the linear mixing term is a convex average of perturbed value vectors and is bounded by $\|W_VW_O\|_2$. State-dependent amplification arises in the nonlinear routing term via $\delta\mathbf{Z}$, which is bilinear in $\delta\mathbf{X}$ and $\mathbf{X}$~\cite{kim2021lipschitzconstantselfattention}. The softmax Jacobian $\mathbf{J}_{\text{sm}}(\mathbf{a}_i)=\text{diag}(\mathbf{a}_i)-\mathbf{a}_i\mathbf{a}_i^T$ obeys $\|\mathbf{J}_{\text{sm}}\|_2 \le 1/2$~\cite{nair2025softmax12lipschitztightbound,emadi2026exactattentionsensitivitygeometry} and vanishes only if $\mathbf{a}_i$ becomes one-hot. Measuring the normalized attention entropy across heads and layers gives values between $0.4$ and $0.8$, confirming that attention does not one-hot saturate during inference. Evaluating the full sequence Jacobian $\mathbf{J}_{\text{Attn}}$ via matrix-free power iteration (Sec.~\ref{sssec:methods_jacobian_attn}) gives $\sigma_{\max}(\mathbf{J}_{\text{Attn}}) > 1$ at every layer (Fig.~\ref{fig:attn_jacobian_spectral_norm}), scaling roughly as $\sqrt{N}$ with sequence length.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{plots_new/deepseek/jacobians_attn/attn_spectral_norms_jacobian_base_aggregated_harmonic_xscale-linear_yscale-log.png}
-\caption{Global sequence attention Jacobian spectral norm $\|\mathbf{J}_{\text{Attn}}\|_2$ (Sec.~\ref{sssec:methods_jacobian_attn}), per layer.}
+\caption{Global sequence attention Jacobian spectral norm $\|\mathbf{J}_{\text{Attn}}\|_2$ per layer in \texttt{DeepSeek-1.5B}.}
 \label{fig:attn_jacobian_spectral_norm}
 \end{figure}
 
-Because the causal mask lets a perturbation injected at an early token re-enter, through the key/value cache, the output of every later token, we also evaluate the full \textbf{global} sequence Jacobian $\mathbf{J}_{\text{Attn}}$ via the power iteration of Sec.~\ref{sssec:methods_jacobian_attn}. Its spectral norm is consistently positive and larger than $1$ at every layer (Fig.~\ref{fig:attn_jacobian_spectral_norm}), and, consistent with a bilinear coupling acting on an effectively isotropic, high-dimensional sequence, its magnitude scales approximately with $\sqrt{N}$. The static routing and mixing weight norms $\|W_QW_K^T\|_2$ and $\|W_VW_O\|_2$ are likewise found to be larger than $1$ at every layer, confirming that self-attention, like the feed-forward block, possesses the raw capacity for perturbation expansion.
-
-\subsubsection{Normalization}
-RMSNorm computes $\mathbf{y}=\mathbf{x}/\text{RMS}(\mathbf{x})$ with $\text{RMS}(\mathbf{x})=\|\mathbf{x}\|_2/\sqrt{D}$, whose Jacobian is
+\subsubsection{Normalization and Residual Connections}
+RMSNorm computes $\mathbf{y}=\mathbf{x}/\text{RMS}(\mathbf{x})$ with $\text{RMS}(\mathbf{x})=\|\mathbf{x}\|_2/\sqrt{d}$. Its Jacobian is
 \begin{equation}
-\mathbf{J}_{\text{RMS}} = \frac{\sqrt{D}}{\|\mathbf{x}\|_2}\left(\mathbf{I}-\frac{\mathbf{x}\mathbf{x}^T}{\|\mathbf{x}\|_2^2}\right) = \frac{1}{S}\mathbf{P}_\perp,
+\mathbf{J}_{\text{RMS}} = \frac{\sqrt{d}}{\|\mathbf{x}\|_2}\left(\mathbf{I}-\frac{\mathbf{x}\mathbf{x}^T}{\|\mathbf{x}\|_2^2}\right) = \frac{1}{S}\mathbf{P}_\perp,
 \end{equation}
-an orthogonal projection $\mathbf{P}_\perp$ (which annihilates the radial component of any perturbation, $\mathbf{P}_\perp\mathbf{x}=\mathbf 0$) scaled by the inverse magnitude $S=\|\mathbf{x}\|_2/\sqrt D$ of the state. LayerNorm has the same structure acting on the mean-centered state. Both mechanisms actively counteract the expansion identified above: the projection removes exactly the radially outward component that unbounded stretching would produce, while the scaling means that if a preceding operator has already inflated $\|\mathbf{x}\|_2$, the very next normalization step shrinks the perturbation fed into the following nonlinear block by that same factor. Normalization thus supplies the ``folding'' counterpart to the stretching identified in the attention and feed-forward blocks\footnote{This also explains why cosine-based metrics, insensitive to the (normalized-away) radial direction, are particularly well suited to LLM hidden states, cf.\ Sec.~\ref{subsec:trajectory_distance_metrics}.}.
+where $\mathbf{P}_\perp$ projects out the radial component along $\mathbf{x}$ and $S = \|\mathbf{x}\|_2/\sqrt{d}$. Thus, normalization suppresses radial growth and rescales the remaining tangential perturbation by $1/S$ before it enters the next nonlinear block. However, each block is wrapped in a residual connection, $\mathbf{x}_{\text{res}}=\mathbf{x}+\mathbf{F}(\text{Norm}(\mathbf{x}))$, whose identity branch preserves the perturbation along the residual stream even as normalization bounds the block inputs.
 
-\subsubsection{Residual Connections}
-Every sub-block $\mathbf{F}(\mathbf{x})=\text{MLP/Attn}(\text{Norm}(\mathbf{x}))$ is wrapped in a residual connection, $\mathbf{x}_{\text{res}}=\mathbf{x}+\mathbf{F}(\mathbf{x})$, so that the block Jacobian is $\mathbf{J}_{\text{res}}=\mathbf{I}+\mathbf{J}_F$. Unlike the eigenvalues, which merely shift by $1$, the singular values relevant to a single application of the operator do not follow a simple closed form, since $\|\mathbf{J}_{\text{res}}\delta\mathbf{x}\|_2^2 = \|\delta\mathbf{x}\|_2^2 + \|\mathbf{J}_F\delta\mathbf{x}\|_2^2 + 2\,\delta\mathbf{x}^T\mathbf{J}_F\delta\mathbf{x}$. Functionally, however, the identity branch is what allows perturbations to persist: it preserves precisely the radial component that the normalization projection $\mathbf{P}_\perp$ removed from the input to $\mathbf{F}$, carrying it forward along the residual stream even as normalization keeps the input to each nonlinear block bounded. This interplay, expansion in Attention/MLP, contraction in normalization, and information-preserving propagation through the residual stream, is what allows a global perturbation to persist and eventually grow while individual normalized sub-blocks never see an unbounded input, mirroring the way skip connections were shown to soften the order-to-chaos transition of purely feedforward networks~\cite{yang2017meanfield_resnets_edge_of_chaos}.
-
-\subsubsection{Finite-Size Perturbations}
-The derivations above use exact, infinitesimal derivatives evaluated one operator at a time. To see how a \textbf{finite} perturbation propagates through a full layer (attention, MLP, normalization, and residual connections acting together), we generate an ensemble of initial conditions on a small simplex around a single token (Sec.~\ref{subsec:init_conditions}) and track the perturbation magnitude across layers.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\linewidth]{plots_new/deepseek/perturbations/single_token_perturb_all_All_Prompts_Aggregated_aggregated_metric-harmonic_err-fan_xscale-linear_yscale-log.png}
-\caption{Propagation of a finite perturbation across the layers of the model. Shaded bands as in Fig.~\ref{fig:jacobian_norm_and_lambda}.}
-\label{fig:perturbation_layers}
-\end{figure}
+\subsubsection{Linear Regime for Finite Perturbations}
+To verify that the linearized Jacobian description applies to finite perturbations, we measure the hidden-state response across perturbation radii $r$. As shown in Fig.~\ref{fig:scaling}, the response magnitude scales linearly with $r$ (fitted exponent $0.993 \pm 0.007$) over an intermediate window ($r \in [10^{-3}, 0.3]$ in FP32, with collapse coefficient of variation $2\text{--}3\%$ across $r \le 0.3$). Below this window, the response hits the floating-point rounding floor; above $r \approx 0.5$, nonlinear saturation sets in.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{plots_new/deepseek/perturbations/single_token_perturb_all_All_Prompts_Aggregated_aggregated_scaling_rainbow_median_xscale-log_yscale-log.png}
-\caption{Perturbation magnitude at each layer as a function of the initial perturbation radius $r$, on a log--log scale; the fitted exponent, $0.993\pm0.007$, is consistent with the linear-response exponent of $1$.}
+\caption{Perturbation response magnitude vs.\ initial radius $r$ on log--log axes in \texttt{DeepSeek-1.5B}, showing linear scaling ($0.993 \pm 0.007$) above the numerical floor.}
 \label{fig:scaling}
 \end{figure}
 
-The perturbation magnitude grows rapidly in the first few layers, plateaus through the middle of the network, and decreases again in the last layers (Fig.~\ref{fig:perturbation_layers}). We interpret the plateau as the regime in which the model expands the phase space to maximally mix contextual information, while the late-layer contraction reflects the network committing to a sharper next-token distribution ahead of the final unembedding. In the plateau region, the perturbation magnitude follows a power law in the initial perturbation radius $r$, with a fitted exponent of $0.993\pm 0.007$, matching the exponent of $1$ expected from the linearized tangent map $\mathbf{T}_{0\to\ell}=\prod_{k=1}^{\ell}\mathbf{J}_k$: $\|\delta\mathbf{x}_\ell\|_2\approx r\|\mathbf{T}_{0\to\ell}\hat{\mathbf u}\|_2$. The constant term of this fit recovers the aggregate per-layer Jacobian product, consistent in magnitude with the operator-level spectral norms of Figs.~\ref{fig:jacobian_norm_and_lambda} and~\ref{fig:attn_jacobian_spectral_norm}. At sufficiently small $r$, the power law breaks down into a constant perturbation floor set by the numerical precision of the underlying FP16 computation (activation values are typically concentrated in $[0.5,1.0]$, whose FP16 spacing is $2^{-11}\approx4.88\times10^{-4}$, matching the observed floor). The resulting picture, expansion in the middle of the network followed by late-layer contraction and a commitment to the output distribution, parallels the non-normal-to-symmetric spectral transition and cumulative low-rank bottleneck recently reported across the depth of full production LLMs~\cite{fernando2026transformer_residual_stream_dynamics}.
-\end{orangeblock}
+\subsection{Multi-Layer Composition: Rotation and Relative Magnitude}
+\label{subsec:layer_composition}
 
+Although single-block spectral norms exceed $1$, composing blocks across depth does not produce exponential blow-up. Two measurements explain why.
 
+First, we measure the principal angle between the top right singular vectors of consecutive full-block Jacobians $J_\ell$ and $J_{\ell+1}$ at individual token positions (Fig.~\ref{fig:rotation-controls}). In \texttt{randQwen}, consecutive singular directions are nearly orthogonal (median $89.0^\circ$, IQR $88.3^\circ\text{--}89.5^\circ$), as expected for random high-dimensional operators. In trained LLMs, consecutive directions are slightly more aligned than random---with medians of $83.6^\circ$ (\texttt{DeepSeek-1.5B}), $87.0^\circ$ (\texttt{DeepSeek-14B}), $84.6^\circ$ (\texttt{Qwen3-14B}), and $77.6^\circ$ (\texttt{Phi-4})---yet still rotate by roughly $78^\circ\text{--}87^\circ$ at every block. Consequently, the maximal amplification direction of one block does not align with the next, and the composed Jacobian product is many orders of magnitude smaller than the naive product of per-block $\sigma_{\max}$ values.
 
-\subsection{Trajectory Divergence and Lyapunov Exponents}
-\label{res:lyapunov}
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_rotation_controls.png}
+    \caption{Principal angle between the top right singular vectors of consecutive block Jacobians $J_\ell$ and $J_{\ell+1}$ across four trained LLMs and \texttt{randQwen}. (a) Distribution across layers and 5 probe tokens (white dot = median, bar = IQR, dashed line = $90^\circ$ orthogonal baseline). (b) Empirical cumulative distribution function (ECDF) of the same angles.}
+    \label{fig:rotation-controls}
+\end{figure*}
 
-We next examine the qualitative structure of the distance–time curves obtained from sentence-embedding trajectories. From a finite-time perspective, the slope of the logarithmic distance growth in the pre-saturation regime provides an estimate of the maximal Lyapunov exponent,
+Second, measuring the absolute perturbation $\|\delta h_\ell\|$ alone can be misleading because the baseline residual-stream norm $\|h_\ell\|$ itself grows substantially across layers (by $\times 19.7$ to $\times 266$ from layer~1 to the last saved layer in the $14\mathrm{B}$ models). Because the final unembedding head applies RMSNorm before computing logits, a pure scaling of $\|h_\ell\|$ does not change the output distribution; only the perturbation normalized by the state length, $R_\ell = \|\delta h_\ell\| / \|h_\ell\|$, affects token probabilities. Figure~\ref{fig:depth-relative-grid} plots $R_\ell / R_1$ against normalized depth $\ell/(L-1)$ under teacher-forced prompt perturbations at $r=0.1$ ($t=50$). The relative perturbation initially rises in shallow layers, then diverges by model scale: in the small Transformers (\texttt{DeepSeek-1.5B}, \texttt{Qwen2.5-3B}, \texttt{Qwen3-4B}, \texttt{Qwen3.5-2B}) it plateaus around $1.5\text{--}4\times$ (with \texttt{Phi-4-mini} reaching $\sim 43\times$), and in \texttt{randQwen} and \texttt{Mamba-130m} it stays near $1.2\text{--}1.6\times$, whereas in all three $14\mathrm{B}$ models (\texttt{DeepSeek-14B}, \texttt{Qwen3-14B}, \texttt{Phi-4}) it decays below $1$ ($\sim 0.3\text{--}0.4\times$). Thus, in larger trained models, the residual-stream scale grows faster than the perturbation, reducing its relative impact across depth.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_depth_relative_grid.png}
+    \caption{Relative perturbation $R_\ell / R_1$ (where $R_\ell = \|\delta h_\ell\|/\|h_\ell\|$, normalized to layer~1) vs.\ normalized depth $\ell/(L-1)$ at generated token $t=50$ ($r=0.1$, teacher-forced; shaded band = IQR over perturbation directions).}
+    \label{fig:depth-relative-grid}
+\end{figure*}
+
+\subsection{Autoregressive vs.\ Teacher-Forced Generation, Logit Margins, and Window Propagation}
+\label{subsec:ar_vs_tf}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/long_horizon_ar_ds15.png}
+    \caption{Long-horizon response $a(t,\ell) = \|\delta h_\ell(t)\|$ vs.\ generated token $t$ across four saved layers of \texttt{DeepSeek-1.5B} ($r=0.03$) in four generation modes: (a) independent greedy autoregressive ($T=0$), (b) teacher-forced ($W=4096$), (c) soft replay ($T=1$), and (d) closed soft loop ($T=1$).}
+    \label{fig:long-horizon-ar-ds15}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/long_horizon_ar_randqwen.png}
+    \caption{Same four-mode comparison as Fig.~\ref{fig:long-horizon-ar-ds15} for the randomly initialized control \texttt{randQwen} ($r=0.03$). In greedy autoregressive mode (a), a single token flip near $t \approx 35$ causes an immediate jump across all layers.}
+    \label{fig:long-horizon-ar-randqwen}
+\end{figure*}
+
+Figures~\ref{fig:long-horizon-ar-ds15} and~\ref{fig:long-horizon-ar-randqwen} compare the horizontal time evolution $a(t,\ell) = \|\delta h_\ell(t)\|$ across four generation modes for \texttt{DeepSeek-1.5B} and \texttt{randQwen} at $r=0.03$:
+\begin{itemize}
+    \item \textbf{Greedy autoregressive ($T=0$, panel a):} When $r=0.03$ is below the flip threshold of \texttt{DeepSeek-1.5B} on this prompt, no token flips and the perturbation decays slowly without jumping. In \texttt{randQwen} (whose logit margins are much smaller), the perturbation stays flat until a token flips around $t \approx 35$, at which point $\|\delta h_\ell(t)\|$ jumps by two orders of magnitude across all layers. Larger perturbations on trained LLMs produce the same abrupt jump once the first token flips (Appendix~\ref{app:long_horizon}, Fig.~\ref{fig:long-horizon-ind-grid}).
+    \item \textbf{Teacher-forced (panel b):} Fixing the token stream to the unperturbed sequence removes all step-like jumps in both \texttt{DeepSeek-1.5B} and \texttt{randQwen}; perturbations remain bounded and decay or plateau over $t$.
+    \item \textbf{Soft replay vs.\ closed soft loop (panels c and d):} Feeding back the unperturbed soft embeddings (replay) reproduces the bounded, decaying behavior of teacher forcing, whereas feeding back each trajectory's own expected embeddings (closed soft loop) produces large amplification—rapid and saturating in \texttt{DeepSeek-1.5B}, slow and non-saturating in \texttt{randQwen}.
+\end{itemize}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_time_layers_controls.png}
+    \caption{Layer-resolved teacher-forced response $\|\delta h_\ell(t)\| / \|\delta h_\ell(1)\|$ at three saved layers (layer~0 excluded) over 300 generated tokens ($r=0.1$, $W=100$ for small models and $W=4096$ for 14B models and controls).}
+    \label{fig:time-layers-controls}
+\end{figure*}
+
+Figure~\ref{fig:time-layers-controls} extends the teacher-forced check across all trained models and controls at three representative layers (layer~0 is excluded because in teacher-forced runs its embedding lookup is unperturbed at every generated token). None of the models grows exponentially over time. Deeper layers generally retain a larger fraction of the perturbation than shallow layers in trained Transformers and in \texttt{Mamba-130m}, whereas in \texttt{randQwen} all layers decay uniformly together. Notice also that \texttt{Mamba-130m} propagates prompt perturbations over hundreds of tokens without self-attention: in its SSM recurrence, slow decay channels ($\exp(\Delta_t A) \approx 0.996$, with half-lives of $50\text{--}700$ tokens) preserve a decaying trace of the prompt state while remaining strictly non-expanding ($\log J_{ii} < 0$).
+
+\subsubsection{Greedy Divergence Is a Logit-Margin Threshold Crossing}
+Because the teacher-forced hidden-state response is linear in $r$ for $r \le 0.3$, the first token flip in greedy decoding is determined by the top-two logit margin $m_t$ along the unperturbed trajectory and the signed margin shift $\delta m_t(u)$. A flip occurs at the earliest step $t$ where $r \ge r_c^-(t,u)$ (Eq.~\eqref{eq:signed_rc}). Note that a small perturbation does not need to grow at the moment of the flip: it can stay latent in the context and trigger a flip many tokens later when the unperturbed generation encounters a near-tie ($m_t \ll 1$). For example, a single-token perturbation injected at step $s=16$ in \texttt{DeepSeek-1.5B} leaves all intermediate tokens unchanged and flips a token at $t=123$ ($107$ steps later, validated in autoregressive free runs).
+
+Measuring $\delta m_t(u)$ at the target radius $r$ via a single teacher-forced pass predicts whether and at which exact token a free run diverges:
+\begin{itemize}
+    \item Across 19 free-run experiments and 3 prompts on \texttt{DeepSeek-1.5B} ($320$ direction-runs total, $300$ tokens), the signed threshold Eq.~\eqref{eq:t_pred} classifies $318/320$ ($99.4\%$) runs correctly ($57/59$ exact flip steps, $261/261$ non-flipping runs exact, $0$ false alarms, and $0$ misses; the two step mismatches occur at $t=0$ for large $r$ where the prompt itself is deformed). Ignoring the sign of $\delta m_t$ drops accuracy to $89.1\%$ with $21$ false alarms.
+    \item On \texttt{Qwen3.5-9B} ($1000$ directions, $300$ tokens), the signed rule predicts $0$, $12$, and $160$ flips at $r = 0.05, 0.1, 0.3$ against $0$, $12$, and $157$ observed ($100\%$ exact at $r=0.1$ and $91.8\%$ accuracy at $r=0.3$).
+    \item On the provably non-chaotic control \texttt{Mamba-130m} ($18$ free runs, $360$ direction-runs across 3 prompts), the same signed rule predicts $25/25$ flips exact with $0$ false alarms and $0$ misses ($336/336$ non-flipping runs bit-identical).
+\end{itemize}
+Furthermore, a greedy token flip is practically irreversible: across $75$ flipped runs in \texttt{DeepSeek-1.5B}, $169$ in \texttt{Qwen3.5-9B}, and $24$ in \texttt{Mamba-130m}, $0\%$ ever re-synchronize (post-flip token agreement drops to $2\text{--}3\%$), while every unflipped run remains bit-identical to the reference. Because greedy divergence occurs identically in \texttt{Mamba-130m} and obeys the exact same threshold law, sudden trajectory splitting in greedy decoding is a generic property of discrete argmax readout near small logit margins, not evidence of continuous chaos in the underlying network.
+
+\subsubsection{Exact Sliding-Window Propagation Law}
+Why do shallow layers in Fig.~\ref{fig:time-layers-controls} drop sharply at $t \approx 92$ for \texttt{DeepSeek-1.5B} and \texttt{Phi-4-mini} when $W=100$, whereas deeper layers persist? Under causal sliding-window attention of size $W$ applied uniformly across layers, a generated token at step $t$ (0-indexed from the start of generation, i.e., sequence index $P+t$) attends only to positions $\ge P + t - (W - 1)$. If $p_{\mathrm{last}} \in \{0,\dots,P-1\}$ is the last perturbed prompt position, layer $\ell = 1$ stops attending directly to any perturbed prompt key/value entry at step
 \begin{equation}
-    \lambda_\mathrm{max}\simeq\frac{1}{\Delta t}\frac{d}{dt}\log[d(t)]
+t^*_1 = W - P + p_{\mathrm{last}}.
 \end{equation}
-where $d(t)$ is the trajectory separation measured in embedding space. 
+At layer $\ell=1$, the perturbation vanishes identically for $t \ge t^*_1$. However, layer $\ell=2$ attends to layer-1 hidden states at positions up to $t^*_1 - 1$, which remain perturbed until $W - 1$ additional tokens have passed. By induction across layers $\ell \ge 1$, the exact step at which the perturbation vanishes from layer $\ell$ is
+\begin{equation}
+t^*_\ell = W - P + p_{\mathrm{last}} + (\ell - 1)(W - 1).
+\label{eq:window_law}
+\end{equation}
+When $W$ is larger than $P$ and we perturb the full prompt ($p_{\mathrm{last}} = P - 1$), the first departure from an unwindowed control occurs at $t = W - P$ (e.g., $t = 35, 85, 135, 235$ for $P=65$ and $W=100, 150, 200, 300$). Testing Eq.~\eqref{eq:window_law} with an explicit uniform causal band mask across $106$ windows $W \in [60, 265]$ in \texttt{DeepSeek-1.5B} ($P=65, p_{\mathrm{last}}=43$, Fig.~\ref{fig:window-exact}) matches every single $(W, \ell)$ transition ($163/163$ measurable layer exits) with \textbf{zero-token residual}. Replicating the check on \texttt{Qwen3-4B} and \texttt{Phi-4-mini} ($W \in \{60, 100, 200\}$, $P=64, p_{\mathrm{last}}=55$, Appendix Fig.~\ref{fig:window-exact-models}) likewise gives $0$-token error on $9/9$ points for each model. (By contrast, \texttt{Mamba-130m} has no attention window, so $W$ has no effect on its response.)
 
-
-\begin{figure}[H]
+\begin{figure*}[t]
     \centering
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures_pdf/lyapunov/hidden_states/interstellar_test_EASTER/cos_distance_time_series_pair_0_1.png}
-        \caption{\orange{Single pair}}
-    \end{subfigure}\hfill
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures_pdf/lyapunov/hidden_states/interstellar_test_EASTER/lyapunov_time_series_pair_0_1.png}
-    \end{subfigure}
-    \\[0.5em]
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures_pdf/lyapunov/hidden_states/interstellar_test_EASTER/cos_distance_time_series_mean.png}
-    \end{subfigure}\hfill
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures_pdf/lyapunov/hidden_states/interstellar_test_EASTER/lyapunov_time_series_mean.png}
-        \caption{\orange{Ensemble mean}}
-    \end{subfigure}
-    \caption{Cosine Distance of the hidden states and Lyapunov timeseries.  The maximal Lyapunov exponent is negative for the initial part, which corresponds to the tokens being the same, and the hidden state distance decreasing, although the perturbation remains latent in the hidden states. Eventually the selected token is different between the two trajectories, making the distance quickly increase and the lyapunov exponent to become positive. This triggers the trajectories to quickly diverge.}
-    \label{fig:cos_dist_lyapunov_timeseries}
-\end{figure}
+    \includegraphics[width=\textwidth]{final_figures/pack_window_exact.png}
+    \caption{Verification of the sliding-window propagation law (Eq.~\eqref{eq:window_law}) in \texttt{DeepSeek-1.5B} ($P=65$, $p_{\mathrm{last}}=43$). (a) Exit step $t^*_1$ vs.\ window size $W$ across $97$ windows ($W \in [60,220]$) against $p_{\mathrm{last}} + W - P$. (b) Layer dependence $t^*_\ell$ for six window sizes across layers $\ell = 1,2,3$. (c) Residual $t^*_{\ell,\mathrm{measured}} - t^*_{\ell,\mathrm{predicted}}$ across all $163$ points: identically zero tokens.}
+    \label{fig:window-exact}
+\end{figure*}
 
+\subsection{Closed-Loop Distributional Feedback and Saturation}
+\label{subsec:closed_loop}
 
-\begin{figure}[H]
+Under teacher forcing or unflipped greedy decoding, every new token looks up an unperturbed embedding vector $\Phi(v_t)$ at layer~0, so the prompt perturbation is continually diluted by fresh unperturbed inputs. When we close the feedback loop by feeding back the expected embedding $e_t = \sum_v p_t(v)\,\Phi(v)$ at temperature $T=1$, layer~0 at step $t$ directly inherits perturbations from the final-layer logits of step $t-1$, turning the system into an autonomous map.
+
+\begin{figure*}[t]
     \centering
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures_pdf/lyapunov/hidden_states/interstellar_test_EASTER/cos_distance_time_series_pair_0_6.png}
-        \caption{\orange{Outlier pair 1}}
-    \end{subfigure}\hfill
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures_pdf/lyapunov/hidden_states/interstellar_test_EASTER/lyapunov_time_series_pair_0_6.png}
-    \end{subfigure}
-    \\[0.5em]
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures_pdf/lyapunov/hidden_states/interstellar_test_EASTER/cos_distance_time_series_pair_2_3.png}
-        \caption{\orange{Outlier pair 2}}
-    \end{subfigure}\hfill
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures_pdf/lyapunov/hidden_states/interstellar_test_EASTER/lyapunov_time_series_pair_2_3.png}
-    \end{subfigure}
-    \caption{\orange{Examples of outlier trajectory pairs (roughly $10\%$ of the ensemble) whose divergence profiles deviate from the dominant latent-then-jump pattern of Fig.~\ref{fig:cos_dist_lyapunov_timeseries}.}}
-    \label{fig:cos_dist_lyapunov_outliers}
-\end{figure}
+    \includegraphics[width=\textwidth]{final_figures/pack_loop_loglog_ds15.png}
+    \caption{Closed soft loop vs.\ network-only soft replay at $T=1$ for \texttt{DeepSeek-1.5B} ($W=4096$, $3000$ steps, $8$ directions, last saved layer). Left: normalized response $\|\delta h_t\|/\|\delta h_1\|$ on log--log axes (median and IQR band). Right: matched per-direction feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ on a logarithmic vertical axis with saturating fit $\exp[L_\infty(1-e^{-t/\tau})]$ ($L_\infty = 8.0$ nats, $\tau = 62$ steps, $R^2 = 0.85$).}
+    \label{fig:loop-loglog-ds15}
+\end{figure*}
 
+Figure~\ref{fig:loop-loglog-ds15} shows the resulting contrast for \texttt{DeepSeek-1.5B} at $T=1$ over $3000$ steps. In the closed soft loop, $\|\delta h_t\|/\|\delta h_1\|$ grows by roughly three orders of magnitude before saturating around $t \approx 200$, while the matched network-only replay stays near or below $1$ ($\sim 0.2\text{--}0.6$). Fitting the log feedback ratio $L(t) = \log(a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t))$ with a saturating exponential $L_\infty(1 - e^{-t/\tau})$ yields $L_\infty = 8.0$ nats and $\tau = 62$ steps ($R^2 = 0.85$). Per-model ratio fits across all 12 models are provided in Appendix~\ref{app:loop_metrics} (Figs.~\ref{fig:loop-ratio-linlin}--\ref{fig:loop-ratio-linlog}); where a single saturating curve fits well, the timescale $\tau$ is typically larger for $14\mathrm{B}$ models ($\tau = 126\text{--}304$ steps) than for smaller models ($\tau = 12\text{--}60$ steps), and largest for \texttt{randQwen} ($\tau = 864$ steps, $R^2_{\log} = 1.00$).
 
-% \begin{figure}[h]
-%     \centering
-%     \begin{subfigure}[t]{0.225\textwidth}
-%         \includegraphics[width=\linewidth]{figures_pdf/time_jump/first_jump_index_distribution.png}
-%         \caption{\orange{First jump}}
-%     \end{subfigure}\hfill
-%     \begin{subfigure}[t]{0.225\textwidth}
-%         \includegraphics[width=\linewidth]{figures_pdf/time_jump/second_jump_index_distribution.png}
-%         \caption{\orange{Second jump}}
-%     \end{subfigure}
-%     \caption{\orange{Distribution over trajectory pairs of the first-divergence time, i.e.\ the token index of the first jump in the distance curve (a), and of the second jump event, which is harder to identify unambiguously (b). The broad distribution shows that the moment at which the latent perturbation crosses the sampling threshold varies widely between realizations.}}
-%     \label{fig:jump_time}
-% \end{figure}
-
-\begin{orangeblock}
-The typical divergence profile (Fig.~\ref{fig:cos_dist_lyapunov_timeseries}) directly reflects the discrete token bottleneck of autoregressive generation. Immediately after the perturbation is applied, both trajectories select identical tokens: the perturbation remains \textbf{latent}, detectable only in the hidden states, where the measured distance may even shrink and the finite-time exponent is negative. At some step the accumulated perturbation, propagated and amplified through the nonlinear attention coupling, crosses the sampling threshold and a different token is selected; this single discrete difference feeds back into the context of all subsequent predictions and the trajectories separate rapidly until the distance saturates. Roughly $90\%$ of trajectory pairs follow this latent-then-jump pattern, with the remainder exhibiting outlier profiles (Fig.~\ref{fig:cos_dist_lyapunov_outliers}).
-% The distribution of first-divergence times across the ensemble is broad (Fig.~\ref{fig:jump_time}), showing that the escape from the latent regime is itself highly sensitive to the realization of the perturbation.
-\end{orangeblock}
-
-However, we do not observe a smooth increase of the distance but instead it is always characterized by large jumps. This phenomenology is consistent with the standard picture of sensitivity to initial conditions in discrete-space chaotic systems. In such systems, nearby trajectories typically remain close while evolving within locally weakly expanding regions of phase space, but separate rapidly once they encounter directions associated with positive local Lyapunov exponents. \orange{The observed jump-like divergence in hidden-state space therefore provides qualitative evidence for strong sensitivity to initial conditions, even though the discreteness of the token space prevents a robust global estimate of the maximal Lyapunov exponent.}
-
-When the same analysis is performed using sentence-embedding trajectories constructed from the generated text, the qualitative two-regime structure remains, but the transition to large separation becomes noticeably smoother \orange{as shown in} Fig.~\ref{fig:distance_embed}. Rather than abrupt bursts, the distance curves exhibit a more gradual growth phase prior to saturation. \orange{This is due to the implicit coarse-graining of the sentence-level embedding.} This has important implications as it shows that the LLMs do not encode the distant future in the actual \orange{tokens} but rather that is discovered on the fly, which in the end, may result in a completely different path due to small noise in the initial conditions.
-
-
-The geometry of the embedding space offers a natural interpretation of the observed two-regime structure. LLM sentence embeddings occupy a highly nonuniform manifold: most of the ambient space is sparsely populated, while model outputs concentrate in semantically meaningful clusters\orange{~\cite{ethayarajh2019contextual,rudman2023stable}}. As a result, trajectories spend extended periods within a local semantic basin, producing low-amplitude fluctuations in pairwise distance. Intermittently, the dynamics carry the system across basin boundaries; because these transitions traverse relatively empty regions of embedding space, small token-level perturbations can project onto strongly expanding directions, producing the large separation events observed in the divergence curves.
-
-The consistency of this behavior across distance metrics indicates that it reflects intrinsic properties of the underlying high-dimensional dynamics rather than artifacts of a particular distance definition. Different metrics nevertheless weight the separation process differently-some emphasizing onset time and others extremal deviation-highlighting the utility of complementary probes when estimating Lyapunov growth in discrete, high-dimensional generative systems.
-
-
-\begin{figure}[h]
+\begin{figure*}[t]
     \centering
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures_pdf/divergence/childhood_personality_development_0_0.0004/hidden_states_layer_-1_sentence/20260213-161650-81b984/plots/cross_corr_pearson_0_2_window_size_16.pdf}
-        \caption{Cross-correlation dissimilarity}
-    \end{subfigure}\hfill
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures_pdf/divergence/childhood_personality_development_0_0.0004/hidden_states_layer_-1_sentence/20260213-161650-81b984/plots/dtw_timeseries_0_2_window_size_16.pdf}
-        \caption{DTW}
-    \end{subfigure}
-    \\[0.5em]
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures_pdf/divergence/childhood_personality_development_0_0.0004/hidden_states_layer_-1_sentence/20260213-161650-81b984/plots/frechet_timeseries_0_2_window_size_16.pdf}
-        \caption{Fréchet}
-    \end{subfigure}\hfill
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures_pdf/divergence/childhood_personality_development_0_0.0004/hidden_states_layer_-1_sentence/20260213-161650-81b984/plots/hausdorff_timeseries_0_2_window_size_16.pdf}
-        \caption{Hausdorff}
-    \end{subfigure}
-    \caption{Divergence between a pair of hidden-state trajectories measured using different distance metrics. Some metrics exhibit gradual divergence (panels (b), (d)), while others show abrupt, step-like separation (panels (a), (c))\orange{, }corresponding to the first differing token.}
-    \label{fig:distance_hidden}
-\end{figure}
+    \includegraphics[width=\textwidth]{final_figures/pack_loop_metric_M.png}
+    \caption{Mean log amplification $M = \langle \log(a_t / a_1) \rangle_t$ at $T=1$ comparing closed soft loop, CRN shared-token sampling, and network-only replay across models and controls.}
+    \label{fig:loop-metric-M}
+\end{figure*}
 
+To verify that closed-loop amplification is caused by continuous distributional feedback rather than by sampling noise, Fig.~\ref{fig:loop-metric-M} compares the mean log amplification $M = \langle \log(a_t / a_1) \rangle_t$ across closed loop, CRN, and replay (full time-series comparison in Appendix Fig.~\ref{fig:loop-sampling-modes-t600}). Across all models, closed-loop $M$ is strongly positive ($1.3\text{--}7.5$ nats for trained models), whereas both CRN and replay remain near or below $0$ (with a partial exception for \texttt{Qwen3.5-9B} replay at $M \approx 1.4$). Notably, \texttt{Mamba-130m} also exhibits large closed-loop amplification ($M \approx 7.5$ nats) despite its strictly contracting internal SSM state, showing that distributional output-to-input feedback destabilizes even a contracting sequence backbone.
 
-\begin{figure}[h]
+\begin{figure*}[t]
     \centering
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures_pdf/divergence/childhood_personality_development_0_0.0004/sentence/20260213-160750-ca7292/plots/cross_corr_pearson_0_2_window_size_16.pdf}
-        \caption{Cross-correlation dissimilarity}
-    \end{subfigure}\hfill
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures_pdf/divergence/childhood_personality_development_0_0.0004/sentence/20260213-160750-ca7292/plots/dtw_timeseries_0_2_window_size_16.pdf}
-        \caption{DTW}
-    \end{subfigure}
-    \\[0.5em]
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures_pdf/divergence/childhood_personality_development_0_0.0004/sentence/20260213-160750-ca7292/plots/frechet_timeseries_0_2_window_size_16.pdf}
-        \caption{Fréchet}
-    \end{subfigure}\hfill
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures_pdf/divergence/childhood_personality_development_0_0.0004/sentence/20260213-160750-ca7292/plots/hausdorff_timeseries_0_2_window_size_16.pdf}
-        \caption{Hausdorff}
-    \end{subfigure}
-    \caption{Divergence between sentence embedding trajectories measured using different distance metrics. In the case of cross correlation distance, the fluctuation increases dramatically, while for other metrics, we experience a normalization effect (notice that the scale of the Y axis is much smaller on panels (b), (c), and (d) than on Fig~\ref{fig:distance_hidden}).}
-    \label{fig:distance_embed}
-\end{figure}
+    \includegraphics[width=\textwidth]{final_figures/pack_loop_selfreg.png}
+    \caption{Closed-loop normalized response $a_t$ (red, left axis) and 21-step rolling median reference logit margin $m_t$ (blue, right axis) vs.\ step $t$ (log scale) at $T=1$. Dotted horizontal line marks $m_t = T = 1$; panel titles report the fraction of steps with $m_t < 1$.}
+    \label{fig:loop-selfreg}
+\end{figure*}
 
-
-
-\begin{orangeblock}
-\subsection{Dependence on the Attention Window}
-\label{subsec:attn_window}
-
-The latent-then-jump phenomenology above implies that a perturbation must be carried forward in time before it can flip a token. Within the Transformer architecture, self-attention is the only mechanism that propagates information, and hence perturbations, from earlier to later positions in the sequence. To test the causal role of attention directly, we restrict the attention span to a sliding window of $w$ tokens and measure how the first-divergence time depends on $w$.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\linewidth]{plots_new/deepseek/attn/dep_window_geometric_mean_mag_0.0001_log_linear.png}
-\caption{Dependence of the divergence on the attention window size $w$ (perturbation magnitude $10^{-4}$). The vertical axis shows the number of generated tokens until a pair of trajectories first selects a different token; ensembles that never diverge within the generation horizon are marked as ``stable''.}
-\label{fig:attn_window}
-\end{figure}
-
-Figure~\ref{fig:attn_window} reveals a nontrivial, non-monotonic dependence. For $w=1$, each token attends only to itself, no perturbation can propagate, and the dynamics are trivially stable. For very small windows, the model is dominated by its immediately preceding (perturbed) tokens and diverges almost instantly. For intermediate window sizes, an interesting stabilization occurs: the large shared context suppresses the effect of the perturbation on the first generated tokens, and once identically generated tokens fill the window, the perturbed prompt slides out of the attention span entirely, so the trajectories never diverge. Only for sufficiently large windows, where the perturbed prompt remains within the attention span, do we recover consistent but delayed divergence. This non-monotonic behavior, absent from any token-wise mechanism, identifies the attention coupling as the carrier of chaotic perturbation growth, complementing the operator-level result of Sec.~\ref{subsec:layer_perturbations} that the attention Jacobian is expansive. The precise shape of the curve depends on the perturbation magnitude; qualitatively similar behavior was found for the second model studied in the underlying thesis~\cite{jaca2026thesis}.
-\end{orangeblock}
+Figure~\ref{fig:loop-selfreg} explains why trained models saturate while \texttt{randQwen} does not. When $m_t \lesssim T$, multiple tokens carry non-negligible softmax probability, so perturbations in the logits alter the expected embedding $e_t$ fed into the next step and $a_t$ grows. Once the trajectory enters a high-margin regime ($m_t > T$), the softmax distribution concentrates on a single token (often a fixed point or periodic repetition cycle of 2--40 tokens, though some models such as \texttt{Qwen3-4B} saturate on a non-periodic confident trajectory), closing the feedback channel and freezing $a_t$. In contrast, \texttt{randQwen} remains at $m_t < 1$ on $100\%$ of steps and therefore continues growing without saturating over the entire $3000$-step run. The same self-regulation mechanism holds for the $14\mathrm{B}$ models (Appendix Fig.~\ref{fig:loop-selfreg-big}).
 
 \subsection{Recurrence Plots}
 \label{subsec:rp_results}
 
-Recurrence plots (RPs) provide a geometric visualization of hidden-state trajectories and reveal complex temporal structure reminiscent of classical chaotic systems such as the Lorenz attractor~\cite{DeterministicNonperiodicFlow} (see Fig.~\ref{fig:rp_examples}). To examine how this structure develops across the network, we constructed recurrence plots both for the representations after the first and last layers of the model.
+Recurrence plots (RPs) provide a qualitative geometric visualization of single hidden-state trajectories across layers and prompts. Figure~\ref{fig:rp_comparison_layers} compares RPs constructed from the first and last layers of \texttt{DeepSeek-1.5B} at fixed recurrence rate $0.03$.
 
-\begin{figure}[h]
+\begin{figure}[H]
     \centering
     \begin{subfigure}[t]{0.225\textwidth}
         \includegraphics[width=\linewidth]{figures_pdf/RP/compare_first_last/interstellar_propulsion_review_recurrence_first_rr_0.03.pdf}
@@ -742,18 +607,13 @@ Recurrence plots (RPs) provide a geometric visualization of hidden-state traject
         \includegraphics[width=\linewidth]{figures_pdf/RP/compare_first_last/quantum_consciousness_hallucination_recurrence_last_rr_0.03.pdf}
         \caption{Prompt 2, last layer}
     \end{subfigure}
-    \caption{Recurrence plots for different prompts and transformer layers using cosine distance. Chaotic features such as diagonal line structures become more pronounced in deeper layers (cf. panel (b)). The recurrence rate was fixed to $0.03$.}
+    \caption{Recurrence plots for two prompts at the first and last layers of \texttt{DeepSeek-1.5B} using cosine distance at fixed recurrence rate $0.03$. Diagonal and block structures become much clearer in the last layer.}
     \label{fig:rp_comparison_layers}
 \end{figure}
 
-Interestingly, the recurrence plots of the first-layer representations display patterns closer to those expected from stochastic signals. The plots contain relatively few coherent diagonal structures and consist largely of isolated recurrence points. Such patterns indicate that neighboring trajectory segments do not remain similar for extended periods, suggesting dynamics dominated by local fluctuations rather than deterministic structure. This behavior is consistent with the role of early layers, which primarily encode token-level embeddings and local lexical information. As different tokens at this level have only their base representation vector, words put after each other look more like a random walk. In extremely high dimensions this means uncorrelated large distance.
+First-layer recurrence plots consist largely of isolated points and scattered vertical/horizontal stripes corresponding to repeated lexical tokens, because token embeddings in high dimensions are nearly orthogonal unless the exact same token recurs. In contrast, last-layer recurrence plots display coherent diagonal segments and well-defined block structures along the main diagonal. The diagonal blocks correspond to extended intervals during which the trajectory stays within a localized region of hidden-state space---for example, separating \texttt{DeepSeek-1.5B}'s initial reasoning block from its subsequent final answer---before shifting to a new semantic focus.
 
-In contrast, recurrence plots of deeper layers reveal substantially richer geometric organization. As the words obtain components related to the meaning of the text they get more and more similar for prolonged amount of time. A prominent feature across prompts and layers is thus the presence of numerous short diagonal line segments with varying lengths. In recurrence analysis, such fragmented diagonals indicate that nearby trajectory segments remain similar only for finite intervals before separating, a signature consistent with sensitivity to initial conditions and positive Lyapunov exponents. The abundance of diagonals with a broad length distribution is therefore compatible with the chaotic dynamics suggested by the divergence analysis.
-
-In some cases the recurrence plots also display quasi-periodic stripe or grid-like patterns. Inspection of the corresponding outputs shows that these structures arise when the model generates strongly regular textual formats, such as enumerated suggestions or repeated recommendation templates. These patterns produce recurrent passages through similar regions of hidden-state space, giving rise to the periodic structures visible in the recurrence matrix.
-
-Another robust feature observed across trajectories is the presence of block-like structures along the main diagonal. These blocks correspond to intervals during which the trajectory remains confined to a relatively localized region of state space before abruptly transitioning to a different region. In the context of language generation, such transitions frequently coincide with shifts in the semantic focus of the generated text.
-\begin{figure}[h]
+\begin{figure}[H]
     \centering
     \begin{subfigure}[t]{0.225\textwidth}
         \centering
@@ -776,111 +636,25 @@ Another robust feature observed across trajectories is the presence of block-lik
         \includegraphics[width=\linewidth]{figures_pdf/RP/examples_llm/recurrence_traj_6_rr_0.05.pdf}
         \caption{Prompt d}
     \end{subfigure}
-    \caption{Recurrence plots obtained for different prompts, evaluated at the last layer. Panel (a) exhibits fractal-like behavior, with short diagonal lines, which can be interpreted as a state at the edge of chaos. The recurrence rate was fixed to $0.05$.}
+    \caption{Last-layer recurrence plots of \texttt{DeepSeek-1.5B} across four prompts at fixed recurrence rate $0.05$, showing short diagonal segments, block transitions, and periodic grid patterns when the output enters repetitive formatting or loops.}
     \label{fig:rp_interesting}
 \end{figure}
 
-% \begin{table}[H]
-% \tiny
-% \centering
-% \begin{ruledtabular}
-% \begin{tabular}{lccccccc}
-% \toprule
-% Name & RR & DET & L$_{\max}$ & ENT$_\mathrm{diag}$ & LAM & V$_{\max}$ & ENT$_\mathrm{vert}$ \\
-% \midrule
-% Prompt 1, first layer & 0.0104 & 0.4097 & 93 & 1.3277 & 0.0160 & 2 & 0.0000 \\
-% Prompt 1, last layer  & 0.0137 & 0.4247 & 72 & 1.1857 & 0.1336 & 5 & 0.5429 \\
-% Prompt 2, first layer & 0.0127 & 0.2941 & 23 & 1.3155 & 0.0000 & 0 & 0.0000 \\
-% Prompt 2, last layer  & 0.0139 & 0.4174 & 24 & 1.2225 & 0.1929 & 11 & 0.4682 \\
-% \bottomrule
-% \end{tabular}
-% \end{ruledtabular}
-% \caption{Recurrence quantification analysis (RQA) results.}
-% \label{tab:rqa}
-% \end{table}
-
-\subsection{Dimensionality}
-\label{subsec:dimensionality}
-
-Finally, we investigate the effective dimensionality of hidden-state trajectories using correlation dimension estimates. Figure~\ref{fig:dim_first_last} compares random vectors with trajectories from the first and last layers. While first-layer representations closely resemble random vectors\orange{---apart from repeated-token effects---}the last-layer trajectories exhibit scaling behavior consistent with low-dimensional deterministic chaos.
-
-\begin{orangeblock}
-The random-like geometry of the first layer is expected in high dimensions: the number of nearly orthogonal directions grows exponentially with the ambient dimension~\cite{cai2013distributionsanglesrandompacking}, a property that allows LLMs to superpose far more concepts than they have dimensions~\cite{blessing,park2024linearrepresentationhypothesisgeometry}. First-layer states are still close to the raw token embeddings, so distinct tokens produce nearly orthogonal vectors while repeated tokens produce exactly coincident points; only after contextual information accumulates through the layers do the trajectories organize onto a structured manifold. We emphasize that the low-dimensional structure detected at the last layer lives \textbf{within} the very high-dimensional ($D=1536$) hidden-state space: the effective trajectory dimension is orders of magnitude below the ambient dimension.
-\end{orangeblock}
-
-While the extracted correlation dimension depends on the choice of distance metric, the qualitative behavior of the correlation sum is robust across metrics. We  therefore interpret the correlation dimension not as a precise estimate of the fractal dimension of the attractor, but as an indicator of deterministic structure and effective dimensionality.
-
-\begin{figure*}
-    \centering
-
-    % --- Top row ---
-    \begin{subfigure}[t]{0.3\linewidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures/dimension/random.png}
-        \caption{Random}
-    \end{subfigure}\hfill
-    \begin{subfigure}[t]{0.3\linewidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures/dimension/childhood_personality_development/cosine_sim_first_first.png}
-        \caption{First layer}
-    \end{subfigure}\hfill
-    \begin{subfigure}[t]{0.3\linewidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures/dimension/childhood_personality_development/cosine_sim_last_last.png}
-        \caption{Last layer}
-    \end{subfigure}
-    % \medskip
-
-    % --- Bottom row ---
-    
-
-    \caption{Correlation dimension estimates for a random vector set and for first- and last-layer hidden-state trajectories.}
-    \label{fig:dim_first_last}
-\end{figure*}
-
-Under probabilistic sampling (Fig.~\ref{fig:dim_first_last_temperature}), the scaling structure observed in deterministic generation is disrupted at the last layer, while the first layer remains largely unaffected. This further supports the conclusion that chaotic dynamics primarily emerge in deeper layers and are suppressed when stochasticity dominates token selection.
-
-\begin{figure}[h]
-    \centering
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures/dimension/temperature06_childhood/cosine_sim_first_first_T06.png}
-        \caption{First layer}
-    \end{subfigure}\hfill
-    \begin{subfigure}[t]{0.225\textwidth}
-        \includegraphics[width=\linewidth]{figures/dimension/temperature06_childhood/cosine_sim_last_last_T06.png}
-        \caption{Last layer}
-    \end{subfigure}
-    \caption{Correlation dimension plots under probabilistic sampling ($T=0.6$).}
-    \label{fig:dim_first_last_temperature}
-\end{figure}
-
-Overall, these results indicate that early layers of the model behave similarly to high-dimensional random embeddings, while deeper layers organize trajectories onto structured, low-dimensional manifolds exhibiting sensitivity to initial conditions. This layer-wise transition is consistent with the emergence of deterministic chaotic dynamics in the final stages of text generation.
+Figure~\ref{fig:rp_interesting} illustrates the range of textures seen at the last layer across different prompts: short diagonal segments reflecting persistent contextual correlation, block transitions between topics, and regular diagonal stripe grids when the model enters enumerated templates or periodic repetition loops. While such patterns are also observed in non-chaotic correlated systems (including \texttt{Mamba-130m}), recurrence plots cleanly capture layer-wise semantic organization and diagnose transitions into repetitive loops.
+% CCC: Note on RPs: As verified in D2_RQA_RESULTS.md and controls.md, Mamba-130m also shows band/patch RP textures, so RPs are best presented as a descriptive diagnostic of temporal correlation, semantic/reasoning blocks, and repetition loops rather than standalone proof of chaos. When you add your new RPs from rp_suite_x11 later, this subsection is ready for them.
 
 \section{Conclusions and Discussion}
 \label{sec:conclusions}
 
-In this work, we investigated the internal dynamics of a large language model through the framework of nonlinear dynamics and chaos theory. By interpreting autoregressive generation as a high-dimensional discrete-time dynamical system, analyzing trajectories in both hidden-state and semantic embedding spaces via sentence embedders, \orange{and complementing these global diagnostics with an exact Jacobian analysis of the model's architectural sub-blocks,} we sought to determine whether the evolution of representations within Transformer-based LLMs with CoT exhibits signatures of deterministic chaos.
+We analyzed how perturbations propagate through Large Language Models across network depth, generated tokens, and feedback modes, comparing trained Transformers against a non-attention state-space model (\texttt{Mamba-130m}) and a randomly initialized Transformer (\texttt{randQwen}). Our results resolve the apparent tension between local component instability and macroscopic trajectory behavior:
 
-Our results provide consistent evidence for the possibility of such behavior. Across multiple distance metrics-capturing fundamentally different geometric notions such as alignment, extremal deviation, temporal warping, and global self-similarity and across different representational spaces, we observed qualitatively robust patterns of trajectory divergence, recurrence, and boundedness. This invariance with respect to metric choice and representation strongly suggests that the observed phenomena reflect intrinsic properties of the internal dynamics of the model, rather than artifacts of a particular analytical tool.
+\begin{enumerate}
+    \item \textbf{Local stretching does not imply depth blow-up:} Individual MLP and self-attention blocks have Jacobian spectral norms above $1$ and follow a simple mean-field scaling, while RMSNorm removes the radial perturbation component. Across composed layers, however, consecutive amplification directions rotate by $78^\circ\text{--}87^\circ$ and the residual-stream norm grows rapidly, keeping the relative perturbation $\|\delta h_\ell\|/\|h_\ell\|$ controlled in small models and contracting below $1$ in $14\mathrm{B}$ models.
+    \item \textbf{Greedy autoregressive divergence is threshold-driven, not continuous chaos:} Eliminating discrete token switching via teacher forcing removes all abrupt jumps; perturbations decay or plateau smoothly over time, and under sliding-window attention their exact exit step follows $t^*_\ell = W - P + p_{\mathrm{last}} + (\ell - 1)(W - 1)$ with zero-token residual. In greedy generation, divergence occurs when a linear perturbation crosses a small top-two logit margin $m_t$. A signed threshold measured from a single teacher-forced pass predicts free-run divergence with high accuracy ($318/320$ on \texttt{DeepSeek-1.5B}, $100\%$ at $r=0.1$ on \texttt{Qwen3.5-9B}, and $25/25$ on \texttt{Mamba-130m}), and flipped trajectories never re-synchronize. Because \texttt{Mamba-130m} reproduces the exact same flip and survival behavior despite having a strictly contracting internal state, greedy divergence reflects discrete argmax readout rather than chaotic amplification inside the network.
+    \item \textbf{Continuous instability requires closed-loop distributional feedback:} When the network feeds back its own expected embedding $e_t = \sum_v p_t(v)\Phi(v)$ at $T>0$, perturbations amplify by orders of magnitude ($M = 1.3\text{--}7.5$ nats) even in \texttt{Mamba-130m}, whereas matched replay and CRN controls remain bounded ($M \le 0$ for nearly all models). In trained models, this growth self-regulates and saturates once the trajectory enters high-margin regimes ($m_t > T$), whereas \texttt{randQwen} stays in low-margin states and grows continuously.
+\end{enumerate}
 
-A central finding of this study is that the effective dynamical state of an LLM cannot be adequately captured by a single hidden-state vector. Although the next-token prediction depends explicitly on the last-layer hidden state of the current token, our analysis shows that distances computed on sequences of individual hidden states are often noisy and poorly correlated with semantic divergence. This motivated the use of sliding-window representations and sentence-level embeddings, which implicitly incorporate information from a finite history of tokens. From a dynamical systems perspective, this places LLMs closer to the class of \textbf{delay systems}, in which state evolution depends on a window of past states rather than on an instantaneous configuration. The success of these approaches reflects the architectural reality of Transformers, whose transition function depends on the entire context window via self-attention.
-
-Notably, divergence patterns extracted from hidden-state trajectories and from sentence embedding trajectories were strikingly similar. This is not a trivial observation: LLM hidden states are not explicitly trained to form a semantically interpretable metric space, whereas sentence embedding models are optimized precisely for this purpose. The agreement between these two representations indicates that, at least in later layers, distances in hidden-state space encode meaningful semantic and dynamical information. This alignment further supports the view that chaotic-like behavior is a genuine property of the model’s internal representation dynamics.
-
-From a nonlinear dynamics standpoint, our findings support an interpretation of LLMs as high-dimensional, nonlinear systems operating near the \textbf{edge of chaos}. \orange{We observe strong sensitivity to initial conditions, manifested as intermittent, jump-like divergence of nearby trajectories once a latent perturbation crosses the token-sampling threshold, with a broad distribution of divergence onset times; the dependence of this divergence on the attention window size identifies self-attention as the mechanism carrying the perturbation forward;} structured but non-periodic recurrence plots reminiscent of canonical chaotic systems; and dimensionality estimates consistent with trajectories evolving on a lower-dimensional, fractal-like manifold rather than exploring the full embedding space. Architecturally, this regime naturally arises from the interplay between components that promote expansion and coupling-most notably self-attention and nonlinear feedforward layers-and components that enforce boundedness and contraction, such as normalization layers. The resulting balance between divergence and confinement is a hallmark of chaotic attractors.
-
-\begin{orangeblock}
-This qualitative picture is corroborated quantitatively by the operator-level Jacobian analysis of Sec.~\ref{subsec:layer_perturbations}: the static weights and measured Jacobians of both self-attention and the feed-forward block exceed unit spectral norm at essentially every layer, whereas the normalization Jacobian acts as a scaled orthogonal projection that annihilates the radial, most-expansive component of a perturbation before it reaches the next nonlinear sub-block, with the residual connection carrying the surviving perturbation forward. A closed-form mean-field approximation for the feed-forward expansion factor, derived from this same Jacobian, agrees closely with the exact measurement across all layers, giving a predictive, weight-only diagnostic for a component's contribution to chaotic stretching. The resulting layer-wise profile, expansion through the middle of the network followed by contraction in the last few layers, echoes the non-normal-to-symmetric spectral transition and low-rank bottleneck recently reported from direct Jacobian eigendecomposition of production-scale LLMs~\cite{fernando2026transformer_residual_stream_dynamics}, suggesting that this stretch-then-fold organization of the residual stream may be a general feature of trained Transformer language models rather than an artifact of the specific model studied here.
-\end{orangeblock}
-
-Such a dynamical regime may help explain the dual capability of LLMs to maintain long-range coherence while remaining highly flexible and responsive to small input variations. Systems operating near the edge of chaos are known to maximize information propagation~\cite{info_edge_chaos}, \cite{LANGTON199012}, computational expressivity, and sensitivity without losing global stability, properties that resonate strongly with the observed behavior of modern language models.
-
-At the same time, this study highlights the challenges of applying classical chaos analysis techniques in extremely high-dimensional, discrete, and partially stochastic settings. Concepts such as Lyapunov spectra and fractal dimension must be interpreted with care, and their estimation requires methodological adaptations. Rather than treating these quantities as precise invariants, we emphasize their value as comparative and diagnostic tools for probing structure, sensitivity, and organization across layers, decoding regimes, and representations.
-
-\orange{Our trajectory-level analysis was limited to a single distilled decoder-only model, although the operator-level Jacobian and perturbation results were reproduced on a second, architecturally distinct model (\texttt{Phi-4-mini-instruct}).} While we expect many of the observed phenomena to generalize across architectures and scales, architectural features-such as Chain-of-Thought prompting, attention patterns, normalization schemes, and context length-clearly leave identifiable signatures in the dynamics, for instance, in recurrence plots. Future work should therefore systematically investigate how chaotic characteristics vary with model size, training regime, and architectural choices. Comparing encoder-only, decoder-only, and encoder–decoder models may clarify the role of causal versus bidirectional attention, while varying context length and normalization strategies could reveal which components most strongly regulate dynamical stability.
-
-
-More broadly, our results suggest that tools from nonlinear dynamics provide a promising and largely unexplored framework for understanding the internal behavior of large language models. By bridging modern machine learning architectures with the theory of complex systems, this perspective opens new avenues for interpretability, robustness analysis, and the study of emergent computation in artificial neural networks.
+Taken together, standard greedy LLM generation is best understood as a stable or weakly decaying non-autonomous system coupled to a sensitive discrete readout boundary, whereas continuous soft-token feedback turns the same architecture into an amplifying autonomous loop regulated by output confidence. This distinction clarifies why reproducibility in deterministic inference hinges on near-tie logit margins and floating-point precision floors, while also showing that continuous-embedding generation methods must account for feedback-driven instability at low margins.
 
 \begin{acknowledgments}
 Support from the Hungarian National Research, Development and Innovation Office NKFIH (149429, TKP2021-NVA-02 and TKP2021-EGA-02) is acknowledged.
@@ -893,8 +667,7 @@ Results were obtained by using the HPC cluster of the Budapest University of Tec
 The data that support the findings of this study are available from the corresponding author upon reasonable request.
 
 \section*{References}
-% \nocite{*}
-\bibliography{main}% Produces the bibliography via BibTeX.
+\bibliography{main}
 \newpage
 
 \appendix
@@ -902,18 +675,18 @@ The data that support the findings of this study are available from the correspo
 \section{Mean-Field Derivation for the Feed-Forward Expansion}
 \label{app:mft}
 
-For a simplified feed-forward block $\text{MLP}(\mathbf{x})=W_2\phi(W_1\mathbf{x})$ mapping a single token $\mathbf{x}\in\mathbb{R}^D$ (a simpler surrogate for the SwiGLU block of Sec.~\ref{subsec:layer_perturbations}, used here only to keep the derivation transparent), the Jacobian is $\mathbf{J}=W_2\Sigma W_1$, with $\Sigma=\text{diag}(\phi'(W_1\mathbf{x}))\in\mathbb{R}^{D_{\text{ff}}\times D_{\text{ff}}}$. The isotropic expansion factor introduced in Sec.~\ref{subsec:layer_perturbations} is
+For a simplified feed-forward block $\text{MLP}(\mathbf{x})=W_2\phi(W_1\mathbf{x})$ mapping a single token $\mathbf{x}\in\mathbb{R}^d$ (a simpler surrogate for the SwiGLU block of Sec.~\ref{subsec:layer_perturbations}, used here only to keep the derivation transparent), the Jacobian is $\mathbf{J}=W_2\Sigma W_1$, with $\Sigma=\text{diag}(\phi'(W_1\mathbf{x}))\in\mathbb{R}^{d_{\text{ff}}\times d_{\text{ff}}}$. The isotropic expansion factor introduced in Sec.~\ref{subsec:layer_perturbations} is
 \begin{equation}
-\bar\lambda = \frac{1}{D}\|\mathbf{J}\|_F^2 = \frac{1}{D}\text{Tr}(\mathbf{J}\mathbf{J}^T).
+\bar\lambda = \frac{1}{d}\|\mathbf{J}\|_F^2 = \frac{1}{d}\text{Tr}(\mathbf{J}\mathbf{J}^T).
 \end{equation}
 Using the cyclic property of the trace and defining the Gramian matrices $H_1=W_1W_1^T$, $H_2=W_2^TW_2$,
 \begin{align}
 \|\mathbf{J}\|_F^2 &= \text{Tr}(H_2\Sigma H_1\Sigma) = \sum_{i}(H_2)_{ii}(H_1)_{ii}(\phi_i')^2 + \notag \\
 &\quad +\sum_{i\ne j}(H_2)_{ij}(H_1)_{ji}\phi_i'\phi_j'.
 \end{align}
-We make two mean-field simplifications, standard in the study of both random and trained feedforward networks~\cite{poole2016exponential_expressivity,schoenholz2017deep_information_propagation,yang2017meanfield_resnets_edge_of_chaos}: (i) the off-diagonal sum is neglected, since for $D_{\text{ff}}\gg1$ the cross-terms behave as zero-mean, alternating-sign random variables that destructively interfere; and (ii) the diagonal Gramian entries are replaced by their row/column-average value, $(H_k)_{ii}\approx \text{Tr}(H_k)/D_{\text{ff}}=\|W_k\|_F^2/D_{\text{ff}}$. Substituting into the diagonal sum gives
+We make two mean-field simplifications, standard in the study of both random and trained feedforward networks~\cite{poole2016exponential_expressivity,schoenholz2017deep_information_propagation,yang2017meanfield_resnets_edge_of_chaos}: (i) the off-diagonal sum is neglected, since for $d_{\text{ff}}\gg1$ the cross-terms behave as zero-mean, alternating-sign random variables that destructively interfere; and (ii) the diagonal Gramian entries are replaced by their row/column-average value, $(H_k)_{ii}\approx \text{Tr}(H_k)/d_{\text{ff}}=\|W_k\|_F^2/d_{\text{ff}}$. Substituting into the diagonal sum gives
 \begin{equation}
-\|\mathbf{J}\|_F^2 \approx \frac{\|W_1\|_F^2\|W_2\|_F^2}{D_{\text{ff}}}\,\gamma, \qquad \gamma=\frac{1}{D_{\text{ff}}}\sum_i(\phi_i')^2,
+\|\mathbf{J}\|_F^2 \approx \frac{\|W_1\|_F^2\|W_2\|_F^2}{d_{\text{ff}}}\,\gamma, \qquad \gamma=\frac{1}{d_{\text{ff}}}\sum_i(\phi_i')^2,
 \end{equation}
 and, defining the scaled Frobenius norms $\tilde F_1,\tilde F_2$,
 \begin{equation}
@@ -942,85 +715,112 @@ We test both assumptions numerically: for (i), we compute $R=\lambda_{\text{diag
 Both assumptions hold reasonably well across the network, with the largest deviations appearing in the last few layers (Fig.~\ref{fig:mft-num-check}); the formula is, in any case, ultimately justified by its close empirical agreement with the exact measurement (Fig.~\ref{fig:mft}). A more detailed numerical study of these approximations is given in the underlying thesis~\cite{jaca2026thesis}.
 \end{orangeblock}
 
-\section{Sliding-Windows}
-\label{sec:sliding_appendix}
+\section{Additional Window, Loop-Rate, and Temperature Checks}
+\label{app:loop_metrics}
 
-\begin{figure*}
+This appendix collects complementary quantitative diagnostics for the sliding-window law and the closed-loop experiments discussed in Secs.~\ref{subsec:ar_vs_tf} and~\ref{subsec:closed_loop}.
+% CCC: Summary of why these metrics are placed here rather than the main text:
+% - pack_loop_metric_M (in main text) is the cleanest single summary of net loop amplification vs controls.
+% - pack_loop_metric_T shows that the gap between closed loop and replay persists across temperatures T, even though individual values depend on the specific reference orbit.
+% - pack_loop_fsle (log S / t_S) isolates the active growth rate before saturation, but models that saturate early only reach small S (hollow markers mark <30% of directions reaching S).
+% - pack_loop_finitetime Lambda(tau) = (1/tau)<log(a_{t+tau}/a_t)>_t mixes the initial growth phase with the saturated plateau, so it decays toward 0 as tau increases (confirming there is no single asymptotic Lyapunov exponent).
+
+\begin{figure*}[t]
     \centering
-    % First row: Hidden state space
-    \begin{subfigure}[b]{0.32\textwidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures_pdf/divergence_sliding_window_sweep/childhood_0_0.0004_layer_-1/cos_timeseries_0_2_window_size_1.pdf}
-        \caption{Hidden state, window size 1}
-    \end{subfigure}
-    \begin{subfigure}[b]{0.32\textwidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures_pdf/divergence_sliding_window_sweep/childhood_0_0.0004_layer_-1/cos_timeseries_0_2_window_size_4.pdf}
-        \caption{Hidden state, window size 4}
-    \end{subfigure}
-    \begin{subfigure}[b]{0.32\textwidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures_pdf/divergence_sliding_window_sweep/childhood_0_0.0004_layer_-1/cos_timeseries_0_2_window_size_16.pdf}
-        \caption{Hidden state, window size 16}
-    \end{subfigure}
-    % Second row: Sentence embedding space
-    \\[0.5em]
-    \begin{subfigure}[b]{0.32\textwidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures_pdf/divergence_sliding_window_sweep/childhood_0_0.0004_sentence/cos_timeseries_0_2_window_size_1.pdf}
-        \caption{Embedding, window size 1}
-    \end{subfigure}
-    \begin{subfigure}[b]{0.32\textwidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures_pdf/divergence_sliding_window_sweep/childhood_0_0.0004_sentence/cos_timeseries_0_2_window_size_4.pdf}
-        \caption{Embedding, window size 4}
-    \end{subfigure}
-    \begin{subfigure}[b]{0.32\textwidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures_pdf/divergence_sliding_window_sweep/childhood_0_0.0004_sentence/cos_timeseries_0_2_window_size_16.pdf}
-        \caption{Embedding, window size 16}
-    \end{subfigure}
-    \caption{Divergence between two trajectories using Hausdorff distance, for different sliding window sizes. Top row: hidden state space. Bottom row: sentence embedding space.}
-    \label{fig:sliding_window_compare}
+    \includegraphics[width=\textwidth]{final_figures/pack_window_exact_models.png}
+    \caption{Sliding-window exit step $t^*_\ell$ vs.\ window size $W$ (a) and layer index $\ell$ (b) for \texttt{Qwen3-4B} and \texttt{Phi-4-mini} ($P=64$, $p_{\mathrm{last}}=55$, $W \in \{60, 100, 200\}$), matching Eq.~\eqref{eq:window_law} with zero-token residual across all $9$ measurable points per model.}
+    \label{fig:window-exact-models}
 \end{figure*}
 
-Figure \ref{fig:sliding_window_compare} illustrates the divergence between two nearby trajectories measured using the Hausdorff distance for different sliding window sizes. In the hidden-state space (top row), the window-free case (window size 1) exhibits strong high-frequency fluctuations, indicating substantial measurement noise. Increasing the window size progressively smooths the divergence curve and reveals a more coherent growth trend. In contrast, trajectories constructed in sentence embedding space (bottom row) display substantially reduced noise even without windowing, with comparatively minor qualitative changes as the window size increases.
-
-This behavior indicates that the hidden state associated with a single token primarily encodes information local to that token, rather than a complete summary of the full contextual history. Although each hidden state is influenced by preceding tokens through self-attention, it does not constitute a sufficient representation of the system’s effective state when considered in isolation. By contrast, sentence embeddings aggregate semantic information over longer spans of text, leading to inherently smoother trajectory representations.
-
-These observations imply that the effective dynamical state of an LLM during inference is distributed across the entire context window rather than being localized in the hidden state of the most recent token alone. Consequently, analyses based solely on instantaneous hidden states correspond to studying a projection of the full system dynamics. Incorporating sliding windows partially reconstructs the underlying state by accounting for temporal dependencies, rendering the dynamics closer to those of a delay-coordinate system. This interpretation is consistent with viewing autoregressive LLM inference as a high-dimensional system with memory, rather than a Markovian process in the space of single-token hidden states.
-
-\section{Dimensionality of the LLM Vocabulary}
-\label{sec:appendix_vocab_dim}
-
-As a complementary analysis, we estimate the correlation dimension of the model’s embedding (and unembedding) matrix, which represents the vocabulary as a static point cloud in $\mathbb{R}^D$ rather than a trajectory. This analysis benefits from a large number of points (approximately $1.5\times10^5$) without requiring inference.
-
-The estimated correlation dimension of the vocabulary embedding is substantially lower than that of random vectors in the same ambient dimension and differs from the dimensions observed for hidden-state trajectories. This suggests that the learned vocabulary occupies a structured, low-dimensional manifold within the embedding space. However, trajectories generated by the model do not correspond to simple random walks on this manifold; instead, they are produced by nonlinear transformations that generate novel latent states not present in the vocabulary itself.
-
-\begin{figure}[H]
+\begin{figure*}[t]
     \centering
-    \includegraphics[width=0.8\linewidth]{figures/dimension/vocab/vocab_full.png}
-    \caption{Correlation dimension of the LLM's embedding matrix.}
-    \label{fig:embedding_dim}
-\end{figure}
+    \includegraphics[width=\textwidth]{final_figures/pack_loop_sampling_modes_t600_loglog.png}
+    \caption{Normalized last-layer response $\|\delta h_L(t)\|/\|\delta h_L(1)\|$ over $t \le 600$ on log--log axes at $T=1$, comparing closed soft feedback (red solid), CRN shared-token sampling (blue dashed), and frozen-orbit replay (green dotted); shaded bands show IQR across $8$ directions.}
+    \label{fig:loop-sampling-modes-t600}
+\end{figure*}
 
-\section{Experiments' details}
-\label{sec:experiments}
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_loop_ratio_per_model_linlog.png}
+    \caption{Per-model feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ at $T=1$ on linear--log axes (median and IQR band across directions), overlaid with the saturating exponential fit $\exp[L_\infty(1 - e^{-t/\tau})]$ and its coefficient of determination $R^2_{\log}$ computed on $\log(a_{\mathrm{closed}}/a_{\mathrm{replay}})$.}
+    \label{fig:loop-ratio-linlog}
+\end{figure*}
 
-For this study, we used the following experimental setup:
-\begin{itemize}
-    \item \textbf{Model:} deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B \cite{deepseek2025r1distillqwen1.5b} \footnote{The model used is distilled from DeepSeek R1 reducing the number of parameters from 671 billion to 1.5 billion. It is trained and fine-tuned to replicate the behavior from the DeepSeek R1. This distilled model is based on the Qwen2.5 family and there are differences in the architecture, which are beyond the scope of this study. All the points mentioned in Section \ref{subsec:llms_dynamics} apply to both, and generally to most LLMs. The reason we used this model was memory limitations in the GPUs available for this study.}
-    \item \textbf{Temperature:} 0 (to ensure determinism)
-    \item \textbf{Sampling:} greedy (to ensure determinism)
-    \item \textbf{Context Window:} 3096 tokens
-    \item \textbf{Initial Perturbation Magnitude:} 0.00035 or 0.0004 
-    \item \textbf{Vocabulary Size:} 151936
-    \item \textbf{Hidden/Embedding Dimension:} 1536
-    \item \textbf{Attention Heads:} 12
-    \item \textbf{Hidden Layers:} 28
-\end{itemize}
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_loop_ratio_per_model_linlin.png}
+    \caption{Same per-model feedback ratios and saturating fits as Fig.~\ref{fig:loop-ratio-linlog}, shown on linear--linear axes.}
+    \label{fig:loop-ratio-linlin}
+\end{figure*}
 
-\orange{The choice of the initial perturbation magnitude $r$ is not arbitrary: its admissible range is bounded on both sides by the dynamics itself. From below, the perturbation must exceed the FP16 numerical noise floor of the inference pipeline ($\approx 5\times10^{-4}$ in activation space, cf.\ Sec.~\ref{subsec:layer_perturbations}), below which it is indistinguishable from rounding noise. From above, a perturbation large enough to flip the very first sampled token destroys the latent-divergence regime under study, reducing the experiment to comparing two unrelated prompts. The chosen values lie in the intermediate window, where the layer-wise response is still linear in $r$ (Fig.~\ref{fig:scaling}, fitted exponent $\approx1$), so the reported phenomenology does not depend on the precise value of $r$: it plays the role of the infinitesimal perturbation of classical Lyapunov analysis, made as small as the hardware permits.}
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_loop_metric_T.png}
+    \caption{Mean log amplification $M = \langle \log(a_t / a_1) \rangle_t$ vs.\ temperature $T$ (log scale) for closed soft loop vs.\ replay across $8$ models over $600$ steps.}
+    \label{fig:loop-metric-T}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_loop_fsle.png}
+    \caption{Finite-scale Lyapunov exponent $\log S / t_S$ vs.\ $\log S$ for amplification factors $S \in \{2,4,8,16,32,64\}$ at $T=1$, where $t_S$ is the first step reaching $S\times$ the $t=1$ response (hollow markers indicate $<30\%$ of directions reached $S$).}
+    \label{fig:loop-fsle}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_loop_finitetime.png}
+    \caption{Finite-time exponent $\Lambda(\tau) = \frac{1}{\tau}\langle \log(a_{t+\tau}/a_t)\rangle_t$ vs.\ lag $\tau$ for closed soft loop vs.\ replay at $T=1$. The decay of $\Lambda(\tau)$ with $\tau$ reflects trajectory saturation.}
+    \label{fig:loop-finitetime}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_loop_selfreg_big.png}
+    \caption{Closed-loop response $a_t$ (red, left axis) and 21-step rolling median reference margin $m_t$ (blue, right axis) vs.\ step $t$ over $1600$ steps at $T=1$ for \texttt{DeepSeek-14B} and \texttt{Qwen3-14B}.}
+    \label{fig:loop-selfreg-big}
+\end{figure*}
+
+\section{Per-Model Long-Horizon Grids}
+\label{app:long_horizon}
+
+This appendix shows the full 12-model long-horizon trajectories $a(t,\ell) = \|\delta h_\ell(t)\|$ across four saved layers for greedy autoregressive generation, teacher forcing, closed soft loop, and soft replay ($W=4096$).
+% CCC: Note: When the ongoing long2 data campaign finishes on your cluster/workstation, you can run `python writing/collect_figures.py` and re-sync `writing/Chaos_in_LLM/final_figures/` so that all four grids below reflect the final long2 horizon and matched radii.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/long_horizon_ind_grid.png}
+    \caption{Independent greedy autoregressive response $a(t,\ell) = \|\delta h_\ell(t)\|$ ($T=0$, $W=4096$) across all $12$ models and controls.}
+    \label{fig:long-horizon-ind-grid}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/long_horizon_tf_grid.png}
+    \caption{Teacher-forced response $a(t,\ell) = \|\delta h_\ell(t)\|$ ($W=4096$) across all $12$ models and controls.}
+    \label{fig:long-horizon-tf-grid}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/long_horizon_loop_grid.png}
+    \caption{Closed soft-loop response $a(t,\ell) = \|\delta h_\ell(t)\|$ ($T=1$, $W=4096$) across all $12$ models and controls.}
+    \label{fig:long-horizon-loop-grid}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/long_horizon_replay_grid.png}
+    \caption{Network-only soft-replay response $a(t,\ell) = \|\delta h_\ell(t)\|$ ($T=1$, $W=4096$) across all $12$ models and controls.}
+    \label{fig:long-horizon-replay-grid}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/pack_time_all_models.png}
+    \caption{Teacher-forced last-layer response $\|\delta h_L(t)\| / \|\delta h_L(1)\|$ over $300$ generated tokens ($r=0.1$) across $8$ trained LLMs.}
+    \label{fig:time-all-models}
+\end{figure*}
 
 \section{Example prompts}
 \label{sec:ex_prompt}
@@ -1029,12 +829,9 @@ For this study, we used the following experimental setup:
 Provide a comprehensive technical review of current and proposed propulsion systems for interstellar travel. Compare chemical rockets, nuclear propulsion, laser sails, antimatter drives, and other theoretical concepts in terms of energy requirements, achievable speeds, technological feasibility, and projected timelines for development. Include discussion of major projects in the history of the field.
 \end{promptblock}
 
-
-
 \begin{promptblock}
 Examine how childhood experiences shape personality development. Discuss various influences including family environment, education, friendships, and significant life events. Explain psychological concepts like attachment theory and nature vs. nurture in accessible terms. Provide examples of how positive and negative experiences can affect adult personality traits and behaviors.
 \end{promptblock}
-
 
 \end{document}
 %

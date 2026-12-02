@@ -128,7 +128,14 @@ for logx, out_name, ttl_suffix in [
     save(fig, out_name)
 
 
-# ---------------------------------------------------------------- 4-7. Ratio a_closed(t)/a_replay(t) with IQR bands
+# ---------------------------------------------------------------- 4-7. Ratio a_closed(t)/a_replay(t) with IQR bands and saturating fit
+from scipy.optimize import curve_fit
+
+
+def _sat_curve(tt, L, tau):
+    return L * (1.0 - np.exp(-tt / tau))
+
+
 RATIO_MODELS = list(TAGS.keys())
 RATIO_DATA = {}
 for name in RATIO_MODELS:
@@ -140,7 +147,25 @@ for name in RATIO_MODELS:
         med = np.nanmedian(rat, axis=0)
         lo = np.nanpercentile(rat, 25, axis=0)
         hi = np.nanpercentile(rat, 75, axis=0)
-    RATIO_DATA[name] = dict(t=np.arange(len(med)), med=med, lo=lo, hi=hi, n=ac.shape[0])
+        lm = np.nanmedian(np.log(np.maximum(rat, 1e-30)), axis=0)
+    t = np.arange(len(med))
+    ok = np.isfinite(lm) & (t >= 1)
+    fit_info = None
+    if ok.sum() >= 10:
+        try:
+            popt, _ = curve_fit(
+                _sat_curve, t[ok], lm[ok],
+                p0=[max(float(lm[ok][-1]), 0.5), 50.0],
+                bounds=([0.0, 0.5], [60.0, 1e5]),
+                maxfev=40000,
+            )
+            pred = _sat_curve(t[ok], *popt)
+            ss_tot = float(np.sum((lm[ok] - lm[ok].mean()) ** 2))
+            r2 = float(1.0 - np.sum((lm[ok] - pred) ** 2) / ss_tot) if ss_tot > 0 else np.nan
+            fit_info = dict(L=float(popt[0]), tau=float(popt[1]), r2=r2)
+        except Exception:
+            fit_info = None
+    RATIO_DATA[name] = dict(t=t, med=med, lo=lo, hi=hi, n=ac.shape[0], fit=fit_info)
 
 # Per-model 3x4 grids (lin-lin and lin-log)
 for logy, out_name, scale_lbl in [
@@ -163,13 +188,19 @@ for logy, out_name, scale_lbl in [
         c = COL.get(name, "#2ca02c")
         ax.fill_between(t, lo_p, hi_p, color=c, alpha=0.18, lw=0)
         ax.plot(t, med_p, color=c, lw=1.4, label=f"median, IQR ({d['n']} dirs)")
+        if d["fit"] is not None:
+            f = d["fit"]
+            tt = np.linspace(1, len(d["t"]) - 1, 300)
+            yy = np.exp(_sat_curve(tt, f["L"], f["tau"]))
+            ax.plot(tt, yy, "k--", lw=1.1,
+                    label=rf"fit $L_\infty$={f['L']:.2f}, $\tau$={f['tau']:.0f} ($R^2_{{\log}}$={f['r2']:.2f})")
         ax.axhline(1.0, color="k", ls=":", lw=0.8)
         if logy:
             ax.set_yscale("log")
         ax.set_title(f"{name} ({len(d['t'])} steps)", fontsize=8.8)
         ax.set_xlabel("step $t$", fontsize=7.4)
         ax.set_ylabel(r"$a_{\mathrm{closed}}(t) / a_{\mathrm{replay}}(t)$", fontsize=7.4)
-        ax.legend(fontsize=6.2, loc="upper left")
+        ax.legend(fontsize=5.8, loc="best")
         ax.grid(True, which="both", alpha=0.25)
     for j in range(len(RATIO_MODELS), 12):
         axes.flat[j].axis("off")

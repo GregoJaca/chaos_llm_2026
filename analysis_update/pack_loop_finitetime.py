@@ -2,6 +2,7 @@ import os, sys, json
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cache import *
+from looputil import gather
 from style import plt, save
 
 MODELS = ["DeepSeek-1.5B", "Qwen2.5-3B", "Qwen3-4B", "Phi-4-mini",
@@ -10,8 +11,13 @@ MODELS = ["DeepSeek-1.5B", "Qwen2.5-3B", "Qwen3-4B", "Phi-4-mini",
 def get(n, mode):
     for T, z, m in soft_runs(n, mode):
         if abs(T - 1.0) < 1e-9:
-            return z
-    return None
+            a = np.median(z["dh"][:, -1, :].astype(float), axis=0)
+            return a / max(a[1], 1e-30)
+    ac, ar, _ = gather(n, "T1.0")
+    arr = ac if mode == "loop" else ar
+    if arr is None:
+        return None
+    return np.median(arr, axis=0)
 
 def finitetime(a, taus):
     out = []
@@ -27,11 +33,9 @@ fig, axes = plt.subplots(2, 4, figsize=(16.0, 7.2))
 vals = {}
 for ax, n in zip(axes.flat, MODELS):
     for mode, c, lab in [("loop", "#d62728", "closed"), ("replay", "#1f77b4", "replay")]:
-        z = get(n, mode)
-        if z is None:
+        a = get(n, mode)
+        if a is None:
             continue
-        a = np.median(z["dh"][:, -1, :].astype(float), axis=0)
-        a = a / max(a[1], 1e-30)
         v = finitetime(a, taus)
         ax.plot(taus, v, "o-", color=c, label=lab)
         vals[(n, mode)] = v
@@ -48,10 +52,9 @@ save(fig, "pack_loop_finitetime.png")
 fig, axes = plt.subplots(2, 4, figsize=(16.0, 7.2))
 for ax, n in zip(axes.flat, MODELS):
     for mode, c, lab in [("loop", "#d62728", "closed"), ("replay", "#1f77b4", "replay")]:
-        z = get(n, mode)
-        if z is None:
+        a = get(n, mode)
+        if a is None:
             continue
-        a = np.median(z["dh"][:, -1, :].astype(float), axis=0)
         y = np.log(np.maximum(a, 1e-30)); y = y - np.polyval(np.polyfit(np.arange(len(y)), y, 2), np.arange(len(y)))
         f = np.fft.rfftfreq(len(y), 1.0); P = np.abs(np.fft.rfft(y)) ** 2
         ok = (f > 0) & (P > 0)
