@@ -64,7 +64,7 @@ Each experiment processes a batch of $K+1$ parallel rows with the same weights a
     \item \textbf{Teacher-forced (TF):} all rows receive the fixed hard token embeddings from a pre-recorded unperturbed greedy run. This removes both sampling and feedback, isolating the network response.
     \item \textbf{Free run:} greedy autoregressive generation where each row feeds its own $\arg\max$ token.
     \item \textbf{Soft loop (closed loop):} at temperature $T$, row $k$ computes $p_k = \mathrm{softmax}(z_k / T)$ and feeds back its own expected embedding $e_k = \sum_v p_k(v)\,E_v$.
-    \item \textbf{Replay (network-only):} every row feeds the recorded expected embedding $e_{\mathrm{ref}}[t]$ of the unperturbed reference row from the matched closed-loop run, removing feedback while keeping the prompt perturbation.
+    \item \textbf{Replay (network-only):} every row feeds the recorded embedding $e_{\mathrm{ref}}[t]$ that the unperturbed reference row itself received at step $t$ (the hard $\arg\max$ token for an AR reference, the expected embedding for a soft-loop reference). This removes feedback while keeping the prompt perturbation and the exact reference orbit.
     \item \textbf{Common random numbers (CRN):} one hard token $v^*$ is sampled from the reference distribution $p_0$, and its embedding $E_{v^*}$ is fed to every row, matching sampling noise across rows while removing feedback.
 \end{itemize}
 Whenever closed-loop and replay runs are compared via their log ratio $L(t) = \log(a_{\mathrm{closed}}(t) / a_{\mathrm{replay}}(t))$, the ratio is formed per perturbation direction using matched loop--replay pairs sharing the exact same reference orbit, and then summarized by the median and interquartile range (IQR) across directions.
@@ -96,7 +96,7 @@ Median over perturbation directions over 300 generated tokens at radius $r=0.1$ 
 \noindent\textbf{Parameters and details.}
 Plotted at three saved layers---the first block after layer 0, the middle block, and the last block---over 300 generated tokens at radius $r=0.1$ ($W=100$ for the small-model prompt-perturbation runs; controls are Mamba-130m, Pythia-410m, and \texttt{randQwen}). Layer 0 (the token embedding) is excluded because in teacher-forced runs its perturbation is identically zero at every generated token.
 
-This clearly shows how teacher-forced generation removes the ``discrete sampling'' (we do not have a ``discrete'' step-function-like increase) compared to what we have in autoregressive generation. In general we see that there might be a transient growth, but eventually perturbations decay. We see clear differences in the response at different layers: in most cases, deeper layers retain more of the perturbation than shallow ones (though not always), whereas in the random LLM perturbations uniformly decay identically for all layers. Note that layer 1 is the \emph{second} layer; layer 0 is always just a column of the vocabulary matrix, and thus unperturbed at generated steps (unless perturbed directly). This figure answers whether the ``discrete'' step-function-like divergence seen during autoregressive generation is caused by the model itself or by sampling at each generation step: it was caused by sampling. This acts as a control that removes sampling (because every perturbed run receives the same tokens as the teacher).
+This clearly shows how teacher-forced generation removes the ``discrete sampling'' (we do not have a ``discrete'' step-function-like increase) compared to what we have in autoregressive generation. In general we see that there might be a transient growth, but eventually perturbations decay. We see clear differences in the response at different layers: in most cases, deeper layers retain more of the perturbation than shallow ones (though not always), whereas in the random LLM perturbations uniformly decay identically for all layers. Note that layer 1 is the \emph{second} layer; layer 0 is always just a column of the vocabulary matrix, and thus unperturbed at generated steps (unless perturbed directly). This figure answers whether the ``discrete'' step-function-like divergence seen during autoregressive generation is caused by the network alone or by the discrete feedback step: teacher forcing keeps the network and the prompt perturbation but removes feedback, and no step appears. Section~\ref{sec:long-horizon} shows that hard $\arg\max$ feedback is sufficient to produce it with no stochastic sampling at all, so the jump is a property of the discrete feedback, not of sampling noise.
 
 \bigskip
 
@@ -337,47 +337,135 @@ which acts as a tight lower envelope for all trained models. Extending the 4-mod
 
 \bigskip
 
-% 19. long_horizon.png remade: panel (a) only, updated data, all models + controls + loop generation
+
+% =====================================================================
+% Long-horizon section (final campaign results/long2, prompt p1)
+% Numbers emitted by analysis_update/long_horizon_numbers.py
+% =====================================================================
 \section{Long-Horizon Response Across Models, Controls, and Generation Modes}
 \label{sec:long-horizon}
 
+\noindent\textbf{Protocol.}
+We perturb the prompt embedding along dense Gaussian directions,
+$E' = E + r\,u$ with $u \sim \mathcal N(0, I_{P\times D})$ normalized to
+$\|u\|_2 = 1$, and follow $K=128$ independent directions for $T=1600$
+generated tokens on a fixed prompt with unwindowed attention ($W=4096$).
+Every direction is run in independent AR, teacher forcing, and the closed soft loop; the first 64 are also run in replay:
+\begin{itemize}
+    \item \textbf{independent AR}: each step feeds back the hard $\arg\max$ token of that row ($T\to0$);
+    \item \textbf{teacher forced}: every row is fed the fixed reference token stream (no feedback);
+    \item \textbf{replay}: every row is fed the recorded embedding $e_{\mathrm{ref}}[t]$ that the unperturbed AR reference row actually received at step $t$, so the prompt perturbation and the reference orbit are kept but feedback is removed;
+    \item \textbf{closed soft loop}: each step feeds back the expected embedding $\sum_v p_v E_v$ at $T=1$.
+\end{itemize}
+All four modes use the same $r$ within a model. Independent AR, the closed loop and replay share the same directions (same seed); teacher forcing uses its own draw of dense directions at the same radius. Differences between modes are therefore due to the feedback path, apart from the separate teacher-forcing reference stream discussed in the parameters paragraph.
+
+\paragraph{Why the earlier long-horizon AR runs did not diverge.}
+The earlier campaign reused the sparse-simplex radius $r=0.03$ that works for the closed loop. Independent AR has no amplification: for DeepSeek-1.5B at $r=0.03$, the response has decayed to $a(600)\approx0.02$ and \emph{not a single} of the 128 directions changes a token in 600 steps. The closed loop at the same radius does diverge, because it re-injects the perturbation at every step. The AR threshold is therefore model-specific and much larger; a radius ladder on dense unit directions gave thresholds spanning three orders of magnitude ($r=0.005$ for DeepSeek-14B to $r=6$ for Mamba-130m). We calibrate $r$ per model with a 600-token ladder (8--12 directions) and use the smallest radius in that ladder that yields persistent divergence (Mamba-130m is the exception, discussed below), then run all four modes at that radius. The selected values are listed in Table~\ref{tab:long-horizon}; the resulting onset times, not $r$, are the comparable quantity.
+
+\paragraph{What counts as divergence.}
+Let $d_k(t)=\mathbb 1[\mathrm{top1}_k(t)\ne \mathrm{top1}_0(t)]$ compare direction $k$ with the unperturbed reference row of the same chunk. A direction has a \emph{persistent onset} at the first token $t$ at which it differs from the reference, provided that some 50-token window of the horizon has $\sum d_k \ge 25$ (so the difference is not a one-off tie flip). Isolated flips that immediately re-converge are reported separately as \emph{any-flip} and are not counted as divergence. An earlier analysis compared \texttt{torch.topk} indices with \texttt{torch.argmax} tokens; on fp16 logit ties the two disagree, which produced spurious ``divergence at $t=1$''. All numbers here use \texttt{argmax} for both, and the reference is the in-batch unperturbed row, never a separately generated baseline.
+
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.78\textwidth]{final_figures/long_horizon_4k_deepseek.png}
-    \caption{Remake of the 4000-token DeepSeek-1.5B response keeping only panel~(a): $a(t,\ell) = \|\delta h_{t,\ell}\|$ on log--log axes.}
-    \label{fig:long-horizon-4k}
+    \includegraphics[width=\textwidth]{final_figures/long_horizon_ind_grid.png}
+    \caption{Independent autoregressive response $a(t,\ell)=\|\delta h_{t,\ell}\|$ (median over directions, four saved layers) for all twelve models at their calibrated radius. The dotted line marks the median persistent onset. In the late-onset models the perturbation contracts for tens to hundreds of tokens and then jumps by one to three orders of magnitude within a few tokens.}
+    \label{fig:long-horizon-ind-grid}
 \end{figure}
 
-\noindent\textbf{Parameters and details.}
-Median over 2 perturbation directions at $r=0.1$, teacher-forced with sliding window $W=100$ at saved layers $\ell \in \{7, 14, 21, 27\}$ (values below $10^{-12}$ floored at $10^{-12}$). The sharp drops around $t = 669, 1362, 2055, 2649$ occur when the sliding window $W=100$ flushes the perturbed prompt from each successive layer group.
+\paragraph{Independent AR: all models diverge, at very different times.}
+At 1600 tokens, every one of the twelve models has persistent divergence, in $20$--$100\%$ of directions, with median onsets from $3$ to $999$ tokens (Figure~\ref{fig:long-horizon-ind-grid}, Table~\ref{tab:long-horizon}). AR here uses hard $\arg\max$ feedback with no stochastic sampling, so the instability does not require sampling noise: one discrete token choice, fed back, is enough. The response does not grow gradually. In the late-onset models it first \emph{contracts}---the median $a(t,\ell)$ falls below its initial value for tens to hundreds of tokens---and then a single token resolves the other way and all layers jump together by one to three orders of magnitude (Figure~\ref{fig:long-horizon-ar-ds15}a). Divergence is concentrated at a handful of \emph{decision points}: reference tokens whose top-two logit margin is one to three orders of magnitude below the model's median (or an exact fp16 tie). In DeepSeek-1.5B, $49$ of $93$ diverging directions flip at the same token $t=44$; in Qwen2.5-3B, $63$ of $106$ at $t=603$; in Pythia-410m, $64$ of $87$ at $t=19$; in Qwen3-14B, $120$ of $124$ at $t=999$ (Figure~\ref{fig:long-horizon-onset-concentration}). The median margin at the onset token is below $0.15$ nats (exactly zero at fp16 ties), versus a median over all reference tokens of $m_{\rm all}=0.12$--$9.2$ nats. The perturbation is not amplified along the way; it waits for a near-tie and then decides it differently.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/long_horizon_divergence_ecdf.png}
+    \caption{Persistent token divergence for independent AR and the closed soft loop, as an ECDF over directions. Directions that never diverge are censored at $T=1600$, so the height at the right edge is the diverged fraction. The closed loop rises at single-digit to a few hundred tokens; AR rises at model-specific tokens spread over two decades.}
+    \label{fig:long-horizon-divergence}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.86\textwidth]{final_figures/long_horizon_onset_concentration.png}
+    \caption{Share of diverged directions whose onset is the single most common token (annotated with that token and the number of diverged directions). In nine of twelve models $41$--$97\%$ of directions flip at one or two near-tie tokens, confirming that the long horizon is decided at a few discrete points rather than by gradual accumulation.}
+    \label{fig:long-horizon-onset-concentration}
+\end{figure}
+
+\paragraph{Replay isolates the role of feedback.}
+Replay reproduces the \emph{same} first flips as AR, at the same tokens: $21$ of $64$ DeepSeek-1.5B directions first flip at $t=44$, $33$ of $64$ Qwen2.5-3B directions at $t=603$, $33$ of $64$ Pythia-410m directions at $t=19$. But none of those flips persists: persistent divergence is $0\%$ in every model, the response stays at the teacher-forced level (ratio $1.0$--$2.5$), and the token stream re-converges after the flip. The network alone produces the local decision; feedback is what turns it into a sustained trajectory separation.
+
+\paragraph{Closed soft loop: the same sensitivity, amplified continuously.}
+At $T=1$ the loop diverges in $37$--$100\%$ of directions (median $100\%$) with medians of $3$--$226$ tokens, and the response grows to $13$--$873\times$ the teacher-forced level. It flips earlier than AR in eight of twelve models (by $2.7$--$150\times$) and within a factor of $1.5$ in the other four (DeepSeek-14B, Phi-4, Mamba-130m, \texttt{randQwen}). The loop does not need a different mechanism: it keeps the perturbation alive instead of letting it decay, so the accumulated displacement flips tokens long before the reference reaches its dominant near-tie. When the reference has no low-margin token until late, as in DeepSeek-14B, the loop's first token flip is equally late even though its response has already grown by two orders of magnitude. The random-weight control is the exception: its loop diverges persistently in only $37\%$ of directions, because without training there is no stable reference orbit for the perturbation to be amplified along (Figure~\ref{fig:long-horizon-mode-summary}).
+
+\paragraph{Teacher forced: no growth without feedback.}
+With the reference stream fed to every row, the perturbation decays or plateaus ($a(1600)=0.06$--$6.1$) and never approaches the AR or loop scale (Figures~\ref{fig:long-horizon-tf-grid}--\ref{fig:long-horizon-replay-grid}). Replay and teacher forcing agree to within a factor of $2.5$ in every model, which is the cleanest statement of the control: removing feedback removes the long-horizon growth entirely, even though the prompt perturbation and the near-tie flips are still present.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{final_figures/long_horizon_mode_summary.png}
+    \caption{Fraction of directions with persistent divergence for independent AR, replay, and the closed soft loop. Replay is at zero in every model; the loop is at or near one except for the random-weight control; AR spans the full range.}
+    \label{fig:long-horizon-mode-summary}
+\end{figure}
+
+\paragraph{Where the first near-tie falls.}
+Onset times line up with where the dominant low-margin tokens sit in each reference stream, not with the radius. Models whose flips concentrate late diverge late: DeepSeek-14B ($139$), Phi-4 ($219$), Qwen3.5-9B ($335$), Qwen3.5-2B ($467$), Phi-4-mini ($553$), Qwen2.5-3B ($603$), and Qwen3-14B ($999$). Models whose flips concentrate early diverge early: DeepSeek-1.5B ($44$), \texttt{randQwen} ($50$), Pythia-410m ($19$), and Mamba-130m ($3$). This is the same mechanism in both cases; only the location of the near-ties moves. Two models need a separate comment. Qwen3-4B is the low-sensitivity case: its flips cluster at $t=277$ and $t=906$, but only $20\%$ of directions accumulate enough amplitude to flip one, while its closed loop diverges in $100\%$ (median $21$). \texttt{randQwen} is the trained-model control: its logits are nearly uniform ($m_{\rm all}=0.12$), so AR diverges everywhere and early (median $50$), but its loop diverges persistently in only $37\%$ of directions, because without training there is no stable reference orbit to amplify along.
+
+\paragraph{Mamba at token zero.}
+The reference margin at the \emph{first} generated token of this prompt is only $0.16$ nats for Mamba-130m, so the prompt perturbation can flip token $0$ directly. At $r=6$, $39$ of $128$ onsets are at $t=0$. We probed smaller radii: at $r=3$, $3$ of $16$ directions diverge and one still flips $t=0$; at $r=1.5$, $5$ of $32$ directions diverge, all at $t=3$, with no $t=0$ flip; at $r=1.0$ no direction diverges at all. There is therefore a narrow window ($r\approx1.5$) with no $t=0$ onsets, but it retains only $16\%$ of directions and still diverges at $t=3$, so it does not move Mamba into the late-onset regime. We keep $r=6$ for the cross-mode comparison, where the mechanism is visible in $69\%$ of directions, and flag the $t=0$ onsets as a property of this prompt's first-token near-tie rather than as long-horizon instability.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{final_figures/long_horizon_tf_grid.png}
-    \caption{Long-horizon teacher-forced response $a(t,\ell) = \|\delta h_{t,\ell}\|$ ($W=4096$, fp32) across all 12 models and controls.}
+    \caption{Teacher-forced response ($W=4096$) for all models. Without feedback the perturbation decays or plateaus; no model reaches the AR or loop scale.}
     \label{fig:long-horizon-tf-grid}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{final_figures/long_horizon_loop_grid.png}
-    \caption{Long-horizon closed soft-loop response $a(t,\ell) = \|\delta h_{t,\ell}\|$ ($T=1$, $W=4096$) across all 12 models and controls.}
+    \caption{Closed soft-loop response at $T=1$. Every trained model grows by one to three orders of magnitude above the teacher-forced level; \texttt{randQwen} grows by only $5\times$ and does not saturate.}
     \label{fig:long-horizon-loop-grid}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{final_figures/long_horizon_replay_grid.png}
-    \caption{Long-horizon network-only soft-replay response $a(t,\ell) = \|\delta h_{t,\ell}\|$ ($T=1$, $W=4096$) across all 12 models and controls.}
+    \caption{Network-only replay of the AR reference trajectory. The prompt perturbation and the near-tie flips are present, but with feedback removed the response stays at the teacher-forced level and does not grow.}
     \label{fig:long-horizon-replay-grid}
 \end{figure}
 
-\noindent\textbf{Parameters and details for Figures~\ref{fig:long-horizon-tf-grid}--\ref{fig:long-horizon-replay-grid}.}
-All panels retain only the panel~(a) format: the unnormalized Euclidean perturbation norm $a(t,\ell) = \|\delta h_{t,\ell}\|$ (median across directions, floored at $10^{-12}$) against generated token $t$ on log--log axes for four evenly spaced saved layers across the model stack, all using unwindowed attention ($W=4096$).
-\begin{itemize}
-    \item \textbf{Teacher-forced (Figure~\ref{fig:long-horizon-tf-grid}):} latest fp32 runs of 1000 tokens for small models and controls (8 directions, $r=0.03$ for DeepSeek-1.5B, Qwen2.5-3B, Qwen3-4B, Mamba-130m, \texttt{randQwen}; $r=0.1$ for Phi-4-mini, Pythia-410m), 800 tokens for the larger models (DeepSeek-14B, Qwen3-14B, Qwen3.5-9B, Phi-4, 8 directions, $r=0.1$), and 300 tokens for Qwen3.5-2B (128 directions, $r=0.1$). Without window truncation ($W=4096$), perturbations do not jump to zero; they decay smoothly or plateau below their initial scale.
-    \item \textbf{Closed soft loop at $T=1$ (Figure~\ref{fig:long-horizon-loop-grid}):} 3000 steps for small models and controls (8 directions), 1600 steps for the 14B and 9B models (8 directions), and 800 steps for Qwen3.5-2B (128 directions pooled across 4 chunks), at $r=0.03$ (DeepSeek-1.5B, Qwen2.5-3B, Qwen3-4B, Qwen3.5-2B, Mamba-130m, \texttt{randQwen}) or $r=0.1$ (Phi-4-mini, Pythia-410m, 9B/14B models). In every model, all saved layers climb together by orders of magnitude and saturate (except \texttt{randQwen}, which grows steadily without saturating).
-    \item \textbf{Network-only soft replay at $T=1$ (Figure~\ref{fig:long-horizon-replay-grid}):} matched replay trajectories feeding the recorded reference soft embeddings $e_{\mathrm{ref}}[t]$ from the same closed-loop runs. With feedback removed, every model and control stays bounded and decays or plateaus, matching the teacher-forced behavior.
-\end{itemize}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/long_horizon_ar_ds15.png}
+    \caption{DeepSeek-1.5B, all four modes at the same radius: (a) independent AR, (b) teacher forced, (c) replay of the AR trajectory, (d) closed soft loop. AR and the loop jump at a near-tie; replay and teacher forcing stay bounded. The dotted line in (a) and (d) is the median persistent onset.}
+    \label{fig:long-horizon-ar-ds15}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{final_figures/long_horizon_ar_qwen314.png}
+    \caption{Qwen3-14B, the clearest single-decision-point case: $120$ of $124$ diverging AR directions flip at $t=999$, where the reference margin is $0.016$ nats.}
+    \label{fig:long-horizon-ar-qwen314}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \caption{Long-horizon campaign ($K=128$ directions, $T=1600$, $W=4096$, prompt p1). ``div.'' is the fraction of directions with a persistent onset; ``median $t$'' is the median onset among those directions; $a(1600)$ is the median response of the last saved layer at the end of the horizon. Replay is the no-feedback control: its first flips do not persist, so its persistent fraction is zero. Teacher forcing has no token stream to compare. Only Mamba-130m has any $t=0$ onsets ($39/128$, see the text); every other model has none.}
+    \label{tab:long-horizon}
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \input{final_figures/long_horizon_table.tex}
+\end{table}
+
+\noindent\textbf{Parameters and details.}
+Dense Gaussian directions, unit norm scaled by the per-model radius in Table~\ref{tab:long-horizon}; fp32 for DeepSeek-1.5B, Qwen3.5-2B, Mamba-130m, Pythia-410m and \texttt{randQwen}, fp16 for the remaining models; four evenly spaced saved layers per model; 1600 generated tokens; unwindowed attention ($W=4096$); 128 directions for AR, loop and teacher forcing, 64 for replay (the first 64 directions, same seed). Response values below $10^{-12}$ are floored at $10^{-12}$ for plotting. Replay feeds exactly the embeddings recorded by the unperturbed reference row of the matched AR run, so it differs from AR only in the feedback path. Teacher forcing feeds its own greedy reference stream for the same prompt; that stream matches the AR reference token-for-token in six of twelve models and departs at a low-margin token in the other six, where fp16 greedy decoding is not bit-reproducible across batch shapes. Teacher forcing therefore differs from AR in the reference stream as well as in the feedback path, which is why replay is the strict control.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{final_figures/long_horizon_4k_deepseek.png}
+    \caption{DeepSeek-1.5B response over 4000 tokens with the old sliding window $W=100$ (teacher forced, $r=0.1$). The sharp drops at $t=669,1362,2055,2649$ are the window flushing the perturbed prompt from each successive layer group. This artifact is why the campaign above uses $W=4096$: without truncation the perturbation decays smoothly instead of jumping to zero.}
+    \label{fig:long-horizon-4k}
+\end{figure}
 
 \end{document}
+
+end{document}
+
