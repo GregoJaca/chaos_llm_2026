@@ -7,6 +7,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cache import COL, HERE
+from horizon import load_tf as _h_tf, load_loop as _h_loop
 from looputil import TAGS, meta_layers_of
 from style import plt, save
 
@@ -20,64 +21,21 @@ LAYER_COLS = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728"]
 
 
 def load_tf(name):
-    """Load latest long teacher-forced data for model `name`."""
-    tag = TAGS[name]
-    p = os.path.join(HERE, "results", "longtf", tag, "a1.npz")
-    if os.path.exists(p):
-        z = np.load(p, allow_pickle=True)
-        dh = z["dh_norm"][0].astype(float)  # (dirs, layers, T)
-        layers = z["layers"].astype(int).tolist()
-        r = float(z["radii"][0])
-        return dict(dh=dh, layers=layers, r=r, T=dh.shape[-1], label="TF, W=4096")
-    # Fallback for Qwen3.5-2B: long_a1 w4096 (8 layers -> pick 4 evenly spaced)
-    if name == "Qwen3.5-2B":
-        p2 = os.path.join(HERE, "results", "long_a1", "qwen3_5_w4096", "a1.npz")
-        if os.path.exists(p2):
-            z = np.load(p2, allow_pickle=True)
-            all_lay = z["layers"].astype(int).tolist()
-            # skip layer 0 (identical to embedding in TF) and pick 4 layers across stack
-            picks = [i for i, l in enumerate(all_lay) if l > 0]
-            if len(picks) > 4:
-                idx = np.linspace(0, len(picks) - 1, 4, dtype=int)
-                picks = [picks[i] for i in idx]
-            dh = z["dh_norm"][0][:, picks, :].astype(float)
-            layers = [all_lay[i] for i in picks]
-            r = float(z["radii"][0])
-            return dict(dh=dh, layers=layers, r=r, T=dh.shape[-1], label="TF, W=4096")
-    return None
+    """Latest long teacher-forced data (results/long2, then longtf_128/longtf)."""
+    d = _h_tf(TAGS[name])
+    if d is not None:
+        d = dict(d)
+        d["label"] = "TF, W=4096"
+    return d
 
 
 def load_loop_mode(name, mode="loop", T="T1.0"):
-    """Load latest long-horizon loop or replay data (all saved layers)."""
-    tag = TAGS[name]
-    # Prefer longloop (3000/1600 steps), else pool chunks in longloop_v3b (800 steps)
-    p = os.path.join(HERE, "results", "longloop", tag, T, mode, "softloop.npz")
-    if os.path.exists(p):
-        z = np.load(p, allow_pickle=True)
-        dh = z["dh"].astype(float)  # (dirs, layers, steps)
-        layers = meta_layers_of(p)
-        mpath = os.path.join(HERE, "results", "longloop", tag, T, "meta.json")
-        if not os.path.exists(mpath):
-            mpath = os.path.join(HERE, "results", "longloop", tag, T, mode, "meta.json")
-        r = float(json.load(open(mpath)).get("r", np.nan)) if os.path.exists(mpath) else np.nan
-        if layers is None or len(layers) != dh.shape[1]:
-            layers = list(range(dh.shape[1]))
-        return dict(dh=dh, layers=layers, r=r, T=dh.shape[-1], label=f"{mode}, {T}")
-
-    # Pool chunks from longloop_v3b
-    chunks = sorted(glob.glob(os.path.join(HERE, "results", "longloop_v3b", tag, T, "k*", mode, "softloop.npz")))
-    if chunks:
-        dhs = []
-        layers = meta_layers_of(chunks[0])
-        mpath = os.path.join(os.path.dirname(os.path.dirname(chunks[0])), "meta.json")
-        r = float(json.load(open(mpath)).get("r", np.nan)) if os.path.exists(mpath) else np.nan
-        for cp in chunks:
-            dhs.append(np.load(cp, allow_pickle=True)["dh"].astype(float))
-        dh = np.concatenate(dhs, axis=0)
-        if layers is None or len(layers) != dh.shape[1]:
-            layers = list(range(dh.shape[1]))
-        return dict(dh=dh, layers=layers, r=r, T=dh.shape[-1], label=f"{mode}, {T}")
-    return None
+    """Latest long-horizon loop or replay data (results/long2 first)."""
+    d = _h_loop(TAGS[name], mode, T)
+    if d is not None:
+        d = dict(d)
+        d["label"] = f"{mode}, {T}"
+    return d
 
 
 def plot_panel_a(ax, data, title, show_ylabel=True, show_xlabel=True):
