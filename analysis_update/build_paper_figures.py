@@ -205,13 +205,7 @@ def _plot_horizon_panel(ax, d, title, mark_div=True, show_legend=False):
     for li in range(nlay):
         a = np.median(dh[:, li, :], axis=0)
         ax.loglog(t, a[1:], lw=1.6, color=cols[li], label=rf"$\ell={layers[li]}$")
-    tr = d.get("top1_rows")
-    if mark_div and tr is not None:
-        fd = div_stats(tr)["onset"]
-        ok = fd >= 0
-        if ok.any():
-            med = np.median(fd[ok])
-            ax.axvline(max(med, 1), color="#333333", ls=":", lw=1.3)
+    # median-onset vertical line removed per author request (2026-12-08)
     ax.set_title(title, loc="left")
     if show_legend:
         ax.legend(loc="best", fontsize=11.0)
@@ -411,7 +405,7 @@ def build_time_figures():
         lo_y, hi_y = ax.get_ylim()
         ax.set_ylim(lo_y, hi_y * 1.75)
         ax.set_title(n)
-        ax.legend(loc="upper center", ncol=3, fontsize=8.8, columnspacing=0.6,
+        ax.legend(loc="upper center", ncol=3, fontsize=12.5, columnspacing=0.6,
                   handlelength=1.0, handletextpad=0.3)
         ax.grid(True, which="both", alpha=0.25)
     for j in range(len(models_11), 12):
