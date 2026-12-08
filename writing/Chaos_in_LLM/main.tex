@@ -494,7 +494,7 @@ Second, measuring $\|\delta h_\ell\|$ alone can be misleading because the baseli
 \subsection{Autoregressive vs.\ Teacher-Forced Generation, Logit Margins, and Window Propagation}
 \label{subsec:ar_vs_tf}
 
-We follow perturbations over $1600$ generated tokens ($W=4096$). The dense-Gaussian radius $r$ is calibrated per model (600-token ladder; smallest $r$ with persistent greedy divergence; Table~\ref{tab:long-horizon}). A direction has \emph{persistent onset} at the first token differing from the in-batch unperturbed greedy reference, provided at least $25$ tokens differ within some $50$-token window. Soft replay feeds the expected embeddings $e_{\mathrm{ref}}(t)$ recorded along the unperturbed AR reference trajectory.
+We follow perturbations during generation. The dense-Gaussian radius $r$ is calibrated per model (600-token ladder; smallest $r$ with persistent greedy divergence; Table~\ref{tab:long-horizon}). A direction has \emph{persistent onset} at the first token differing from the in-batch unperturbed greedy reference, provided at least $25$ tokens differ within some $50$-token window. Soft replay feeds the expected embeddings $e_{\mathrm{ref}}(t)$ recorded along the unperturbed AR reference trajectory.
 % GGG this was a very poorly written paragraph. not so clear and too much unnecessary info.
 % GGG-ANSWER: Rewritten concisely below (calibration, onset definition, replay orbit only). Separate commit.
 
@@ -508,7 +508,7 @@ Figures~\ref{fig:long-horizon-ar-ds15} and~\ref{fig:long-horizon-ar-randqwen} sh
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_ar_ds15.pdf}
-    \caption{Response $\|\delta h_\ell(t)\|$ vs.\ generated token $t$ across four saved layers of \texttt{DeepSeek-1.5B} ($r=0.2$, $1600$ tokens, $W=4096$) in four modes: (a) independent greedy AR ($128$ directions, $T \to 0$), (b) teacher-forced ($128$ directions), (c) soft replay of the AR reference trajectory ($64$ directions, $T=1$), and (d) closed soft loop ($128$ directions, $T=1$).}
+    \caption{Response $\|\delta h_\ell(t)\|$ vs.\ generated token $t$ across four saved layers of \texttt{DeepSeek-1.5B} ($r=0.2$) in four modes: (a) independent greedy AR ($128$ directions, $T \to 0$), (b) teacher-forced ($128$ directions), (c) soft replay of the AR reference trajectory ($64$ directions, $T=1$), and (d) closed soft loop ($128$ directions, $T=1$).}
     \label{fig:long-horizon-ar-ds15}
 \end{figure}
 
@@ -567,11 +567,11 @@ Under teacher forcing or greedy decoding without a token change, every new token
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_loglog_ds15.pdf}
-    \caption{Closed soft loop vs.\ network-only soft replay at $T=1$ for \texttt{DeepSeek-1.5B} ($3000$ steps, $32$ directions, last saved layer). Left: normalized response $\|\delta h_L(t)\|/\|\delta h_L(1)\|$ (median and IQR band). Right: matched per-direction feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ with saturating fit $\exp[L_\infty(1-e^{-t/\tau})]$ ($L_\infty = 5.3$ nats, $\tau = 29$ steps, $R^2 = 0.60$).}
+    \caption{Closed soft loop vs.\ network-only soft replay at $T=1$ for \texttt{DeepSeek-1.5B} ($32$ directions, last saved layer). Left: normalized response $\|\delta h_L(t)\|/\|\delta h_L(1)\|$ (median and IQR band). Right: matched per-direction feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ with saturating fit $\exp[L_\infty(1-e^{-t/\tau})]$ ($L_\infty = 5.3$ nats, $\tau = 29$ steps, $R^2 = 0.60$).}
     \label{fig:loop-loglog-ds15}
 \end{figure}
 
-Figure~\ref{fig:loop-loglog-ds15} shows the resulting contrast for \texttt{DeepSeek-1.5B} at $T=1$ over $3000$ steps. In the closed soft loop, the normalized final-layer response grows by roughly two orders of magnitude (median $\approx 59\times$ at the final step) before saturating around $t \approx 185$, while the matched network-only replay stays near or below $1$ (late-time median $\approx 0.2$). Per-model ratio curves and saturating fits are provided in Appendix~\ref{app:loop_metrics} (Fig.~\ref{fig:loop-ratio-linlog}); in all trained models the loop amplifies relative to replay before plateauing, whereas \texttt{randQwen} grows steadily across the full window.
+Figure~\ref{fig:loop-loglog-ds15} shows the resulting contrast for \texttt{DeepSeek-1.5B} at $T=1$. In the closed soft loop, the normalized final-layer response grows by roughly two orders of magnitude (median $\approx 59\times$ at the final step) before saturating around $t \approx 185$, while the matched network-only replay stays near or below $1$ (late-time median $\approx 0.2$). Per-model ratio curves and saturating fits are provided in Appendix~\ref{app:loop_metrics} (Fig.~\ref{fig:loop-ratio-linlog}); in all trained models the loop amplifies relative to replay before plateauing, whereas \texttt{randQwen} grows steadily across the full window.
 
 \begin{figure}[H]
     \centering
@@ -658,7 +658,7 @@ We analyzed how perturbations propagate through Large Language Models across net
 
 \begin{enumerate}
     \item \textbf{Local stretching does not imply depth blow-up:} Individual MLP and self-attention blocks have Jacobian spectral norms above $1$ and follow a simple mean-field scaling, while RMSNorm removes the radial perturbation component. Across composed layers, however, consecutive amplification directions rotate by $78^\circ\text{--}87^\circ$ and the hidden state norm grows rapidly, keeping the relative perturbation $\|\delta h_\ell\|/\|h_\ell\|$ controlled in small models and contracting below $1$ in $14\mathrm{B}$ models.
-    \item \textbf{Greedy autoregressive divergence is threshold-driven, not continuous chaos:} Eliminating discrete token switching via teacher forcing or network-only replay removes all sustained divergence ($0\%$ across all $12$ models over $1600$ steps); perturbations decay or plateau smoothly over time, and under sliding-window attention the exact step at which they leave each layer's window follows $t^*_\ell = W - P + p_{\mathrm{last}} + (\ell - 1)(W - 1)$ with zero-token residual. In greedy generation, persistent divergence ($20\text{--}100\%$) is concentrated at discrete low-margin decision points where a linear perturbation crosses $m_t$. A signed threshold measured from a single teacher-forced pass predicts free-run divergence with high accuracy ($318/320$ on \texttt{DeepSeek-1.5B}, $100\%$ at $r=0.1$ on \texttt{Qwen3.5-9B}, and $25/25$ on \texttt{Mamba-130m}), and diverged trajectories never re-synchronize. Because \texttt{Mamba-130m} reproduces the same divergence and replay behavior despite having a strictly contracting internal state, greedy divergence reflects discrete argmax readout coupled to output feedback rather than chaotic amplification inside the network.
+    \item \textbf{Greedy autoregressive divergence is threshold-driven, not continuous chaos:} Eliminating discrete token switching via teacher forcing or network-only replay removes all sustained divergence ($0\%$ across all $12$ models); perturbations decay or plateau smoothly over time, and under sliding-window attention the exact step at which they leave each layer's window follows $t^*_\ell = W - P + p_{\mathrm{last}} + (\ell - 1)(W - 1)$ with zero-token residual. In greedy generation, persistent divergence ($20\text{--}100\%$) is concentrated at discrete low-margin decision points where a linear perturbation crosses $m_t$. A signed threshold measured from a single teacher-forced pass predicts free-run divergence with high accuracy ($318/320$ on \texttt{DeepSeek-1.5B}, $100\%$ at $r=0.1$ on \texttt{Qwen3.5-9B}, and $25/25$ on \texttt{Mamba-130m}), and diverged trajectories never re-synchronize. Because \texttt{Mamba-130m} reproduces the same divergence and replay behavior despite having a strictly contracting internal state, greedy divergence reflects discrete argmax readout coupled to output feedback rather than chaotic amplification inside the network.
     \item \textbf{Continuous instability requires closed-loop distributional feedback:} When the network feeds back its own expected embedding $e_t = \sum_v p_t(v)\Phi(v)$ at $T>0$, perturbations amplify by orders of magnitude ($13\text{--}873\times$ over teacher forcing; $M = 1.1\text{--}5.2$ nats) even in \texttt{Mamba-130m}, whereas matched replay and CRN controls remain bounded ($M \le 0$ for nearly all models). In trained models, this growth self-regulates and saturates once the trajectory enters high-margin regimes ($m_t > T$), whereas \texttt{randQwen} stays in low-margin states and grows slowly without saturating.
 \end{enumerate}
 
@@ -781,7 +781,7 @@ Figure~\ref{fig:loop-selfreg-big} extends the small-model margin comparison of F
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_selfreg_big.pdf}
-    \caption{Closed-loop normalized response $a_t$ and 21-step rolling median reference margin $m_t$ vs.\ step $t$ over $1600$ steps at $T=1$ for \texttt{DeepSeek-14B} and \texttt{Qwen3-14B}.}
+    \caption{Closed-loop normalized response $a_t$ and 21-step rolling median reference margin $m_t$ vs.\ step $t$ at $T=1$ for \texttt{DeepSeek-14B} and \texttt{Qwen3-14B}.}
     \label{fig:loop-selfreg-big}
 \end{figure}
 
@@ -799,28 +799,28 @@ Figures~\ref{fig:long-horizon-ind-grid}--\ref{fig:long-horizon-replay-grid} show
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_ind_grid.pdf}
-    \caption{Independent greedy autoregressive response $\|\delta h_\ell(t)\|$ ($T \to 0$, $W=4096$) at calibrated radii.}
+    \caption{Independent greedy autoregressive response $\|\delta h_\ell(t)\|$ ($T \to 0$) at calibrated radii.}
     \label{fig:long-horizon-ind-grid}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_tf_grid.pdf}
-    \caption{Teacher-forced response $\|\delta h_\ell(t)\|$ ($W=4096$).}
+    \caption{Teacher-forced response $\|\delta h_\ell(t)\|$.}
     \label{fig:long-horizon-tf-grid}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_loop_grid.pdf}
-    \caption{Closed soft-loop response $\|\delta h_\ell(t)\|$ ($T=1$, $W=4096$).}
+    \caption{Closed soft-loop response $\|\delta h_\ell(t)\|$ ($T=1$).}
     \label{fig:long-horizon-loop-grid}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_replay_grid.pdf}
-    \caption{Network-only soft-replay response $\|\delta h_\ell(t)\|$ ($T=1$, $W=4096$).}
+    \caption{Network-only soft-replay response $\|\delta h_\ell(t)\|$ ($T=1$).}
     \label{fig:long-horizon-replay-grid}
 \end{figure}
 
@@ -838,7 +838,7 @@ Figure~\ref{fig:long-horizon-4k} shows the staggered drops at $t=669, 1362, 2055
     \centering
     \includegraphics[width=\linewidth]{figures/pack_time_all_models.pdf}
     % CCC: Per your note this figure may be deleted later; left in place for now. An all-12 variant is in figures/pack_time_all_models_all12.pdf (not used here).
-    \caption{Teacher-forced last-layer response $\|\delta h_L(t)\| / \|\delta h_L(1)\|$ over $300$ generated tokens ($200$ for \texttt{Qwen3.5-2B}; $r=0.1$) across eight trained LLMs.}
+    \caption{Teacher-forced last-layer response $\|\delta h_L(t)\| / \|\delta h_L(1)\|$ ($r=0.1$) across eight trained LLMs.}
     \label{fig:time-all-models}
 \end{figure}
 
