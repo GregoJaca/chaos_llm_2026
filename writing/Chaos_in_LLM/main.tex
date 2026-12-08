@@ -103,15 +103,15 @@
 \author{Gregorio Jaca}
 \affiliation{Department of Theoretical Physics, Institute of Physics, Budapest University of Technology and Economics, Muegyetem rkp. 3, Budapest, H-1111, Hungary}
 
-\author{J�nos T�r�k}
+\author{János Török}
 \affiliation{Department of Theoretical Physics, Institute of Physics, Budapest University of Technology and Economics, Muegyetem rkp. 3, Budapest, H-1111, Hungary}
 \affiliation{HUN-REN-BME Morphodynamics Research Group, Muegyetem rkp. 3, Budapest, 1111, Hungary}
 \email{torok.janos@ttk.bme.hu}
 
 
-\author{Krist�f Benedek}
+\author{Kristóf Benedek}
 \affiliation{Department of Theoretical Physics, Institute of Physics, Budapest University of Technology and Economics, Muegyetem rkp. 3, Budapest, H-1111, Hungary}
-\affiliation{Institute of Technical Physics and Materials Science, HUN-REN Centre for Energy Research, Konkoly-Thege Mikl�s �t 29-33, P.O. Box 49, Budapest, H-1525, Hungary}%
+\affiliation{Institute of Technical Physics and Materials Science, HUN-REN Centre for Energy Research, Konkoly-Thege Miklós út 29-33, P.O. Box 49, Budapest, H-1525, Hungary}%
 % \email{kristof.benedek@edu.bme.hu}
 \date{\today}
 
@@ -167,7 +167,7 @@ Measurement Uncertainty & Floating-point precision floor (FP32 / FP16) \\ \botto
 % CCC: Literature findings & disagreements summary (all cited papers verified):
 % 1. Greedy divergence & logit margins (AGREES / PARTIAL OVERLAP): Du et al. (2026, TMLR, arXiv:2609.26621) independently show that BF16 vs FP16 greedy divergence depends primarily on the top-two logit margin at lm_head rather than accumulated body error. Our work adds continuous prompt-perturbation probing, exact first-flip prediction via the signed TF threshold r_c^-(t,u), and Mamba-130m/replay controls proving this is readout-driven rather than Transformer chaos.
 % 2. Early-layer numerical avalanche (DISAGREES WITH OUR CONCLUSION): Islam et al. (2026, arXiv:2604.13206) report a chaotic "avalanche effect" under finite-precision rounding in early layers and classify inference into stable/chaotic/signal-dominated regimes. By contrast, our TF, replay, and Mamba-130m controls show no intrinsic exponential growth in the network body without output feedback, and relative depth perturbations decay in 14B models.
-% 3. Residual-stream norm growth (AGREES): Sun et al. (NeurIPS 2025, arXiv:2502.05795) and Kim et al. (ICML 2025, arXiv:2502.02732) show Pre-LN residual variance grows rapidly with depth, pushing deep block Jacobians toward identity—consistent with our 14B relative-perturbation contraction.
+% 3. Residual-stream norm growth (AGREES): Sun et al. (NeurIPS 2025, arXiv:2502.05795) and Kim et al. (ICML 2025, arXiv:2502.02732) show Pre-LN residual variance grows rapidly with depth, pushing deep block Jacobians toward identityâ€”consistent with our 14B relative-perturbation contraction.
 % 4. Soft expected-embedding loops (NEW TO OUR PAPER): Zhang et al. (NeurIPS 2025, Soft Thinking) and Shao et al. (2025, CALM) feed continuous expected embeddings/vectors back into LLMs, and Wu et al. (2025, arXiv:2508.03440) note a greedy single-threaded collapse onto the top-1 token (consistent with our m_t > T saturation), but none measure perturbation amplification, replay/CRN controls, or FSLE/FTLE.
 % 5. Sliding-window propagation & Mamba control: Beltagy et al. (2020) and Jiang et al. (2023) note L*W receptive-field scaling, whereas our exact per-layer exit step t^*_\ell is new; Halloran et al. (2025, TMLR) prove Lyapunov stability for Mamba, supporting our Mamba-130m control; Politi & Torcini (2010) frame threshold-driven "stable chaos".
 
@@ -385,7 +385,7 @@ To summarize amplification over a trajectory of $N_{\mathrm{gen}}$ generated ste
 \begin{equation}
 M = \langle \log a_t \rangle_t = \frac{1}{N_{\mathrm{gen}}-1}\sum_{t=2}^{N_{\mathrm{gen}}} \log a_t,
 \end{equation}
-where $M > 0$ indicates net amplification relative to $t=1$ and $M \le 0$ indicates boundedness or decay. Complementary diagnostics—the finite-scale Lyapunov exponent $\log S / t_S$~\cite{aurell1997predictability}, the finite-time exponent $\Lambda(\tau) = \frac{1}{\tau}\langle \log(a_{t+\tau}/a_t) \rangle_t$~\cite{shadden2005ftle}, and the temperature dependence of $M$—are reported in Appendix~\ref{app:loop_metrics}.
+where $M > 0$ indicates net amplification relative to $t=1$ and $M \le 0$ indicates boundedness or decay. Complementary diagnosticsâ€”the finite-scale Lyapunov exponent $\log S / t_S$~\cite{aurell1997predictability}, the finite-time exponent $\Lambda(\tau) = \frac{1}{\tau}\langle \log(a_{t+\tau}/a_t) \rangle_t$~\cite{shadden2005ftle}, and the temperature dependence of $M$â€”are reported in Appendix~\ref{app:loop_metrics}.
 
 \subsection{Recurrence Analysis}
 \label{subsec:recurrence_analysis_methods}
@@ -691,7 +691,7 @@ Taken together, standard greedy LLM generation is best understood as a stable or
 
 \begin{acknowledgments}
 Support from the Hungarian National Research, Development and Innovation Office NKFIH (149429, TKP2021-NVA-02 and TKP2021-EGA-02) is acknowledged.
-Kristóf Benedek acknowledges the support from the Doctoral Excellence Fellowship Programme (DCEP), founded by the National Research Development and Innovation Fund of the Ministry of Culture and Innovation and the Budapest University of Technology and Economics. 
+KristÃ³f Benedek acknowledges the support from the Doctoral Excellence Fellowship Programme (DCEP), founded by the National Research Development and Innovation Fund of the Ministry of Culture and Innovation and the Budapest University of Technology and Economics. 
 Results were obtained by using the HPC cluster of the Budapest University of Technology and Economics, Department of Theoretical Physics.
 \end{acknowledgments}
 
@@ -791,7 +791,7 @@ Figure~\ref{fig:loop-metric-T} tracks the mean log amplification $M$ across temp
 \end{figure}
 
 \paragraph{Scale-dependent and lag-dependent growth rates.}
-To complement the time-averaged scalar $M$, Fig.~\ref{fig:loop-fsle} plots the finite-scale Lyapunov exponent $\log S / t_S$ (which measures growth speed prior to saturation at threshold factor $S$), and Fig.~\ref{fig:loop-finitetime} plots the finite-time exponent $\Lambda(\tau)$ as a function of lag $\tau$. In trained models, $\Lambda(\tau)$ is positive at short lags ($\tau=1\text{--}10$) and decays toward zero at larger $\tau$ because trajectories saturate onto high-margin attractors—most rapidly in \texttt{Qwen3.5-9B}, which saturates near $t \approx 10$—confirming the absence of an asymptotic positive Lyapunov exponent, whereas \texttt{randQwen} maintains a nearly constant positive rate $\Lambda(\tau) \approx 0.0022$ across all lags and barely reaches $S=4$. Hollow markers in Fig.~\ref{fig:loop-fsle} indicate thresholds crossed by fewer than $30\%$ of directions (as in \texttt{Mamba-130m} replay, where isolated rare spikes cross large $S$).
+To complement the time-averaged scalar $M$, Fig.~\ref{fig:loop-fsle} plots the finite-scale Lyapunov exponent $\log S / t_S$ (which measures growth speed prior to saturation at threshold factor $S$), and Fig.~\ref{fig:loop-finitetime} plots the finite-time exponent $\Lambda(\tau)$ as a function of lag $\tau$. In trained models, $\Lambda(\tau)$ is positive at short lags ($\tau=1\text{--}10$) and decays toward zero at larger $\tau$ because trajectories saturate onto high-margin attractorsâ€”most rapidly in \texttt{Qwen3.5-9B}, which saturates near $t \approx 10$â€”confirming the absence of an asymptotic positive Lyapunov exponent, whereas \texttt{randQwen} maintains a nearly constant positive rate $\Lambda(\tau) \approx 0.0022$ across all lags and barely reaches $S=4$. Hollow markers in Fig.~\ref{fig:loop-fsle} indicate thresholds crossed by fewer than $30\%$ of directions (as in \texttt{Mamba-130m} replay, where isolated rare spikes cross large $S$).
 
 \begin{figure}[H]
     \centering
