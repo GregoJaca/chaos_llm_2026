@@ -62,7 +62,7 @@ def _plain_log_formatter():
 
 
 def _plain_log_y(ax):
-    ax.yaxis.set_major_locator(LogLocator(base=10, subs=(1.0, 2.0, 5.0)))
+    ax.yaxis.set_major_locator(LogLocator(base=10, subs=(1.0,)))
     ax.yaxis.set_major_formatter(_plain_log_formatter())
     ax.yaxis.set_minor_formatter(NullFormatter())
 
@@ -78,7 +78,10 @@ def _decade_ylim(ax, vals):
     if hi_e - lo_e < 1:
         hi_e = lo_e + 1
     ticks = [10.0 ** e for e in range(lo_e, hi_e + 1)]
-    ax.set_ylim(ticks[0], ticks[-1])
+    if len(ticks) > 3:
+        keep = sorted({0, len(ticks) // 2, len(ticks) - 1})
+        ticks = [ticks[i] for i in keep]
+    ax.set_ylim(10.0 ** lo_e, 10.0 ** hi_e)
     ax.set_yticks(ticks)
     _plain_log_y(ax)
     ax.yaxis.set_minor_formatter(NullFormatter())
@@ -860,7 +863,7 @@ def build_selfreg_figures():
             if p:
                 data[n] = dict(np.load(p, allow_pickle=True))
         n_rows = len(data)
-        fig, axes = plt.subplots(n_rows, 1, figsize=(8.8, 1.85 * n_rows + 0.5), sharex=False)
+        fig, axes = plt.subplots(n_rows, 1, figsize=(8.8, 2.3 * n_rows + 0.5), sharex=False)
         for idx, (ax, (n, z)) in enumerate(zip(np.atleast_1d(axes), data.items())):
             a = np.median(z["dh"][:, -1, :].astype(float), axis=0)
             a = a / max(a[1], 1e-30)
