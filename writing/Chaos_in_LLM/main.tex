@@ -788,17 +788,10 @@ Figure~\ref{fig:loop-selfreg-big} extends the small-model margin comparison of F
 \section{Per-Model Long-Horizon Grids and Window Exits}
 \label{app:long_horizon}
 
-This appendix presents the trajectories from the calibrated-$r$ long-horizon campaign summarized in Sec.~\ref{subsec:ar_vs_tf}, together with the cleanest single-decision-point AR case and the $4000$-token sliding-window demonstration.
+This appendix presents the trajectories from the calibrated-$r$ long-horizon campaign summarized in Sec.~\ref{subsec:ar_vs_tf}, together with the $4000$-token sliding-window demonstration.
 
 \paragraph{Single late decision point in \texttt{Qwen3-14B}.}
-Whereas Fig.~\ref{fig:long-horizon-ar-ds15} illustrates early AR divergence in \texttt{DeepSeek-1.5B} ($t=44$), Fig.~\ref{fig:long-horizon-ar-qwen314} shows \texttt{Qwen3-14B} ($r=0.3$), the clearest late single-decision-point example: perturbations remain flat for nearly a thousand tokens until $120$ of $124$ diverging AR directions flip simultaneously at $t=999$ (where the unperturbed reference margin is $0.016$ nats), while replay remains flat ($0\%$ divergence) and the closed soft loop flips earlier at $t=226$.
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\linewidth]{figures/long_horizon_ar_qwen314.pdf}
-    \caption{Four-mode comparison as in Fig.~\ref{fig:long-horizon-ar-ds15} for \texttt{Qwen3-14B} ($r=0.3$, $1600$ tokens).}
-    \label{fig:long-horizon-ar-qwen314}
-\end{figure}
+\texttt{Qwen3-14B} ($r=0.3$) is the clearest late single-decision-point case: perturbations remain flat for nearly a thousand tokens until $120$ of $124$ diverging AR directions flip at $t=999$ (unperturbed reference margin $0.016$ nats), while replay remains flat ($0\%$ divergence) and the closed soft loop flips earlier at $t=226$.
 
 \paragraph{All $12$ models across four generation modes.}
 Figures~\ref{fig:long-horizon-ind-grid}--\ref{fig:long-horizon-replay-grid} show the median layer-resolved response $\|\delta h_\ell(t)\|$ in all four modes at the per-model radii in Table~\ref{tab:long-horizon}. In greedy AR (Fig.~\ref{fig:long-horizon-ind-grid}), every model exhibits an abrupt upward jump at its dominant near-tie token (except \texttt{Qwen3-4B}, where only $20\%$ of directions flip so the median stays near baseline while the upper distribution diverges); teacher forcing (Fig.~\ref{fig:long-horizon-tf-grid}) and replay (Fig.~\ref{fig:long-horizon-replay-grid}) remain bounded without growth across all $12$ models, whereas the closed soft loop (Fig.~\ref{fig:long-horizon-loop-grid}) amplifies perturbations by one to three orders of magnitude in every trained model.
