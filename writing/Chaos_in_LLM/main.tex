@@ -571,7 +571,7 @@ Under teacher forcing or unflipped greedy decoding, every new token looks up an 
     \label{fig:loop-loglog-ds15}
 \end{figure}
 
-Figure~\ref{fig:loop-loglog-ds15} shows the resulting contrast for \texttt{DeepSeek-1.5B} at $T=1$ over $3000$ steps. In the closed soft loop, the normalized final-layer response grows by roughly two orders of magnitude (median $\approx 59\times$ at the final step) before saturating around $t \approx 185$, while the matched network-only replay stays near or below $1$ (late-time median $\approx 0.2$). Per-model ratio curves and saturating fits are provided in Appendix~\ref{app:loop_metrics} (Figs.~\ref{fig:loop-ratio-linlog}--\ref{fig:loop-ratio-linlin}); in all trained models the loop amplifies relative to replay before plateauing, whereas \texttt{randQwen} grows steadily across the full window.
+Figure~\ref{fig:loop-loglog-ds15} shows the resulting contrast for \texttt{DeepSeek-1.5B} at $T=1$ over $3000$ steps. In the closed soft loop, the normalized final-layer response grows by roughly two orders of magnitude (median $\approx 59\times$ at the final step) before saturating around $t \approx 185$, while the matched network-only replay stays near or below $1$ (late-time median $\approx 0.2$). Per-model ratio curves and saturating fits are provided in Appendix~\ref{app:loop_metrics} (Fig.~\ref{fig:loop-ratio-linlog}); in all trained models the loop amplifies relative to replay before plateauing, whereas \texttt{randQwen} grows steadily across the full window.
 
 \begin{figure}[H]
     \centering
@@ -739,20 +739,13 @@ Figure~\ref{fig:loop-sampling-modes-t600} shows normalized last-layer trajectori
 \end{figure}
 
 \paragraph{Per-model closed-to-replay feedback ratios.}
-Whereas Fig.~\ref{fig:loop-loglog-ds15} inspects a single $3000$-step \texttt{DeepSeek-1.5B} run, Figs.~\ref{fig:loop-ratio-linlog} and~\ref{fig:loop-ratio-linlin} display the matched ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ ($1600$ steps, $64$ paired directions per model). Several models exhibit abrupt step-like jumps when the closed loop diverges onto a distinct trajectory (so a smooth single exponential fits poorly in \texttt{Qwen3.5-9B}, $R^2_{\log} \approx 0.02$), whereas \texttt{randQwen} follows slow, non-saturating exponential growth ($R^2_{\log} = 1.00$).
+Whereas Fig.~\ref{fig:loop-loglog-ds15} inspects a single $3000$-step \texttt{DeepSeek-1.5B} run, Fig.~\ref{fig:loop-ratio-linlog} displays the matched ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ ($1600$ steps, $64$ paired directions per model). Several models exhibit abrupt step-like jumps when the closed loop diverges onto a distinct trajectory (so a smooth single exponential fits poorly in \texttt{Qwen3.5-9B}, $R^2_{\log} \approx 0.02$), whereas \texttt{randQwen} follows slow, non-saturating exponential growth ($R^2_{\log} = 1.00$).
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_ratio_per_model_linlog.pdf}
     \caption{Per-model feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ at $T=1$, overlaid with the saturating fit $\exp[L_\infty(1 - e^{-t/\tau})]$ and $R^2_{\log}$ computed on $\log(a_{\mathrm{closed}}/a_{\mathrm{replay}})$.}
     \label{fig:loop-ratio-linlog}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\linewidth]{figures/pack_loop_ratio_per_model_linlin.pdf}
-    \caption{Same per-model feedback ratios and saturating fits as Fig.~\ref{fig:loop-ratio-linlog}.}
-    \label{fig:loop-ratio-linlin}
 \end{figure}
 
 \paragraph{Temperature dependence.}
