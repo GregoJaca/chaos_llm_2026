@@ -469,7 +469,7 @@ To verify that the linearized Jacobian description applies to finite perturbatio
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{figures/perturb_scaling_r.pdf}
-\caption{Perturbation response magnitude vs.\ initial radius $r$ on log--log axes in \texttt{DeepSeek-1.5B}, showing linear scaling (fitted slope $0.993 \pm 0.007$) above the numerical floor.}
+\caption{Perturbation response magnitude vs.\ initial radius $r$ in \texttt{DeepSeek-1.5B}, showing linear scaling (fitted slope $0.993 \pm 0.007$) above the numerical floor.}
 \label{fig:scaling}
 \end{figure}
 
@@ -508,7 +508,7 @@ Figures~\ref{fig:long-horizon-ar-ds15} and~\ref{fig:long-horizon-ar-randqwen} sh
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_ar_ds15.pdf}
-    \caption{Long-horizon response $\|\delta h_\ell(t)\|$ vs.\ generated token $t$ across four saved layers of \texttt{DeepSeek-1.5B} ($r=0.2$, $1600$ tokens, $W=4096$) in four modes: (a) independent greedy AR ($128$ directions, $T \to 0$), (b) teacher-forced ($128$ directions), (c) soft replay of the AR orbit ($64$ directions, $T=1$), and (d) closed soft loop ($128$ directions, $T=1$). Dotted vertical lines mark median persistent onset.}
+    \caption{Long-horizon response $\|\delta h_\ell(t)\|$ vs.\ generated token $t$ across four saved layers of \texttt{DeepSeek-1.5B} ($r=0.2$, $1600$ tokens, $W=4096$) in four modes: (a) independent greedy AR ($128$ directions, $T \to 0$), (b) teacher-forced ($128$ directions), (c) soft replay of the AR orbit ($64$ directions, $T=1$), and (d) closed soft loop ($128$ directions, $T=1$).}
     \label{fig:long-horizon-ar-ds15}
 \end{figure}
 
@@ -530,7 +530,7 @@ Extending this to all models and controls in Appendix~\ref{app:long_horizon} and
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_divergence_ecdf.pdf}
-    \caption{Empirical cumulative distribution function (ECDF) of persistent token divergence onset times across directions for independent AR and the closed soft loop (censored at $1600$; right-edge height gives diverged fraction; replay is $0\%$ in every model).}
+    \caption{Empirical cumulative distribution function (ECDF) of persistent token divergence onset times for independent AR and the closed soft loop.}
     \label{fig:long-horizon-divergence}
 \end{figure}
 
@@ -538,13 +538,13 @@ Extending this to all models and controls in Appendix~\ref{app:long_horizon} and
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_onset_concentration.pdf}
     % CCC: Per your note this figure may be deleted later; left in place for now (rebuilt from phase-2 data).
-    \caption{Fraction of diverging directions whose persistent onset occurs at the single most common token (annotated with token index and total diverged count) for independent AR and the closed soft loop.}
+    \caption{Fraction of diverging directions whose persistent onset occurs at the single most common token for independent AR and the closed soft loop.}
     \label{fig:long-horizon-onset-concentration}
 \end{figure}
 
 \begin{table*}[t]
     \centering
-    \caption{Long-horizon campaign ($K=128$ directions for AR, loop, TF; $K=64$ for replay; $1600$ tokens; $W=4096$). ``div.'' is the percentage of directions with persistent divergence; ``median $t$'' is the median onset among diverged directions; $a(1600)$ is the median final-layer perturbation norm $\|\delta h_L(1600)\|$ in teacher forcing. Replay yields $0\%$ persistent divergence across all $12$ models. Note that \texttt{Mamba-130m} includes $39/128$ $t=0$ onsets in AR from its first-token near-tie ($r=6$; see text).}
+    \caption{Long-horizon campaign ($K=128$ directions for AR, loop, TF; $K=64$ for replay; $1600$ tokens; $W=4096$). ``div.'' is the percentage of directions with persistent divergence; ``median $t$'' is the median onset among diverged directions; $a(1600)$ is the median final-layer perturbation norm $\|\delta h_L(1600)\|$ in teacher forcing. Note that \texttt{Mamba-130m} includes $39/128$ $t=0$ onsets in AR from its first-token near-tie ($r=6$; see text).}
     \label{tab:long-horizon}
     \small
     \setlength{\tabcolsep}{4pt}
@@ -554,7 +554,7 @@ Extending this to all models and controls in Appendix~\ref{app:long_horizon} and
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_time_layers_controls.pdf}
-    \caption{Layer-resolved teacher-forced response $\|\delta h_\ell(t)\| / \|\delta h_\ell(1)\|$ at three saved layers (layer~0 excluded) over $300$ generated tokens ($r=0.1$; \texttt{DeepSeek-1.5B}, \texttt{DeepSeek-14B}, and \texttt{Phi-4-mini} use $W=100$, remaining models and controls are unwindowed; \texttt{Qwen3.5-2B} covers $200$ steps).}
+    \caption{Layer-resolved teacher-forced response $\|\delta h_\ell(t)\| / \|\delta h_\ell(1)\|$ at three saved layers over $300$ generated tokens ($r=0.1$; \texttt{DeepSeek-1.5B}, \texttt{DeepSeek-14B}, and \texttt{Phi-4-mini} use $W=100$, remaining models and controls are unwindowed; \texttt{Qwen3.5-2B} covers $200$ steps).}
     \label{fig:time-layers-controls}
 \end{figure}
 
@@ -607,7 +607,7 @@ To verify that closed-loop amplification is caused by continuous distributional 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_selfreg.pdf}
-    \caption{Closed-loop normalized response $a_t$ (red, left axis) and 21-step rolling median reference logit margin $m_t$ (blue, right axis) vs.\ step $t$ (log scale) at $T=1$. Dotted horizontal line marks $m_t = T = 1$; panel titles report the fraction of steps with $m_t < 1$.}
+    \caption{Closed-loop normalized response $a_t$ and 21-step rolling median reference logit margin $m_t$ vs.\ step $t$ at $T=1$. Dotted horizontal line marks $m_t = T = 1$; panel titles report the fraction of steps with $m_t < 1$.}
     \label{fig:loop-selfreg}
 \end{figure}
 
@@ -751,12 +751,12 @@ Both assumptions hold reasonably well across the network, with the largest devia
 This appendix provides the underlying time series, per-model ratio curves, temperature sweeps, growth-rate diagnostics, and $14\mathrm{B}$ margin-regulation checks supporting Sec.~\ref{subsec:closed_loop}.
 
 \paragraph{Time series across sampling and replay modes.}
-Figure~\ref{fig:loop-sampling-modes-t600} shows the full $600$-step normalized last-layer trajectories used to compute the summary bar chart in Fig.~\ref{fig:loop-metric-M}. Unlike the $12$-model calibrated-$r$ comparison in Sec.~\ref{subsec:ar_vs_tf}, these runs fix $T=1$ over $t \le 600$ across $8$ directions for seven small/control models where both closed-loop and frozen-orbit replay (and CRN shared-token sampling for the six trained models) are available. Across every model, CRN sampling closely tracks replay near or below unity, isolating continuous distributional feedback as the driver of amplification.
+Figure~\ref{fig:loop-sampling-modes-t600} shows normalized last-layer trajectories over $t \le 600$ at $T=1$ for seven models, truncated from the $1600$-step runs behind Fig.~\ref{fig:loop-metric-M}. CRN tracks matched replay near or below unity in every model shown, isolating continuous distributional feedback as the driver of amplification.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_sampling_modes_t600_loglog.pdf}
-    \caption{Normalized last-layer response $\|\delta h_L(t)\|/\|\delta h_L(1)\|$ over $t \le 600$ on log--log axes at $T=1$, comparing closed soft feedback (red solid), CRN shared-token sampling (green dashed), and frozen-orbit replay (gray dotted); shaded bands show IQR across $8$ directions.}
+    \caption{Normalized last-layer response $\|\delta h_L(t)\|/\|\delta h_L(1)\|$ over $t \le 600$ at $T=1$, comparing closed soft feedback, CRN shared-token sampling, and matched replay (median and IQR band across directions).}
     \label{fig:loop-sampling-modes-t600}
 \end{figure}
 
@@ -766,14 +766,14 @@ Whereas Fig.~\ref{fig:loop-loglog-ds15} inspects a single $3000$-step \texttt{De
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_ratio_per_model_linlog.pdf}
-    \caption{Per-model feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ at $T=1$ on linear--log axes (median and IQR band across directions), overlaid with the saturating fit $\exp[L_\infty(1 - e^{-t/\tau})]$ and $R^2_{\log}$ computed on $\log(a_{\mathrm{closed}}/a_{\mathrm{replay}})$.}
+    \caption{Per-model feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ at $T=1$, overlaid with the saturating fit $\exp[L_\infty(1 - e^{-t/\tau})]$ and $R^2_{\log}$ computed on $\log(a_{\mathrm{closed}}/a_{\mathrm{replay}})$.}
     \label{fig:loop-ratio-linlog}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_ratio_per_model_linlin.pdf}
-    \caption{Same per-model feedback ratios and saturating fits as Fig.~\ref{fig:loop-ratio-linlog}, shown on linear--linear axes to highlight the late-time plateau scale.}
+    \caption{Same per-model feedback ratios and saturating fits as Fig.~\ref{fig:loop-ratio-linlog}.}
     \label{fig:loop-ratio-linlin}
 \end{figure}
 
@@ -783,7 +783,7 @@ Figure~\ref{fig:loop-metric-T} tracks the mean log amplification $M$ across temp
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_metric_T.pdf}
-    \caption{Mean log amplification $M = \langle \log a_t \rangle_t$ vs.\ temperature $T$ (log scale) for closed soft loop vs.\ replay across eight models.}
+    \caption{Mean log amplification $M = \langle \log a_t \rangle_t$ vs.\ temperature $T$ for closed soft loop vs.\ matched replay.}
     \label{fig:loop-metric-T}
 \end{figure}
 
@@ -805,12 +805,12 @@ To complement the time-averaged scalar $M$, Fig.~\ref{fig:loop-fsle} plots the f
 \end{figure}
 
 \paragraph{Margin self-regulation in $14\mathrm{B}$ models.}
-Figure~\ref{fig:loop-selfreg-big} extends the small-model margin comparison of Fig.~\ref{fig:loop-selfreg} to \texttt{DeepSeek-14B} and \texttt{Qwen3-14B} over $1600$ steps on a linear time axis. Both $14\mathrm{B}$ models remain near baseline until a delayed transition around $t \approx 200$, then jump and lock into plateaued regimes with $m_t > 1$ on $72\text{--}79\%$ of steps.
+Figure~\ref{fig:loop-selfreg-big} extends the small-model margin comparison of Fig.~\ref{fig:loop-selfreg} to \texttt{DeepSeek-14B} and \texttt{Qwen3-14B} over $1600$ steps. Both $14\mathrm{B}$ models remain near baseline until a delayed transition around $t \approx 200$, then jump and lock into plateaued regimes with $m_t > 1$ on $72\text{--}79\%$ of steps.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_selfreg_big.pdf}
-    \caption{Closed-loop normalized response $a_t$ (red, left axis) and 21-step rolling median reference margin $m_t$ (blue, right axis) vs.\ step $t$ over $1600$ steps at $T=1$ for \texttt{DeepSeek-14B} and \texttt{Qwen3-14B}.}
+    \caption{Closed-loop normalized response $a_t$ and 21-step rolling median reference margin $m_t$ vs.\ step $t$ over $1600$ steps at $T=1$ for \texttt{DeepSeek-14B} and \texttt{Qwen3-14B}.}
     \label{fig:loop-selfreg-big}
 \end{figure}
 
@@ -835,28 +835,28 @@ Figures~\ref{fig:long-horizon-ind-grid}--\ref{fig:long-horizon-replay-grid} show
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_ind_grid.pdf}
-    \caption{Independent greedy autoregressive response $\|\delta h_\ell(t)\|$ ($T \to 0$, $W=4096$) across all $12$ models and controls at their calibrated radii; dotted vertical lines mark median persistent onset.}
+    \caption{Independent greedy autoregressive response $\|\delta h_\ell(t)\|$ ($T \to 0$, $W=4096$) at calibrated radii.}
     \label{fig:long-horizon-ind-grid}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_tf_grid.pdf}
-    \caption{Teacher-forced response $\|\delta h_\ell(t)\|$ ($W=4096$) across all $12$ models and controls.}
+    \caption{Teacher-forced response $\|\delta h_\ell(t)\|$ ($W=4096$).}
     \label{fig:long-horizon-tf-grid}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_loop_grid.pdf}
-    \caption{Closed soft-loop response $\|\delta h_\ell(t)\|$ ($T=1$, $W=4096$) across all $12$ models and controls.}
+    \caption{Closed soft-loop response $\|\delta h_\ell(t)\|$ ($T=1$, $W=4096$).}
     \label{fig:long-horizon-loop-grid}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_replay_grid.pdf}
-    \caption{Network-only soft-replay response $\|\delta h_\ell(t)\|$ ($T=1$, $W=4096$) across all $12$ models and controls.}
+    \caption{Network-only soft-replay response $\|\delta h_\ell(t)\|$ ($T=1$, $W=4096$).}
     \label{fig:long-horizon-replay-grid}
 \end{figure}
 
@@ -866,7 +866,7 @@ To complement the main-text TF layer grid (Fig.~\ref{fig:time-layers-controls}),
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_4k_deepseek.pdf}
-    \caption{DeepSeek-1.5B teacher-forced response over $4000$ tokens with sliding window $W=100$ ($r=0.1$), showing sequential window-exit drops across saved layers $\ell = 7, 14, 21, 27$.}
+    \caption{DeepSeek-1.5B teacher-forced response over $4000$ tokens with sliding window $W=100$ ($r=0.1$), showing sequential window-exit drops.}
     \label{fig:long-horizon-4k}
 \end{figure}
 
