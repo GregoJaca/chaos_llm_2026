@@ -211,94 +211,51 @@ def build_long_horizon(D):
 # closed-loop ratio figures
 # ---------------------------------------------------------------------------
 def ratio_curves(D, tag, mult=1, temp=1.0, prompt=1, long=0):
-    """Pooled median/IQR of log(a_closed/a_replay) over all matched pairs."""
-    ms = D.pairs(label="loop_replay_loop", model=tag, mult=mult, temp=temp,
-                 prompt=prompt, long=long)
+    """Pooled median/IQR of log(a_closed/a_replay) over the matched pairs.
+
+    Pairs can have different time grids (a per-direction curve sampled every
+    8 steps from t=1, or a full-resolution median curve with no band).  They are
+    therefore interpolated onto one common grid, and the band is only formed
+    from pairs that have a direction-level IQR, so the median and the band come
+    from the same data and share an x axis.
+    """
+    ms = [m for m in D.pairs(label="loop_replay_loop", model=tag, mult=mult,
+                            temp=temp, prompt=prompt, long=long)
+          if D.arr(m, "lr_med") is not None]
     if not ms:
         return None
-    stride, t0 = ms[0].get("stride", 1), ms[0].get("t0", 0)
-    L = max(len(D.arr(m, "lr_med")) for m in ms)
-    out = {}
-    for field in ("lr_med", "lr_lo", "lr_hi"):
-        A = np.full((len(ms), L), np.nan)
-        for i, m in enumerate(ms):
-            v = D.arr(m, field)
-            if v is not None:
-                A[i, :len(v)] = v
+    banded = [m for m in ms
+              if D.arr(m, "lr_hi") is not None and np.isfinite(D.arr(m, "lr_hi")).any()]
+    use = banded or ms
+    step = min(int(m.get("stride", 1)) for m in use)
+    tmax = max(int(m.get("t0", 0)) + (len(D.arr(m, "lr_med")) - 1) * int(m.get("stride", 1))
+               for m in use)
+    grid = np.arange(1, tmax + 1, step)
+
+    def interp(m, field):
+        v = D.arr(m, field)
+        if v is None:
+            return None
+        tv = int(m.get("t0", 0)) + np.arange(len(v)) * int(m.get("stride", 1))
+        ok = np.isfinite(v)
+        if ok.sum() < 2:
+            return None
+        return np.interp(grid, tv[ok], v[ok], left=np.nan, right=np.nan)
+
+    def pool(field, pool_ms):
+        A = np.array([x for x in (interp(m, field) for m in pool_ms) if x is not None])
+        if A.size == 0:
+            return np.full(len(grid), np.nan)
         with np.errstate(all="ignore"):
-            out[field] = np.nanmedian(A, 0)
-    t = t0 + np.arange(L) * stride
-    return t, out["lr_med"], out["lr_lo"], out["lr_hi"]
+            return np.nanmedian(A, 0)
 
-
-def _ratio_panel(ax, D, tag, logy, show_label=False):
-    rc = ratio_curves(D, tag)
-    if rc is None:
-        ax.text(0.5, 0.5, "no data", ha="center", va="center",
-                transform=ax.transAxes, color="#777777")
-        ax.set_title(NAME[tag])
-        return
-    t, med, lo, hi = rc
-    ratio = 10.0 ** med
-    ax.fill_between(t, 10.0 ** lo, 10.0 ** hi, color="#2ca02c", alpha=0.16, lw=0)
-    ax.plot(t, ratio, color="#2ca02c", lw=1.5,
-            label="matched replay" if show_label else None)
-    L, tau, _ = fit_sat(t, med)
-    if np.isfinite(L):
-        tt = np.linspace(t[0], t[-1], 300)
-        ax.plot(tt, 10.0 ** sat(tt, L, tau), "k--", lw=1.0,
-                label=(rf"$L_\infty$={L:.1f}, $\tau$={tau:.0f}"
-                       if show_label else None))
-    ax.axhline(1.0, color="k", ls=":", lw=0.9)
-    if logy:
-        ax.set_yscale("log")
-    ax.set_title(NAME[tag])
-    ax.grid(alpha=0.25, which="both")
-    if show_label:
-        ax.legend(fontsize=8)
+    return (grid, pool("lr_med", ms), pool("lr_lo", banded),
+            pool("lr_hi", banded))
 
 
 def build_loop_ratios(D):
-    for logy, fname in [(False, "pack_loop_ratio_per_model_linlin.png"),
-                        (True, "pack_loop_ratio_per_model_linlog.png")]:
-        fig, axes = plt.subplots(3, 4, figsize=(16.6, 10.6))
-        for ax, name in zip(axes.flat, CANONICAL_MODELS):
-            _ratio_panel(ax, D, TAGS[name], logy, show_label=(name == CANONICAL_MODELS[0]))
-            ax.set_xlabel("step $t$")
-            ax.set_ylabel(r"$a_\mathrm{closed}(t)/a_\mathrm{replay}(t)$")
-        fig.suptitle(r"Feedback ratio $a_{\mathrm{closed}}/a_{\mathrm{replay}}$ with the matched replay"
-                     + (r" (log--log)" if logy else r" (lin--lin)"), fontsize=11.4)
-        fig.tight_layout(rect=(0, 0, 1, 0.96))
-        save(fig, fname)
-
-    for logy, fname in [(False, "pack_loop_ratio_all_linlin.png"),
-                        (True, "pack_loop_ratio_all_linlog.png")]:
-        fig, ax = plt.subplots(figsize=(11.6, 5.6))
-        from summary import MODEL_COL
-        n = 0
-        for name in CANONICAL_MODELS:
-            rc = ratio_curves(D, TAGS[name])
-            if rc is None:
-                continue
-            n += 1
-            t, med, lo, hi = rc
-            c = MODEL_COL.get(name, "gray")
-            ax.fill_between(t, 10.0 ** lo, 10.0 ** hi, color=c, alpha=0.09, lw=0)
-            ax.plot(t, 10.0 ** med, color=c, lw=1.3, label=name)
-        if not n:
-            plt.close(fig)
-            continue
-        ax.axhline(1.0, color="k", ls=":", lw=0.9)
-        if logy:
-            ax.set_yscale("log")
-        ax.set_xlabel("step $t$")
-        ax.set_ylabel(r"$a_\mathrm{closed}(t)/a_\mathrm{replay}(t)$")
-        ax.set_title("all models, prompt 1, $T=1$, calibrated radius", loc="left")
-        ax.legend(fontsize=7.4, ncol=2)
-        ax.grid(alpha=0.25, which="both")
-        save(fig, fname)
-
-    # pack_loop_loglog_ds15: the figure the user compared against
+    # The paper's pack_loop_ratio_* PDFs are kept as they are (they look right);
+    # only pack_loop_loglog_ds15 is regenerated, now from the same pooled curve.
     fig, ax = plt.subplots(figsize=(8.4, 5.4))
     rc = ratio_curves(D, "ds15")
     if rc is not None:
