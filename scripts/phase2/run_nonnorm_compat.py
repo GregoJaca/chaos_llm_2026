@@ -94,11 +94,26 @@ def main():
         jv, jtv = vecfunc(l, t)
         v = torch.randn(D, device="cuda")
         v /= v.norm()
-        for _ in range(iters):
-            u = jv(v)
-            w = jtv(u)
-            v = w / (w.norm() + 1e-30)
-        return v
+        try:
+            for _ in range(iters):
+                u = jv(v)
+                w = jtv(u)
+                v = w / (w.norm() + 1e-30)
+            return v
+        except Exception as exc:
+            # Some hybrid / SSM layers have in-place ops that break the VJP.
+            # Fall back to a JVP-only randomized range finder: with
+            # Y = J Omega, Q R = qr(Y) and R = U S V^T, the top right singular
+            # vector of J is approximately Omega V[:, 0].
+            print("  vjp unavailable (%s); JVP-only fallback" % type(exc).__name__,
+                  flush=True)
+            k = 8
+            Om = torch.randn(D, k, device="cuda")
+            Y = torch.stack([jv(Om[:, i]) for i in range(k)], 1)
+            _Q, Rm = torch.linalg.qr(Y)
+            _U, _S, Vt = torch.linalg.svd(Rm)
+            v = Om @ Vt[0]
+            return v / (v.norm() + 1e-30)
 
     t0 = time.time()
     angles = np.full((len(toks), nL - 1), np.nan, np.float32)
