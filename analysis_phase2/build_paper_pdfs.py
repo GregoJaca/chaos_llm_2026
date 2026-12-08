@@ -283,7 +283,7 @@ def print_stats_div(D):
 def ratio_curves(D, tag, mult=1, temp=1.0, prompt=1, long=0):
     """Pooled median/IQR of ln(a_closed/a_replay) over matched pairs."""
     ms = [m for m in D.pairs(label="loop_replay_loop", model=tag, mult=mult,
-                            temp=temp, prompt=prompt, long=long)
+                            temp=temp, prompt=prompt, long=long, paired=1)
           if D.arr(m, "lr_med") is not None]
     if not ms:
         return None
