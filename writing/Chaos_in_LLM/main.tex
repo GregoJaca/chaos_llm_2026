@@ -498,10 +498,11 @@ We follow perturbations over $1600$ generated tokens ($W=4096$). The dense-Gauss
 % GGG this was a very poorly written paragraph. not so clear and too much unnecessary info.
 % GGG-ANSWER: Rewritten concisely below (calibration, onset definition, replay orbit only). Separate commit.
 
-Figures~\ref{fig:long-horizon-ar-ds15} and~\ref{fig:long-horizon-ar-randqwen} compare the horizontal time evolution $\|\delta h_\ell(t)\|$ across all four modes at the calibrated radius for \texttt{DeepSeek-1.5B} ($r=0.2$) and \texttt{randQwen} ($r=0.02$): 
-(a) Before any token flips, the perturbation stays small. Once a token flips ($73\%$ of directions in \texttt{DeepSeek-1.5B} at median $t=44$; $100\%$ in \texttt{randQwen} at median $t=50$), $\|\delta h_\ell(t)\|$ jumps by two to three orders of magnitude across all layers.
-(b and d) perturbations decay or plateau smoothly 
-(c) whereas feeding back each trajectory's own expected embeddings at $T=1$ keeps the perturbation alive and amplifies it early ($100\%$ divergence at median $t=9$ in \texttt{DeepSeek-1.5B}; $37\%$ at median $t=38$ with slow, non-saturating growth in \texttt{randQwen}). % GGG maybe I'd change this text, and maybe we should not 
+Figures~\ref{fig:long-horizon-ar-ds15} and~\ref{fig:long-horizon-ar-randqwen} show $\|\delta h_\ell(t)\|$ at the calibrated radius for \texttt{DeepSeek-1.5B} ($r=0.2$) and \texttt{randQwen} ($r=0.02$):
+(a) In greedy AR the perturbation stays small until a token flips ($73\%$ of directions in \texttt{DeepSeek-1.5B} at median $t=44$; $100\%$ in \texttt{randQwen} at median $t=50$), then jumps by two to three orders of magnitude at all layers.
+(b) Teacher forcing removes the jumps: the perturbation decays or plateaus.
+(c) AR-orbit replay likewise stays bounded, with no persistent divergence.
+(d) Closed soft loop at $T=1$ amplifies the perturbation from early times ($100\%$ persistent divergence at median $t=9$ in \texttt{DeepSeek-1.5B}; $37\%$ at median $t=38$ in \texttt{randQwen}, with slow growth). % GGG maybe I'd change this text, and maybe we should not
 % GGG it was not clear what "($0.45$ at $t=1600$ in \texttt{DeepSeek-1.5B}; $0.56$ in \texttt{randQwen})." meant, but I think not so relevant
 % GGG-ANSWER: Those were median final-layer TF responses at t=1600 (now in Table 1); dropped from the text below as not relevant. Panel text rewritten with corrected mapping: (b) TF and (c) replay bounded, (d) closed loop amplifies.
 \begin{figure}[H]
