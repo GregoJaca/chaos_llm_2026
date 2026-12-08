@@ -729,7 +729,7 @@ Both assumptions hold reasonably well across the network, with the largest devia
 This appendix provides the underlying time series, per-model ratio curves, temperature sweeps, growth-rate diagnostics, and $14\mathrm{B}$ margin-regulation checks supporting Sec.~\ref{subsec:closed_loop}.
 
 \paragraph{Time series across sampling and replay modes.}
-Figure~\ref{fig:loop-sampling-modes-t600} shows normalized last-layer trajectories over $t \le 600$ at $T=1$ for seven models, truncated from the $1600$-step runs behind Fig.~\ref{fig:loop-metric-M}. CRN tracks matched replay near or below unity in every model shown, isolating continuous distributional feedback as the driver of amplification.
+Figure~\ref{fig:loop-sampling-modes-t600} shows normalized last-layer trajectories over $t \le 600$ at $T=1$, truncated from the $1600$-step runs behind Fig.~\ref{fig:loop-metric-M} (CRN not run for \texttt{Qwen3-4B}, \texttt{Phi-4-mini}, or \texttt{Pythia-410m}). CRN tracks matched replay near or below unity where available, isolating continuous distributional feedback as the driver of amplification.
 
 \begin{figure}[H]
     \centering
