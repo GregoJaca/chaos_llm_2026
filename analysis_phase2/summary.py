@@ -133,9 +133,11 @@ class Summary:
         T = min(a.shape[-1] for a in arrays)
         arrays = [a[..., :T] for a in arrays]
         with np.errstate(all="ignore"):
-            if field == "a_layers":
+            if arrays[0].ndim == 1 or field == "a_layers":
+                # one time series per chunk: reduce across chunks
                 A = np.stack(arrays)
             else:
+                # per-direction curves: pool the directions
                 A = np.concatenate(arrays, axis=0)
             return (np.nanmedian(A, 0), np.nanpercentile(A, 25, 0),
                     np.nanpercentile(A, 75, 0)), ms

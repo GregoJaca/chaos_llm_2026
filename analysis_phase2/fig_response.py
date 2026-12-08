@@ -26,7 +26,7 @@ def _curve(D, label, **kw):
 def _fit_text(c, stride):
     if c is None:
         return "no data"
-    t = np.arange(len(c)) * stride
+    t = (ms[0].get("t0", 0) if ms else 0) + np.arange(len(c)) * stride
     L, tau, r2 = fit_sat(t, c)
     return "$L_\\infty$=%.1f, $\\tau$=%d" % (L, tau)
 
@@ -35,7 +35,7 @@ def _plot_curve(ax, D, label, color, **kw):
     c, stride, ms = _curve(D, label, **kw)
     if c is None:
         return None
-    t = np.arange(len(c)) * stride
+    t = (ms[0].get("t0", 0) if ms else 0) + np.arange(len(c)) * stride
     ax.plot(t[1:], c[1:], color=color, lw=1.5, label=MODE_LABEL.get(
         label.split("_")[-1] if False else {"loop_replay_loop": "replay_loop",
                                            "loop_replay_ar": "replay_ar",
@@ -77,7 +77,7 @@ def fig_ratio_grid(D, mult, name, title):
                         else "matched replay: none", transform=ax.transAxes,
                         fontsize=6.6, color=col)
                 continue
-            t = np.arange(len(c)) * stride
+            t = (ms[0].get("t0", 0) if ms else 0) + np.arange(len(c)) * stride
             ax.plot(t[1:], c[1:], color=col, lw=1.5,
                     label="%s (%d dirs)" % (MODE_LABEL["replay_loop" if label ==
                                           "loop_replay_loop" else "replay_ar"],
@@ -111,7 +111,7 @@ def fig_ratio_all_m1(D):
             continue
         n += 1
         from summary import MODEL_COL
-        t = np.arange(len(c)) * stride
+        t = (ms[0].get("t0", 0) if ms else 0) + np.arange(len(c)) * stride
         ax.plot(t[1:], c[1:], lw=1.3, color=MODEL_COL.get(NAME[m], "gray"),
                 label=NAME[m])
     if not n:
@@ -406,4 +406,5 @@ def make_all(D):
     fig_layer_ratio(D)
     fig_ref_cos(D)
     fig_Lend_violin(D)
+
 

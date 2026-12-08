@@ -77,8 +77,8 @@ def parse_run(relpath):
         elif t in ("argmax", "loop", "replay", "replay_loop", "replay_ar", "crn"):
             d["kind"] = {"argmax": "ar", "replay": "replay_ar"}.get(t, t)
             i += 1
-        elif t.startswith("m") and t[1:].isdigit():
-            d["mult"] = int(t[1:]); i += 1
+        elif t.startswith("m") and t[1:].replace(".", "", 1).isdigit():
+            d["mult"] = float(t[1:]); i += 1
         elif t == "long3000":
             d["long"] = 3000; i += 1
         elif t == "k512":
@@ -190,9 +190,12 @@ def extract_run(d):
         out["a_hi"] = hi.astype(np.float32)
         out["a_layers"] = band(dh.astype(np.float64))[0].astype(np.float32)
         out["a_end"] = a[:, -1].astype(np.float32)
-        # per-direction curve, every 8th step: enough for paired ratio fits
-        out["a_dir"] = a[:, ::8].astype(np.float32)
+        # per-direction curve, every 8th step starting at t=1: enough for paired
+        # ratio fits.  a(1)=1 for every direction by construction, so the log
+        # ratio starts at exactly 0 (the paper figures start at 10^0).
+        out["a_dir"] = a[:, 1::8].astype(np.float32)
         info["stride"] = 8
+        info["t0"] = 1
     else:
         dhn = z["dh_norm"]                       # (R, K, NL, T)
         dh = dhn[0].astype(np.float32)
@@ -258,6 +261,7 @@ def extract_pair(ra, oa, rb, ob):
         lr_end = (np.log(np.maximum(oa["a_end"][:n], 1e-30)) -
                   np.log(np.maximum(ob["a_end"][:n], 1e-30))).astype(np.float32)
     lr_med = lr_lo = lr_hi = None
+    step, t0 = 1, 0
     if paired and "a_dir" in oa and "a_dir" in ob:
         na = min(oa["a_dir"].shape[0], ob["a_dir"].shape[0])
         T = min(oa["a_dir"].shape[1], ob["a_dir"].shape[1])
@@ -265,17 +269,18 @@ def extract_pair(ra, oa, rb, ob):
             lr = (np.log(np.maximum(oa["a_dir"][:na, :T], 1e-30)) -
                   np.log(np.maximum(ob["a_dir"][:na, :T], 1e-30)))
         lr_med, lr_lo, lr_hi = band(lr)
+        step, t0 = stride, int(ra.get("t0", 1))
     if lr_med is None:
         lr_med = (np.log(np.maximum(oa["a_med"], 1e-30)) -
                   np.log(np.maximum(ob["a_med"], 1e-30))).astype(np.float32)
         lr_lo = lr_hi = np.full_like(lr_med, np.nan)
     lr_med = np.asarray(lr_med, np.float32)
-    t = np.arange(len(lr_med)) * stride
+    t = t0 + np.arange(len(lr_med)) * step
     L, tau, r2 = fit_sat(t, lr_med.astype(np.float64))
     return dict(paired=int(paired), n_dirs=int(n), seed_a=ra["seed"], seed_b=rb["seed"],
                 K_a=ra["K"], K_b=rb["K"], model=ra["model"], prompt=ra["prompt"],
                 temp=ra["temp"], mult=ra["mult"], long=ra["long"],
-                kind_a=ra["kind"], kind_b=rb["kind"], stride=stride,
+                kind_a=ra["kind"], kind_b=rb["kind"], stride=step, t0=t0,
                 run_a=run_id(ra), run_b=run_id(rb)), dict(
         lr_med=lr_med, lr_lo=np.asarray(lr_lo, np.float32),
         lr_hi=np.asarray(lr_hi, np.float32), lr_end=lr_end,

@@ -56,6 +56,9 @@ def main(path):
             continue
         arrs[pid + "|ref_cos"] = np.float32(cos_med(out[0], out[1]))
         n += 1
+    # the embeddings were only needed for the cosine: drop them so the
+    # summary stays small enough to copy
+    arrs = {k: v for k, v in arrs.items() if not k.endswith("|e_fp")}
     np.savez_compressed(path, **arrs)
     print("wrote", path, "ref_cos pairs", n, "size",
           os.path.getsize(path) / 1e6, "MB")
