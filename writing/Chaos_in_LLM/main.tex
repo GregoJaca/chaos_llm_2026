@@ -129,15 +129,19 @@ From the standpoint of nonlinear dynamics, an LLM forward pass defines a discret
 
 Because of these differences, observing that two nearby greedy trajectories diverge does not by itself prove deterministic chaos in the dynamical-systems sense. Divergence could arise from continuous exponential amplification inside the network, or simply from a small, non-amplifying perturbation crossing a discrete token-selection boundary. Similarly, finding that individual Transformer blocks have local Jacobian norms above unity does not guarantee that perturbations grow across the full depth or over long generation horizons.
 % GGG im not sure I love that it mentions the results already, I might edit later.
+% GGG-ANSWER: The contributions list does preview headline results (rotation angles, zero-token-error window law, saturation). Left unchanged per your note; trim to mechanism questions only if you prefer.
 
 In this work, we test these mechanisms directly by separating network propagation, discrete token selection, and continuous feedback across nine trained Transformer LLMs, a state-space model without attention (\texttt{Mamba-130m}), and a randomly initialized Transformer (\texttt{randQwen}). Our main contributions are:
 \begin{enumerate}
     \item \textbf{Single-block vs.\ multi-layer propagation:} Exact operator-level Jacobians show that self-attention and feed-forward blocks locally stretch perturbations while normalization removes the radial component. Across the full network depth, however, consecutive singular directions rotate by $78^\circ\text{--}87^\circ$ and the hidden-state norm grows substantially, so the relative perturbation generally remains controlled and decreases across depth.
     % GGG I might mention that the angle is more aligned than random control.
+    % GGG-ANSWER: Yes: trained medians are 77.6--87.0 degrees vs randQwen 89.0 degrees (Phi-4 most aligned), measured for 5 models only (see rotation GGG answer below). Optional clause: ``though slightly more aligned than the random control''. No text change made.
     \item \textbf{Autoregressive divergence vs.\ teacher forcing:} Using teacher forcing to eliminate discrete token sampling shows that the Transformer forward map does not amplify prompt perturbations exponentially over generated tokens. Under sliding-window attention, the exact step at which a perturbation exits each layer follows a deterministic formula verified to zero-token error.
     \item \textbf{Logit-margin thresholds:} In greedy decoding, divergence occurs when a linear perturbation crosses a small top-two logit margin ($m_t$). A signed local threshold measured from a single teacher-forced pass predicts whether and at which exact token a free run diverges.
     \item \textbf{Closed-loop distributional feedback:} When the model feeds back its own probability-weighted expected embedding at temperature $T$ instead of discrete tokens, the resulting autonomous system amplifies perturbations by orders of magnitude before saturating onto high-margin attractors, whereas matched network-only replay and shared-token sampling controls stay bounded. % GGG high-margin attractors is not clearly defined. delete?
+    % GGG-ANSWER: Agreed: ``attractors'' is undefined here; replaced by ``high-margin regimes'' (abstract/conclusion wording) in a separate commit.
     \item \textbf{Trajectory geometry:} Recurrence plots show how token representations organize from uncorrelated early-layer states into coherent temporal patterns in deeper layers, highlighting structural transitions such as reasoning segments and repetition loops. % GGG not sure this is true.
+    % GGG-ANSWER: Repo evidence supports descriptive first-vs-last-layer RP differences, but ``uncorrelated to coherent'' overstates the controls; the RP-section CCC already flags RPs as descriptive. Suggest softening later; no change made here.
 \end{enumerate}
 
 \begin{table*}[t]
@@ -306,6 +310,7 @@ To avoid cross-batch reduction noise, every experiment processes a batch of $1 +
 %(no early end-of-sequence truncation). 
 Unless a sliding-window experiment specifies a window size $W$, we use $W=4096$ (untruncated over the generated horizon).
 % GGG was the output length always <= $W=4096$ or not? I want to know if "we use $W=4096$ (untruncated over the generated horizon)" was correct or not. if yes, then I'd just say "we use the full attention window"
+% GGG-ANSWER: Yes: every $W=4096$ run totals at most ~3070 tokens (3000 generated + prompt), below 4096, so the window never truncates; only the explicit $W=100$--$300$ runs truncate. Sentence shortened accordingly (separate commit).
 
 
 \subsection{Generation and Feedback Controls}
@@ -321,6 +326,7 @@ To separate network propagation from discrete token sampling and feedback, we co
     \end{equation}
     This removes discrete token sampling and makes the system continuous and autonomous in the feedback path; as $T \to 0$, $e_t^{(k)} \to \Phi(v_t^{(k)})$, recovering greedy decoding.
     \item \textbf{Network-only soft replay (control):} Every perturbed row feeds the pre-recorded expected embedding $e_t^{(0)}$ of the unperturbed reference row from the matched closed-loop run. This preserves the exact sequence of soft inputs seen by the reference trajectory while removing feedback of the perturbation.
+% CCC: Two replay variants are used in the paper: AR-orbit replay (long-horizon figures/captions) and matched closed-loop replay (loop-ratio figures). This Methods sentence currently describes only the matched variant; consider adding ``(AR-orbit replay in the long-horizon comparison)'' or splitting the item. Left unchanged here.
     \item \textbf{Common random numbers (CRN, sampling control)~\cite{glasserman1992crn}:} One hard token $v_t^*$ is sampled from the reference distribution $p_t^{(0)}$ at temperature $T$, and its embedding $\Phi(v_t^*)$ is fed to every row. This controls for stochastic token sampling while removing feedback.
 \end{enumerate}
 
@@ -474,6 +480,7 @@ Although single-block spectral norms exceed $1$, composing blocks across depth d
 
 First, we measure the principal angle between the top right singular vectors of consecutive full-block Jacobians $J_\ell$ and $J_{\ell+1}$ at individual token positions (Fig.~\ref{fig:rotation-controls}). In \texttt{randQwen}, consecutive singular directions are nearly orthogonal (median $89.0^\circ$, interquartile range IQR $88.3^\circ\text{--}89.5^\circ$), as expected for random high-dimensional operators. In trained LLMs, consecutive directions are slightly more aligned than random, with medians of $83.6^\circ$ (\texttt{DeepSeek-1.5B}), $87.0^\circ$ (\texttt{DeepSeek-14B}), $84.6^\circ$ (\texttt{Qwen3-14B}), and $77.6^\circ$ (\texttt{Phi-4}), yet still rotate by roughly $78^\circ\text{--}87^\circ$ at every block. Consequently, the maximal amplification direction of one block does not align with the next, and the composed Jacobian product is many orders of magnitude smaller than the naive product of per-block $\sigma_{\max}$ values.
 % GGG do we have these values for every model? do we already have the data yes no?
+% GGG-ANSWER: No: angles measured for 5 models only (DeepSeek-1.5B, DeepSeek-14B, Qwen3-14B, Phi-4, randQwen; results/**/nonnorm*.npz). The other seven models were not run. Numbers kept in text; figure removed per your instruction (separate commit).
 
 \begin{figure}[H]
     \centering
@@ -496,12 +503,14 @@ Second, measuring $\|\delta h_\ell\|$ alone can be misleading because the baseli
 
 To test how perturbations evolve over long horizons ($1600$ generated tokens, $W=4096$), we calibrate the dense-Gaussian perturbation radius $r$ per model using a $600$-token ladder to select the smallest $r$ yielding persistent greedy divergence ($r$ spans three orders of magnitude, from $0.005$ in \texttt{DeepSeek-14B} to $6$ in \texttt{Mamba-130m}, Table~\ref{tab:long-horizon}). We classify a direction as having a \emph{persistent onset} at the first token differing from the in-batch unperturbed greedy reference provided that at least $25$ tokens differ within some $50$-token window (separating sustained trajectory divergence from isolated single-step tie flips). In all four modes, \texttt{argmax} is used consistently to avoid tie-breaking artifacts, and soft replay feeds the exact expected embeddings $e_{\mathrm{ref}}(t)$ recorded along the matched unperturbed AR reference orbit.
 % GGG this was a very poorly written paragraph. not so clear and too much unnecessary info.
+% GGG-ANSWER: Rewritten concisely below (calibration, onset definition, replay orbit only). Separate commit.
 
 Figures~\ref{fig:long-horizon-ar-ds15} and~\ref{fig:long-horizon-ar-randqwen} compare the horizontal time evolution $\|\delta h_\ell(t)\|$ across all four modes at the calibrated radius for \texttt{DeepSeek-1.5B} ($r=0.2$) and \texttt{randQwen} ($r=0.02$): 
 (a) Before any token flips, the perturbation stays small. Once a token flips ($73\%$ of directions in \texttt{DeepSeek-1.5B} at median $t=44$; $100\%$ in \texttt{randQwen} at median $t=50$), $\|\delta h_\ell(t)\|$ jumps by two to three orders of magnitude across all layers.
 (b and d) perturbations decay or plateau smoothly 
 (c) whereas feeding back each trajectory's own expected embeddings at $T=1$ keeps the perturbation alive and amplifies it early ($100\%$ divergence at median $t=9$ in \texttt{DeepSeek-1.5B}; $37\%$ at median $t=38$ with slow, non-saturating growth in \texttt{randQwen}). % GGG maybe I'd change this text, and maybe we should not 
 % GGG it was not clear what "($0.45$ at $t=1600$ in \texttt{DeepSeek-1.5B}; $0.56$ in \texttt{randQwen})." meant, but I think not so relevant
+% GGG-ANSWER: Those were median final-layer TF responses at t=1600 (now in Table 1); dropped from the text below as not relevant. Panel text rewritten with corrected mapping: (b) TF and (c) replay bounded, (d) closed loop amplifies.
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_ar_ds15.pdf}
@@ -534,6 +543,7 @@ Extending this to all models and controls in Appendix~\ref{app:long_horizon} and
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_onset_concentration.pdf}
+    % CCC: Per your note this figure may be deleted later; left in place for now (rebuilt from phase-2 data).
     \caption{Fraction of diverging directions whose persistent onset occurs at the single most common token (annotated with token index and total diverged count) for independent AR and the closed soft loop.}
     \label{fig:long-horizon-onset-concentration}
 \end{figure}
@@ -876,6 +886,7 @@ To complement the main-text TF layer grid (Fig.~\ref{fig:time-layers-controls}),
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_time_all_models.pdf}
+    % CCC: Per your note this figure may be deleted later; left in place for now. An all-12 variant is in figures/pack_time_all_models_all12.pdf (not used here).
     \caption{Teacher-forced last-layer response $\|\delta h_L(t)\| / \|\delta h_L(1)\|$ over $300$ generated tokens ($200$ for \texttt{Qwen3.5-2B}; $r=0.1$) across eight trained LLMs.}
     \label{fig:time-all-models}
 \end{figure}
