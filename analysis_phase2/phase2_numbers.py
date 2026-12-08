@@ -145,6 +145,28 @@ def main():
         if x:
             print("%-14s dirs=%d frac=%.2f" % (NAME[m], x["n_dirs_total"], x["frac"]))
 
+    # ---- teacher-forced prediction of the first flip ----------------------
+    import fig_predict
+    print("\n== prediction of the first flip from the fixed-input pass ==")
+    pred = {}
+    for m in MODELS:
+        a, p = fig_predict._pair_arrays(D, m)
+        if a is None:
+            continue
+        ok = (a >= 0) & (p >= 0)
+        if not ok.sum():
+            continue
+        err = np.abs(a[ok] - p[ok])
+        rho = fig_predict._spearman(a[ok], p[ok])
+        pred[NAME[m]] = dict(n=int(ok.sum()), exact=float((err == 0).mean()),
+                             pm1=float((err <= 1).mean()), rho=rho,
+                             med_err=float(np.median(err)))
+        print("%-14s n=%-5d exact=%.2f  pm1=%.2f  rho=%.2f  med|err|=%d" % (
+            NAME[m], ok.sum(), (err == 0).mean(), (err <= 1).mean(), rho,
+            np.median(err)))
+    out["_predict"] = pred
+    json.dump(out, open(OUT, "w"), indent=1)
+
 
 if __name__ == "__main__":
     main()

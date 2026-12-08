@@ -358,7 +358,42 @@ def fig_Lend_violin(D):
     save(fig, "Lend_violin.png")
 
 
+def fig_old_vs_new(D):
+    """Old 600-1600 step soft-loop fit vs the new matched-control fit."""
+    import json
+    import os
+    from summary import HERE
+    p = os.path.join(HERE, "analysis_update", "pack_loop_core.json")
+    if not os.path.exists(p):
+        return
+    old = json.load(open(p))
+    models = [m for m in MODELS if NAME[m] in old]
+    newv = []
+    for m in models:
+        ms = D.pair_fits(_pairs(D, "loop_replay_loop", model=m, mult=1, prompt=1,
+                               temp=1.0, long=0))
+        vals = [float(D.arr(x, "fit_L")) for x in ms if D.arr(x, "fit_L") is not None]
+        newv.append(float(np.nanmedian(vals)) if vals else np.nan)
+    oldv = [float(old[NAME[m]].get("L_inf", np.nan)) for m in models]
+    fig, ax = plt.subplots(figsize=(13.0, 4.8))
+    x = np.arange(len(models))
+    ax.bar(x - 0.19, np.maximum(oldv, 1e-3), 0.38, color="#999999",
+           label="old campaign (600-1600 steps, 8-128 dirs, unmatched replay)")
+    ax.bar(x + 0.19, newv, 0.38, color="#d62728",
+           label="this campaign (1600 steps, matched replay)")
+    ax.set_yscale("log")
+    ax.set_ylim(1e-3, 30)
+    ax.set_xticks(x)
+    ax.set_xticklabels([NAME[m] for m in models], rotation=30, ha="right")
+    ax.set_ylabel("$L_\\infty$ (nats)")
+    ax.grid(axis="y", alpha=0.3, which="both")
+    ax.legend(fontsize=8)
+    ax.set_title("feedback saturation: old vs new matched-control fits", loc="left")
+    save(fig, "Linf_old_vs_new.png")
+
+
 def make_all(D):
+    fig_old_vs_new(D)
     fig_ratio_grid(D, 1, "ratio_matched_vs_ar_m1.png",
                    "closed loop vs replay controls")
     fig_ratio_grid(D, 4, "ratio_matched_vs_ar_m4.png",
