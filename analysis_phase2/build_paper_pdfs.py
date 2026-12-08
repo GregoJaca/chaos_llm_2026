@@ -113,13 +113,13 @@ def plain_decimal_formatter():
 
 
 def plain_log_y(ax):
-    ax.yaxis.set_major_locator(LogLocator(base=10, subs=(1.0,)))
+    ax.yaxis.set_major_locator(LogLocator(base=10, subs=(1.0, 2.0, 5.0)))
     ax.yaxis.set_major_formatter(plain_log_formatter())
     ax.yaxis.set_minor_formatter(NullFormatter())
 
 
 def plain_log_x(ax):
-    ax.xaxis.set_major_locator(LogLocator(base=10, subs=(1.0,)))
+    ax.xaxis.set_major_locator(LogLocator(base=10, subs=(1.0, 2.0, 5.0)))
     ax.xaxis.set_major_formatter(plain_log_formatter())
     ax.xaxis.set_minor_formatter(NullFormatter())
 
