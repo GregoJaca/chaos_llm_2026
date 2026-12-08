@@ -298,7 +298,7 @@ a_t = \frac{\|\delta h_L(t)\|}{\|\delta h_L(1)\|}.
 \subsection{Models, Controls, and Numerical Protocol}
 \label{subsec:experiments}
 
-Our primary trajectory and Jacobian analyses focus on \texttt{DeepSeek-R1-Distill-Qwen-1.5B} (\texttt{DeepSeek-1.5B}~\cite{deepseekR1,deepseek2025r1distillqwen1.5b}, $L=28$, $d=1536$, $V=151936$), and we replicate the long-horizon, depth-propagation, rotation, and closed-loop experiments across a suite of trained decoder-only models:
+Our primary trajectory and Jacobian analyses focus on \texttt{DeepSeek-R1-Distill-Qwen-1.5B} (\texttt{DeepSeek-1.5B}~\cite{deepseekR1,deepseek2025r1distillqwen1.5b}, $L=28$, $d=1536$, $V=151936$), and we replicate the long-run, depth-propagation, rotation, and closed-loop experiments across a suite of trained decoder-only models:
 \begin{itemize}
     \item \textbf{Small and medium Transformers:} \texttt{DeepSeek-1.5B} ($L=28, d=1536$), \texttt{Qwen2.5-3B}~\cite{qwen2024qwen25} ($L=36, d=2048$), \texttt{Qwen3-4B}~\cite{qwen2025qwen3} ($L=36, d=2560$), \texttt{Qwen3.5-2B} ($L=24, d=2048$, hybrid Gated DeltaNet~\cite{yang2024gated_deltanet} / full attention), \texttt{Phi-4-mini}~\cite{microsoft2025phi4minitechnicalreportcompact} ($L=32, d=3072$), and \texttt{Pythia-410m}~\cite{biderman2023pythia} ($L=24, d=1024$).
     \item \textbf{Larger Transformers:} \texttt{Qwen3.5-9B} ($L=32, d=4096$, 3:1 Gated DeltaNet / full attention), \texttt{DeepSeek-R1-Distill-Qwen-14B} (\texttt{DeepSeek-14B}~\cite{deepseekR1}, $L=48, d=5120$), \texttt{Qwen3-14B} ($L=40, d=5120$), and \texttt{Phi-4}~\cite{abdin2024phi4} ($L=40, d=5120$).
@@ -508,7 +508,7 @@ Figures~\ref{fig:long-horizon-ar-ds15} and~\ref{fig:long-horizon-ar-randqwen} sh
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_ar_ds15.pdf}
-    \caption{Long-horizon response $\|\delta h_\ell(t)\|$ vs.\ generated token $t$ across four saved layers of \texttt{DeepSeek-1.5B} ($r=0.2$, $1600$ tokens, $W=4096$) in four modes: (a) independent greedy AR ($128$ directions, $T \to 0$), (b) teacher-forced ($128$ directions), (c) soft replay of the AR reference trajectory ($64$ directions, $T=1$), and (d) closed soft loop ($128$ directions, $T=1$).}
+    \caption{Response $\|\delta h_\ell(t)\|$ vs.\ generated token $t$ across four saved layers of \texttt{DeepSeek-1.5B} ($r=0.2$, $1600$ tokens, $W=4096$) in four modes: (a) independent greedy AR ($128$ directions, $T \to 0$), (b) teacher-forced ($128$ directions), (c) soft replay of the AR reference trajectory ($64$ directions, $T=1$), and (d) closed soft loop ($128$ directions, $T=1$).}
     \label{fig:long-horizon-ar-ds15}
 \end{figure}
 
@@ -529,7 +529,7 @@ Extending this to all models and controls in Appendix~\ref{app:long_horizon} and
 
 \begin{table*}[t]
     \centering
-    \caption{Long-horizon campaign ($K=128$ directions for AR, loop, TF; $K=64$ for replay; $1600$ tokens; $W=4096$). ``div.'' is the percentage of directions with persistent divergence; ``median $t$'' is the median onset among diverged directions; $a(1600)$ is the median final-layer perturbation norm $\|\delta h_L(1600)\|$ in teacher forcing. Note that \texttt{Mamba-130m} includes $39/128$ $t=0$ onsets in AR from its first-token near-tie ($r=6$; see text).}
+    \caption{Calibrated-$r$ runs ($K=128$ directions for AR, loop, TF; $K=64$ for replay). ``div.'' is the percentage of directions with persistent divergence; ``median $t$'' is the median onset among diverged directions; $a(1600)$ is the median final-layer perturbation norm $\|\delta h_L(1600)\|$ in teacher forcing. Note that \texttt{Mamba-130m} includes $39/128$ $t=0$ onsets in AR from its first-token near-tie ($r=6$; see text).}
     \label{tab:long-horizon}
     \small
     \setlength{\tabcolsep}{4pt}
@@ -785,10 +785,10 @@ Figure~\ref{fig:loop-selfreg-big} extends the small-model margin comparison of F
     \label{fig:loop-selfreg-big}
 \end{figure}
 
-\section{Per-Model Long-Horizon Grids and Window Exits}
+\section{Per-Model Grids and Sliding-Window Propagation}
 \label{app:long_horizon}
 
-This appendix presents the trajectories from the calibrated-$r$ long-horizon campaign summarized in Sec.~\ref{subsec:ar_vs_tf}, together with the $4000$-token sliding-window demonstration.
+This appendix presents the trajectories from the calibrated-$r$ runs summarized in Sec.~\ref{subsec:ar_vs_tf}, together with the sliding-window demonstration.
 
 \paragraph{Single late decision point in \texttt{Qwen3-14B}.}
 \texttt{Qwen3-14B} ($r=0.3$) is the clearest late single-decision-point case: perturbations remain flat for nearly a thousand tokens until $120$ of $124$ AR directions first diverge at $t=999$ (unperturbed reference margin $0.016$ nats), while replay remains flat ($0\%$ divergence) and the closed soft loop diverges earlier at $t=226$.
