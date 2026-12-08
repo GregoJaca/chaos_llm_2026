@@ -61,6 +61,12 @@ def _plain_log_formatter():
     return FuncFormatter(fmt)
 
 
+def _plain_log_y(ax):
+    ax.yaxis.set_major_locator(LogLocator(base=10, subs=(1.0,)))
+    ax.yaxis.set_major_formatter(_plain_log_formatter())
+    ax.yaxis.set_minor_formatter(NullFormatter())
+
+
 def _decade_ylim(ax, vals):
     """Limit a log axis to decade bounds with power-of-ten ticks only."""
     v = np.asarray(vals, float)
@@ -74,7 +80,7 @@ def _decade_ylim(ax, vals):
     ticks = [10.0 ** e for e in range(lo_e, hi_e + 1)]
     ax.set_ylim(ticks[0], ticks[-1])
     ax.set_yticks(ticks)
-    ax.yaxis.set_major_formatter(_plain_log_formatter())
+    _plain_log_y(ax)
     ax.yaxis.set_minor_formatter(NullFormatter())
 
 
@@ -198,12 +204,12 @@ def build_depth_relative_grid():
         ax.fill_between(x[1:], Rlo[1:] / Rn[1], Rhi[1:] / Rn[1], color=c, alpha=0.18, lw=0)
         ax.axhline(1.0, color="k", ls=":", lw=0.9)
         ax.set_yscale("log")
-        ax.yaxis.set_major_formatter(_plain_log_formatter())
+        _plain_log_y(ax)
         ax.set_title(m)
         ax.grid(True, which="both", alpha=0.25)
     for j in range(len(models), 12):
         axes.flat[j].axis("off")
-    fig.supxlabel(r"normalized depth $\ell / (L - 1)$", y=0.01)
+    fig.supxlabel(r"normalized depth $\ell / (L - 1)$", y=0.04)
     fig.supylabel(r"$R_\ell / R_1$", x=0.01)
     fig.tight_layout(rect=(0.025, 0.09, 1.0, 1.0))
     save_pub(fig, "pack_depth_relative_grid")
@@ -236,7 +242,7 @@ def _plot_horizon_panel(ax, d, title, mark_div=True, show_legend=False):
         a = np.median(dh[:, li, :], axis=0)
         ax.loglog(t, a[1:], lw=1.6, color=cols[li], label=rf"$\ell={layers[li]}$")
     # median-onset vertical line removed per author request (2026-12-08)
-    ax.yaxis.set_major_formatter(_plain_log_formatter())
+    _plain_log_y(ax)
     ax.set_title(title, loc="left")
     if show_legend:
         ax.legend(loc="best", fontsize=11.0)
@@ -253,7 +259,7 @@ def build_long_horizon_figures():
         fig, axes = plt.subplots(2, 2, figsize=(9.4, 6.4), sharex=True)
         for idx, (ax, d, lbl) in enumerate(zip(axes.flat, ds, slots)):
             _plot_horizon_panel(ax, d, lbl, mark_div=True, show_legend=(idx == 0))
-        fig.supxlabel(r"generated token $t$", y=0.01)
+        fig.supxlabel(r"generated token $t$", y=0.04)
         fig.supylabel(r"$\|\delta h_\ell(t)\|$", x=0.01)
         fig.tight_layout(rect=(0.025, 0.09, 1.0, 1.0))
         save_pub(fig, f"long_horizon_ar_{TAGS[name]}")
@@ -273,7 +279,7 @@ def build_long_horizon_figures():
             _plot_horizon_panel(ax, d, name, mark_div=mark_div, show_legend=False)
         handles = [plt.Line2D([0], [0], color=c, lw=2.0) for c in LAYER_COLS_4]
         _shared_legend(fig, handles, layer_labels, ncol=4, y=1.01)
-        fig.supxlabel(r"generated token $t$", y=0.01)
+        fig.supxlabel(r"generated token $t$", y=0.04)
         fig.supylabel(r"$\|\delta h_\ell(t)\|$", x=0.01)
         fig.tight_layout(rect=(0.025, 0.10, 1.0, 0.94))
         save_pub(fig, fname)
@@ -305,7 +311,7 @@ def build_long_horizon_figures():
     ]
     labels = [MODE_STYLE[k]["label"] for k in ("ar", "loop", "replay")]
     _shared_legend(fig, handles, labels, ncol=3, y=1.01)
-    fig.supxlabel(r"first divergence step $t$", y=0.01)
+    fig.supxlabel(r"first divergence step $t$", y=0.04)
     fig.supylabel("diverged fraction", x=0.01)
     fig.tight_layout(rect=(0.025, 0.10, 1.0, 0.94))
     save_pub(fig, "long_horizon_divergence_ecdf")
@@ -389,7 +395,7 @@ def build_4k_deepseek():
         ax.loglog(t, a[1:], lw=1.7, color=c, label=rf"$\ell={int(d4k['layers'][li])}$")
     ax.set_xlabel(r"generated token $t$")
     ax.set_ylabel(r"$\|\delta h_\ell(t)\|$")
-    ax.yaxis.set_major_formatter(_plain_log_formatter())
+    _plain_log_y(ax)
     ax.set_title("DeepSeek-1.5B", loc="left")
     ax.legend(loc="lower left")
     ax.grid(alpha=0.25, which="both")
@@ -432,7 +438,7 @@ def build_time_figures():
             a = a / max(a[1], 1e-30)
             ax.plot(np.arange(len(a)), a, color=c, lw=1.4, label=rf"$\ell={lay[j]}$")
         ax.set_yscale("log")
-        ax.yaxis.set_major_formatter(_plain_log_formatter())
+        _plain_log_y(ax)
         ax.set_xlim(0, 300)
         ax.axhline(1.0, color="k", ls=":", lw=0.8)
         lo_y, hi_y = ax.get_ylim()
@@ -444,7 +450,7 @@ def build_time_figures():
     axes.flat[7].tick_params(labelbottom=True)
     _handles = [plt.Line2D([0], [0], color=c, lw=1.8) for c in LAYER_COLS_3]
     _shared_legend(fig, _handles, ["first saved $\\ell$", "middle $\\ell$", "last $\\ell$"], ncol=3, y=1.015)
-    fig.supxlabel(r"generated token $t$", y=0.01)
+    fig.supxlabel(r"generated token $t$", y=0.04)
     fig.supylabel(r"$\|\delta h_\ell(t)\| / \|\delta h_\ell(1)\|$", x=0.01)
     fig.tight_layout(rect=(0.025, 0.09, 1.0, 1.0))
     save_pub(fig, "pack_time_layers_controls")
@@ -459,11 +465,11 @@ def build_time_figures():
         ax.plot(np.arange(len(a)), a, color=MODEL_COL[n], lw=1.6)
         ax.axhline(1.0, color="k", ls=":", lw=0.8)
         ax.set_yscale("log")
-        ax.yaxis.set_major_formatter(_plain_log_formatter())
+        _plain_log_y(ax)
         ax.set_xlim(0, 300)
         ax.set_title(n)
         ax.grid(True, which="both", alpha=0.25)
-    fig.supxlabel(r"generated token $t$", y=0.01)
+    fig.supxlabel(r"generated token $t$", y=0.04)
     fig.supylabel(r"$\|\delta h_L(t)\| / \|\delta h_L(1)\|$", x=0.01)
     fig.tight_layout(rect=(0.025, 0.09, 1.0, 1.0))
     save_pub(fig, "pack_time_all_models")
@@ -634,7 +640,7 @@ def build_loop_sampling_modes():
     labels = [MODE_STYLE[m]["label"] for m in ("loop", "crn", "replay")]
     ax_leg.legend(handles, labels, loc="center", fontsize=13.5, frameon=False)
 
-    fig.supxlabel(r"step $t$", y=0.01)
+    fig.supxlabel(r"step $t$", y=0.04)
     fig.supylabel(r"$\|\delta h_L(t)\| / \|\delta h_L(1)\|$", x=0.01)
     fig.tight_layout(rect=(0.025, 0.09, 1.0, 1.0))
     save_pub(fig, "pack_loop_sampling_modes_t600_loglog")
@@ -697,7 +703,7 @@ def build_loop_ratio_grids():
             plt.Line2D([0], [0], color="k", ls="--", lw=1.6),
         ]
         _shared_legend(fig, handles, ["median (IQR)", "saturating fit"], ncol=2, y=1.01)
-        fig.supxlabel(r"step $t$", y=0.01)
+        fig.supxlabel(r"step $t$", y=0.04)
         fig.supylabel(r"$a_{\mathrm{closed}}(t) / a_{\mathrm{replay}}(t)$", x=0.01)
         fig.tight_layout(rect=(0.025, 0.10, 1.0, 0.94))
         save_pub(fig, fname)
@@ -737,7 +743,7 @@ def build_loop_metric_T_fsle_finitetime():
         plt.Line2D([0], [0], color=MODE_STYLE["replay"]["color"], marker="s", ls="--", lw=1.8),
     ]
     _shared_legend(fig, handles, [MODE_STYLE["loop"]["label"], MODE_STYLE["replay"]["label"]], ncol=2, y=1.01)
-    fig.supxlabel(r"temperature $T$", y=0.01)
+    fig.supxlabel(r"temperature $T$", y=0.04)
     fig.supylabel(r"$M$", x=0.01)
     fig.tight_layout(rect=(0.025, 0.11, 1.0, 0.92))
     save_pub(fig, "pack_loop_metric_T")
@@ -774,7 +780,7 @@ def build_loop_metric_T_fsle_finitetime():
         plt.Line2D([0], [0], color=MODE_STYLE["replay"]["color"], marker="o", ls="--", lw=1.8),
     ]
     _shared_legend(fig, handles, [MODE_STYLE["loop"]["label"], MODE_STYLE["replay"]["label"]], ncol=2, y=1.01)
-    fig.supxlabel(r"$\log S$", y=0.01)
+    fig.supxlabel(r"$\log S$", y=0.04)
     fig.supylabel(r"$\log S / t_S$ (nats/step)", x=0.01)
     fig.tight_layout(rect=(0.025, 0.11, 1.0, 0.92))
     save_pub(fig, "pack_loop_fsle")
@@ -819,7 +825,7 @@ def build_loop_metric_T_fsle_finitetime():
         for k in ("loop", "replay")
     ]
     _shared_legend(fig, handles, [MODE_STYLE[k]["label"] for k in ("loop", "replay")], ncol=2, y=1.01)
-    fig.supxlabel(r"lag $\tau$", y=0.01)
+    fig.supxlabel(r"lag $\tau$", y=0.04)
     fig.supylabel(r"$\Lambda(\tau)$", x=0.01)
     fig.tight_layout(rect=(0.025, 0.11, 1.0, 0.92))
     save_pub(fig, "pack_loop_finitetime")
