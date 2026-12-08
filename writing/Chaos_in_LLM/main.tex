@@ -495,7 +495,7 @@ Second, measuring $\|\delta h_\ell\|$ alone can be misleading because the baseli
 \subsection{Autoregressive vs.\ Teacher-Forced Generation, Logit Margins, and Window Propagation}
 \label{subsec:ar_vs_tf}
 
-We follow perturbations during generation. The dense-Gaussian radius $r$ is calibrated per model (600-token ladder; smallest $r$ with greedy divergence; Table~\ref{tab:long-horizon}). Divergence begins at the first token differing from the in-batch unperturbed greedy reference, provided at least $25$ tokens differ within some $50$-token window. Replay feeds the expected embeddings $e_{\mathrm{ref}}(t)$ recorded along the unperturbed AR reference trajectory.
+We follow perturbations during generation. The dense-Gaussian radius $r$ is calibrated per model (600-token ladder; smallest $r$ with greedy divergence; Table~\ref{tab:long-horizon}). Divergence begins at the first token differing from the unperturbed greedy reference, provided at least $25$ tokens differ within some $50$-token window. Replay feeds the expected embeddings $e_{\mathrm{ref}}(t)$ recorded along the unperturbed AR reference trajectory.
 % GGG this was a very poorly written paragraph. not so clear and too much unnecessary info.
 % GGG-ANSWER: Rewritten concisely below (calibration, onset definition, replay orbit only). Separate commit.
 
