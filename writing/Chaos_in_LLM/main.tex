@@ -482,7 +482,7 @@ First, we measure the principal angle between the top right singular vectors of 
 % GGG do we have these values for every model? do we already have the data yes no?
 % GGG-ANSWER: No: angles measured for 5 models only (DeepSeek-1.5B, DeepSeek-14B, Qwen3-14B, Phi-4, randQwen; results/**/nonnorm*.npz). The other seven models were not run. Numbers kept in text; figure removed per your instruction (separate commit).
 
-Second, measuring $\|\delta h_\ell\|$ alone can be misleading because the baseline hidden state norm $\|h_\ell\|$ itself grows substantially across layers~\cite{sun2025curse_of_depth,kim2025periln}. Because the final unembedding head applies RMSNorm before computing logits, a pure scaling of $\|h_\ell\|$ does not change the output distribution; only the relative perturbation $R_\ell = \|\delta h_\ell\| / \|h_\ell\|$ affects token probabilities. Figure~\ref{fig:depth-relative-grid} plots $R_\ell / R_1$ against normalized depth $\ell/(L-1)$ under teacher-forced prompt perturbations at $r=0.1$ ($t=50$). The relative perturbation initially rises in shallow layers, then diverges by model scale: in the small Transformers (\texttt{DeepSeek-1.5B}, \texttt{Qwen2.5-3B}, \texttt{Qwen3-4B}, \texttt{Qwen3.5-2B}) it plateaus around $1.5\text{--}4\times$ (with \texttt{Phi-4-mini} reaching $\sim 43\times$), and in \texttt{Mamba-130m}, \texttt{Pythia-410m}, and \texttt{randQwen} it stays in the range $0.6\text{--}1.6\times$, whereas in all three $14\mathrm{B}$ models (\texttt{DeepSeek-14B}, \texttt{Qwen3-14B}, \texttt{Phi-4}) it decays below $1$ ($\sim 0.3\text{--}0.4\times$). Thus, in larger trained models, the hidden state grows faster than the perturbation, reducing its relative impact across depth.
+Second, measuring $\|\delta h_\ell\|$ alone can be misleading because the baseline hidden state norm $\|h_\ell\|$ itself grows substantially across layers~\cite{sun2025curse_of_depth,kim2025periln}. Because the final unembedding head applies RMSNorm before computing logits, a pure scaling of $\|h_\ell\|$ does not change the output distribution; only the relative perturbation $R_\ell = \|\delta h_\ell\| / \|h_\ell\|$ affects token probabilities. The relative perturbation initially rises in shallow layers, then diverges by model scale: in the small Transformers (\texttt{DeepSeek-1.5B}, \texttt{Qwen2.5-3B}, \texttt{Qwen3-4B}, \texttt{Qwen3.5-2B}) it plateaus around $1.5\text{--}4\times$ (with \texttt{Phi-4-mini} reaching $\sim 43\times$), and in \texttt{Mamba-130m}, \texttt{Pythia-410m}, and \texttt{randQwen} it stays in the range $0.6\text{--}1.6\times$, whereas in all three $14\mathrm{B}$ models (\texttt{DeepSeek-14B}, \texttt{Qwen3-14B}, \texttt{Phi-4}) it decays below $1$ ($\sim 0.3\text{--}0.4\times$). Thus, in larger trained models, the hidden state grows faster than the perturbation, reducing its relative impact across depth (Fig.~\ref{fig:depth-relative-grid}).
 
 \begin{figure}[H]
     \centering
@@ -580,7 +580,7 @@ Figure~\ref{fig:loop-loglog-ds15} shows the resulting contrast for \texttt{DeepS
     \label{fig:loop-metric-M}
 \end{figure}
 
-To verify that closed-loop amplification is caused by continuous distributional feedback rather than by sampling noise, Fig.~\ref{fig:loop-metric-M} compares the mean log amplification $M = \langle \log a_t \rangle_t$ across closed loop, CRN, and replay (full time-series comparison in Appendix Fig.~\ref{fig:loop-sampling-modes-t600}). Closed-loop $M$ is strongly positive in every model ($1.1\text{--}5.2$ nats, lowest in \texttt{randQwen} at $1.1$), whereas CRN and matched replay remain at or below $0$ in nearly all models (exceptions: CRN in \texttt{Qwen2.5-3B} at $M \approx 0.2$ and replay in \texttt{Qwen3.5-9B} at $M \approx 0.8$). Notably, \texttt{Mamba-130m} also exhibits closed-loop amplification ($M \approx 1.7$ nats) despite its strictly contracting internal SSM state, showing that distributional output-to-input feedback destabilizes even a contracting sequence backbone.
+Against the CRN and matched-replay controls (full time-series in Appendix Fig.~\ref{fig:loop-sampling-modes-t600}), closed-loop $M$ is strongly positive in every model ($1.1\text{--}5.2$ nats, lowest in \texttt{randQwen} at $1.1$), whereas CRN and matched replay remain at or below $0$ in nearly all models (exceptions: CRN in \texttt{Qwen2.5-3B} at $M \approx 0.2$ and replay in \texttt{Qwen3.5-9B} at $M \approx 0.8$). Notably, \texttt{Mamba-130m} also exhibits closed-loop amplification ($M \approx 1.7$ nats) despite its strictly contracting internal SSM state, showing that distributional output-to-input feedback destabilizes even a contracting sequence backbone.
 
 \begin{figure}[H]
     \centering
@@ -589,7 +589,7 @@ To verify that closed-loop amplification is caused by continuous distributional 
     \label{fig:loop-selfreg}
 \end{figure}
 
-Figure~\ref{fig:loop-selfreg} explains why trained models saturate while \texttt{randQwen} does not. When $m_t \lesssim T$, multiple tokens carry non-negligible softmax probability, so perturbations in the logits alter the expected embedding $e_t$ fed into the next step and $a_t$ grows. Once the trajectory enters a high-margin regime ($m_t > T$), the softmax distribution concentrates on a single token (often a fixed point or periodic repetition cycle of 2--40 tokens, though some models such as \texttt{Qwen3-4B} saturate on a non-periodic confident trajectory), closing the feedback channel~\cite{wu2025single_threaded} and freezing $a_t$. In contrast, \texttt{randQwen} remains at $m_t < 1$ on $100\%$ of steps and therefore continues growing without saturating over the full $1600$-step run. The same self-regulation mechanism holds for the $14\mathrm{B}$ models (Appendix Fig.~\ref{fig:loop-selfreg-big}).
+Figure~\ref{fig:loop-selfreg} explains why trained models saturate while \texttt{randQwen} does not. When $m_t \lesssim T$, multiple tokens carry non-negligible softmax probability, so perturbations in the logits alter the expected embedding $e_t$ fed into the next step and $a_t$ grows. Once the trajectory enters a high-margin regime ($m_t > T$), the softmax distribution concentrates on a single token (often a fixed point or periodic repetition cycle of 2--40 tokens, though some models such as \texttt{Qwen3-4B} saturate on a non-periodic confident trajectory), closing the feedback channel~\cite{wu2025single_threaded} and freezing $a_t$. In contrast, \texttt{randQwen} remains at $m_t < 1$ on $100\%$ of steps and therefore continues growing without saturating. The same self-regulation mechanism holds for the $14\mathrm{B}$ models (Appendix Fig.~\ref{fig:loop-selfreg-big}).
 
 \subsection{Recurrence Plots}
 \label{subsec:rp_results}
@@ -729,7 +729,7 @@ Both assumptions hold reasonably well across the network, with the largest devia
 This appendix provides the underlying time series, per-model ratio curves, temperature sweeps, growth-rate diagnostics, and $14\mathrm{B}$ margin-regulation checks supporting Sec.~\ref{subsec:closed_loop}.
 
 \paragraph{Time series across sampling and replay modes.}
-Figure~\ref{fig:loop-sampling-modes-t600} shows normalized last-layer trajectories over $t \le 600$ at $T=1$, truncated from the $1600$-step runs behind Fig.~\ref{fig:loop-metric-M} (CRN not run for \texttt{Qwen3-4B}, \texttt{Phi-4-mini}, or \texttt{Pythia-410m}). CRN tracks matched replay near or below unity where available, isolating continuous distributional feedback as the driver of amplification.
+CRN tracks matched replay near or below unity where available (Fig.~\ref{fig:loop-sampling-modes-t600}), isolating continuous distributional feedback as the driver of amplification; CRN was not run for \texttt{Qwen3-4B}, \texttt{Phi-4-mini}, or \texttt{Pythia-410m}.
 
 \begin{figure}[H]
     \centering
@@ -739,7 +739,7 @@ Figure~\ref{fig:loop-sampling-modes-t600} shows normalized last-layer trajectori
 \end{figure}
 
 \paragraph{Per-model closed-to-replay feedback ratios.}
-Whereas Fig.~\ref{fig:loop-loglog-ds15} inspects a single $3000$-step \texttt{DeepSeek-1.5B} run, Fig.~\ref{fig:loop-ratio-linlog} displays the matched ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ ($1600$ steps, $64$ paired directions per model). Several models exhibit abrupt step-like jumps when the closed loop diverges onto a distinct trajectory (so a smooth single exponential fits poorly in \texttt{Qwen3.5-9B}, $R^2_{\log} \approx 0.02$), whereas \texttt{randQwen} follows slow, non-saturating exponential growth ($R^2_{\log} = 1.00$).
+The matched ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ ($64$ paired directions per model) jumps abruptly in several models when the closed loop diverges onto a distinct trajectory (so a smooth single exponential fits poorly in \texttt{Qwen3.5-9B}, $R^2_{\log} \approx 0.02$), whereas \texttt{randQwen} grows slowly without saturating ($R^2_{\log} = 1.00$) (Fig.~\ref{fig:loop-ratio-linlog}).
 
 \begin{figure}[H]
     \centering
@@ -749,7 +749,7 @@ Whereas Fig.~\ref{fig:loop-loglog-ds15} inspects a single $3000$-step \texttt{De
 \end{figure}
 
 \paragraph{Temperature dependence.}
-Figure~\ref{fig:loop-metric-T} tracks the mean log amplification $M$ across temperatures $T \in \{0.35, 0.5, 1, 2\}$ over $1600$ steps in the eight models with a temperature sweep. Closed-loop $M$ exceeds matched replay at $T \le 1$ in all eight models but weakens at $T=2$ ($M \le 0$ in \texttt{Mamba-130m} and \texttt{Qwen3.5-9B}), while replay $M$ remains near or below zero at most temperatures.
+Closed-loop $M$ exceeds matched replay at $T \le 1$ in all eight models with a temperature sweep but weakens at $T=2$ ($M \le 0$ in \texttt{Mamba-130m} and \texttt{Qwen3.5-9B}), while replay $M$ remains near or below zero at most temperatures (Fig.~\ref{fig:loop-metric-T}).
 
 \begin{figure}[H]
     \centering
@@ -776,7 +776,7 @@ To complement the time-averaged scalar $M$, Fig.~\ref{fig:loop-fsle} plots the f
 \end{figure}
 
 \paragraph{Margin self-regulation in $14\mathrm{B}$ models.}
-Figure~\ref{fig:loop-selfreg-big} extends the small-model margin comparison of Fig.~\ref{fig:loop-selfreg} to \texttt{DeepSeek-14B} and \texttt{Qwen3-14B} over $1600$ steps. Both $14\mathrm{B}$ models remain near baseline until a delayed transition around $t \approx 200$, then jump and lock into plateaued regimes with $m_t > 1$ on $72\text{--}79\%$ of steps.
+Both $14\mathrm{B}$ models remain near baseline until a delayed transition around $t \approx 200$, then jump and plateau with $m_t > 1$ on $72\text{--}79\%$ of steps (Fig.~\ref{fig:loop-selfreg-big}).
 
 \begin{figure}[H]
     \centering
@@ -794,7 +794,7 @@ This appendix presents the trajectories from the calibrated-$r$ runs summarized 
 \texttt{Qwen3-14B} ($r=0.3$) is the clearest late single-decision-point case: perturbations remain flat for nearly a thousand tokens until $120$ of $124$ AR directions first diverge at $t=999$ (unperturbed reference margin $0.016$ nats), while replay remains flat ($0\%$ divergence) and the closed soft loop diverges earlier at $t=226$.
 
 \paragraph{All $12$ models across four generation modes.}
-Figures~\ref{fig:long-horizon-ind-grid}--\ref{fig:long-horizon-replay-grid} show the median layer-resolved response $\|\delta h_\ell(t)\|$ in all four modes at the per-model radii in Table~\ref{tab:long-horizon}. In greedy AR (Fig.~\ref{fig:long-horizon-ind-grid}), every model exhibits an abrupt upward jump at its dominant near-tie token (except \texttt{Qwen3-4B}, where only $20\%$ of directions diverge so the median stays near baseline while the upper distribution diverges); teacher forcing (Fig.~\ref{fig:long-horizon-tf-grid}) and replay (Fig.~\ref{fig:long-horizon-replay-grid}) remain bounded without growth across all $12$ models, whereas the closed soft loop (Fig.~\ref{fig:long-horizon-loop-grid}) amplifies perturbations by one to three orders of magnitude in every trained model.
+Radii are in Table~\ref{tab:long-horizon}. In greedy AR (Fig.~\ref{fig:long-horizon-ind-grid}), every model exhibits an abrupt upward jump at its dominant near-tie token (except \texttt{Qwen3-4B}, where only $20\%$ of directions diverge so the median stays near baseline while the upper distribution diverges); teacher forcing (Fig.~\ref{fig:long-horizon-tf-grid}) and replay (Fig.~\ref{fig:long-horizon-replay-grid}) remain bounded without growth across all $12$ models, whereas the closed soft loop (Fig.~\ref{fig:long-horizon-loop-grid}) amplifies perturbations by one to three orders of magnitude in every trained model.
 
 \begin{figure}[H]
     \centering
@@ -825,7 +825,7 @@ Figures~\ref{fig:long-horizon-ind-grid}--\ref{fig:long-horizon-replay-grid} show
 \end{figure}
 
 \paragraph{Layer-by-layer window propagation.}
-Figure~\ref{fig:long-horizon-4k} shows the staggered drops at $t=669, 1362, 2055, 2649$ predicted by Eq.~\eqref{eq:window_law} as the prompt perturbation leaves successive layers' windows (values below $10^{-12}$ are floored for log plotting). Finally, Fig.~\ref{fig:time-all-models} isolates the final saved layer under teacher forcing across the eight trained Transformer LLMs over $300$ steps ($200$ steps for \texttt{Qwen3.5-2B}) at uniform $r=0.1$.
+Figure~\ref{fig:long-horizon-4k} shows the staggered drops at $t=669, 1362, 2055, 2649$ predicted by Eq.~\eqref{eq:window_law} as the prompt perturbation leaves successive layers' windows (values below $10^{-12}$ are floored for log plotting).
 
 \begin{figure}[H]
     \centering
