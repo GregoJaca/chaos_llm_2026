@@ -308,7 +308,7 @@ Our primary trajectory and Jacobian analyses focus on \texttt{DeepSeek-R1-Distil
 
 To avoid cross-batch reduction noise, every experiment processes a batch of $1 + K$ parallel rows with identical weights and prompt: row $0$ is the unperturbed reference ($r=0$), and rows $1,\dots,K$ receive independent perturbations of radius $r$. In the single-block Jacobian, finite-size layer scaling, and threshold experiments, $K$ directions are drawn either as orthogonal sparse-simplex unit vectors on the flattened prompt tensor $E \in \mathbb{R}^{P \times d}$ or as dense Gaussian unit vectors of total norm $r$, using fixed-length generation.
 %(no early end-of-sequence truncation). 
-Unless a sliding-window experiment specifies a window size $W$, we use $W=4096$ (untruncated over the generated horizon).
+Unless a sliding-window experiment specifies a window size $W$, we use the full attention window ($W=4096$).
 % GGG was the output length always <= $W=4096$ or not? I want to know if "we use $W=4096$ (untruncated over the generated horizon)" was correct or not. if yes, then I'd just say "we use the full attention window"
 % GGG-ANSWER: Yes: every $W=4096$ run totals at most ~3070 tokens (3000 generated + prompt), below 4096, so the window never truncates; only the explicit $W=100$--$300$ runs truncate. Sentence shortened accordingly (separate commit).
 
