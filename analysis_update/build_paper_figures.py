@@ -12,7 +12,7 @@ import sys
 from collections import Counter
 
 import numpy as np
-from matplotlib.ticker import NullFormatter
+from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 from PIL import Image
 from scipy.optimize import curve_fit
 
@@ -47,6 +47,35 @@ def _shared_legend(fig, handles, labels, ncol=None, y=1.01):
         columnspacing=1.6,
         handletextpad=0.6,
     )
+
+
+def _plain_log_formatter():
+    """Log-axis ticks: powers of ten as $10^k$, everything else plain (0.6 not 6e-1)."""
+    def fmt(v, pos):
+        if v <= 0:
+            return ""
+        lv = np.log10(v)
+        if abs(lv - round(lv)) < 1e-9:
+            return f"$10^{{{int(round(lv))}}}$"
+        return f"{v:.3g}"
+    return FuncFormatter(fmt)
+
+
+def _decade_ylim(ax, vals):
+    """Limit a log axis to decade bounds with power-of-ten ticks only."""
+    v = np.asarray(vals, float)
+    v = v[np.isfinite(v) & (v > 0)]
+    if len(v) == 0:
+        return
+    lo_e = int(np.floor(np.log10(v.min() * 0.8)))
+    hi_e = int(np.ceil(np.log10(v.max() * 1.25)))
+    if hi_e - lo_e < 1:
+        hi_e = lo_e + 1
+    ticks = [10.0 ** e for e in range(lo_e, hi_e + 1)]
+    ax.set_ylim(ticks[0], ticks[-1])
+    ax.set_yticks(ticks)
+    ax.yaxis.set_major_formatter(_plain_log_formatter())
+    ax.yaxis.set_minor_formatter(NullFormatter())
 
 
 def _pick4(dh, layers):
@@ -169,13 +198,14 @@ def build_depth_relative_grid():
         ax.fill_between(x[1:], Rlo[1:] / Rn[1], Rhi[1:] / Rn[1], color=c, alpha=0.18, lw=0)
         ax.axhline(1.0, color="k", ls=":", lw=0.9)
         ax.set_yscale("log")
+        ax.yaxis.set_major_formatter(_plain_log_formatter())
         ax.set_title(m)
         ax.grid(True, which="both", alpha=0.25)
     for j in range(len(models), 12):
         axes.flat[j].axis("off")
     fig.supxlabel(r"normalized depth $\ell / (L - 1)$", y=0.01)
     fig.supylabel(r"$R_\ell / R_1$", x=0.01)
-    fig.tight_layout(rect=(0.025, 0.03, 1.0, 1.0))
+    fig.tight_layout(rect=(0.025, 0.09, 1.0, 1.0))
     save_pub(fig, "pack_depth_relative_grid")
 
 
@@ -206,6 +236,7 @@ def _plot_horizon_panel(ax, d, title, mark_div=True, show_legend=False):
         a = np.median(dh[:, li, :], axis=0)
         ax.loglog(t, a[1:], lw=1.6, color=cols[li], label=rf"$\ell={layers[li]}$")
     # median-onset vertical line removed per author request (2026-12-08)
+    ax.yaxis.set_major_formatter(_plain_log_formatter())
     ax.set_title(title, loc="left")
     if show_legend:
         ax.legend(loc="best", fontsize=11.0)
@@ -224,7 +255,7 @@ def build_long_horizon_figures():
             _plot_horizon_panel(ax, d, lbl, mark_div=True, show_legend=(idx == 0))
         fig.supxlabel(r"generated token $t$", y=0.01)
         fig.supylabel(r"$\|\delta h_\ell(t)\|$", x=0.01)
-        fig.tight_layout(rect=(0.025, 0.03, 1.0, 1.0))
+        fig.tight_layout(rect=(0.025, 0.09, 1.0, 1.0))
         save_pub(fig, f"long_horizon_ar_{TAGS[name]}")
 
     # 3x4 grids for each mode (TF, loop, replay, independent AR)
@@ -244,7 +275,7 @@ def build_long_horizon_figures():
         _shared_legend(fig, handles, layer_labels, ncol=4, y=1.01)
         fig.supxlabel(r"generated token $t$", y=0.01)
         fig.supylabel(r"$\|\delta h_\ell(t)\|$", x=0.01)
-        fig.tight_layout(rect=(0.025, 0.03, 1.0, 0.96))
+        fig.tight_layout(rect=(0.025, 0.10, 1.0, 0.94))
         save_pub(fig, fname)
 
     # ECDF of token divergence
@@ -276,7 +307,7 @@ def build_long_horizon_figures():
     _shared_legend(fig, handles, labels, ncol=3, y=1.01)
     fig.supxlabel(r"first divergence step $t$", y=0.01)
     fig.supylabel("diverged fraction", x=0.01)
-    fig.tight_layout(rect=(0.025, 0.03, 1.0, 0.96))
+    fig.tight_layout(rect=(0.025, 0.10, 1.0, 0.94))
     save_pub(fig, "long_horizon_divergence_ecdf")
 
     # Mode summary heatmap
@@ -358,6 +389,7 @@ def build_4k_deepseek():
         ax.loglog(t, a[1:], lw=1.7, color=c, label=rf"$\ell={int(d4k['layers'][li])}$")
     ax.set_xlabel(r"generated token $t$")
     ax.set_ylabel(r"$\|\delta h_\ell(t)\|$")
+    ax.yaxis.set_major_formatter(_plain_log_formatter())
     ax.set_title("DeepSeek-1.5B", loc="left")
     ax.legend(loc="lower left")
     ax.grid(alpha=0.25, which="both")
@@ -400,20 +432,21 @@ def build_time_figures():
             a = a / max(a[1], 1e-30)
             ax.plot(np.arange(len(a)), a, color=c, lw=1.4, label=rf"$\ell={lay[j]}$")
         ax.set_yscale("log")
+        ax.yaxis.set_major_formatter(_plain_log_formatter())
         ax.set_xlim(0, 300)
         ax.axhline(1.0, color="k", ls=":", lw=0.8)
         lo_y, hi_y = ax.get_ylim()
         ax.set_ylim(lo_y, hi_y * 1.75)
         ax.set_title(n)
-        ax.legend(loc="upper center", ncol=3, fontsize=12.5, columnspacing=0.6,
-                  handlelength=1.0, handletextpad=0.3)
         ax.grid(True, which="both", alpha=0.25)
     for j in range(len(models_11), 12):
         axes.flat[j].axis("off")
     axes.flat[7].tick_params(labelbottom=True)
+    _handles = [plt.Line2D([0], [0], color=c, lw=1.8) for c in LAYER_COLS_3]
+    _shared_legend(fig, _handles, ["first saved $\\ell$", "middle $\\ell$", "last $\\ell$"], ncol=3, y=1.015)
     fig.supxlabel(r"generated token $t$", y=0.01)
     fig.supylabel(r"$\|\delta h_\ell(t)\| / \|\delta h_\ell(1)\|$", x=0.01)
-    fig.tight_layout(rect=(0.025, 0.03, 1.0, 1.0))
+    fig.tight_layout(rect=(0.025, 0.09, 1.0, 1.0))
     save_pub(fig, "pack_time_layers_controls")
 
     # 2x4 last-layer TF across 8 trained models
@@ -426,12 +459,13 @@ def build_time_figures():
         ax.plot(np.arange(len(a)), a, color=MODEL_COL[n], lw=1.6)
         ax.axhline(1.0, color="k", ls=":", lw=0.8)
         ax.set_yscale("log")
+        ax.yaxis.set_major_formatter(_plain_log_formatter())
         ax.set_xlim(0, 300)
         ax.set_title(n)
         ax.grid(True, which="both", alpha=0.25)
     fig.supxlabel(r"generated token $t$", y=0.01)
     fig.supylabel(r"$\|\delta h_L(t)\| / \|\delta h_L(1)\|$", x=0.01)
-    fig.tight_layout(rect=(0.025, 0.03, 1.0, 1.0))
+    fig.tight_layout(rect=(0.025, 0.09, 1.0, 1.0))
     save_pub(fig, "pack_time_all_models")
 
 
@@ -602,7 +636,7 @@ def build_loop_sampling_modes():
 
     fig.supxlabel(r"step $t$", y=0.01)
     fig.supylabel(r"$\|\delta h_L(t)\| / \|\delta h_L(1)\|$", x=0.01)
-    fig.tight_layout(rect=(0.025, 0.03, 1.0, 1.0))
+    fig.tight_layout(rect=(0.025, 0.09, 1.0, 1.0))
     save_pub(fig, "pack_loop_sampling_modes_t600_loglog")
 
 
@@ -665,7 +699,7 @@ def build_loop_ratio_grids():
         _shared_legend(fig, handles, ["median (IQR)", "saturating fit"], ncol=2, y=1.01)
         fig.supxlabel(r"step $t$", y=0.01)
         fig.supylabel(r"$a_{\mathrm{closed}}(t) / a_{\mathrm{replay}}(t)$", x=0.01)
-        fig.tight_layout(rect=(0.025, 0.03, 1.0, 0.96))
+        fig.tight_layout(rect=(0.025, 0.10, 1.0, 0.94))
         save_pub(fig, fname)
 
 
@@ -705,7 +739,7 @@ def build_loop_metric_T_fsle_finitetime():
     _shared_legend(fig, handles, [MODE_STYLE["loop"]["label"], MODE_STYLE["replay"]["label"]], ncol=2, y=1.01)
     fig.supxlabel(r"temperature $T$", y=0.01)
     fig.supylabel(r"$M$", x=0.01)
-    fig.tight_layout(rect=(0.025, 0.03, 1.0, 0.94))
+    fig.tight_layout(rect=(0.025, 0.11, 1.0, 0.92))
     save_pub(fig, "pack_loop_metric_T")
 
     # FSLE
@@ -742,7 +776,7 @@ def build_loop_metric_T_fsle_finitetime():
     _shared_legend(fig, handles, [MODE_STYLE["loop"]["label"], MODE_STYLE["replay"]["label"]], ncol=2, y=1.01)
     fig.supxlabel(r"$\log S$", y=0.01)
     fig.supylabel(r"$\log S / t_S$ (nats/step)", x=0.01)
-    fig.tight_layout(rect=(0.025, 0.03, 1.0, 0.94))
+    fig.tight_layout(rect=(0.025, 0.11, 1.0, 0.92))
     save_pub(fig, "pack_loop_fsle")
 
     # Finite-time exponent Lambda(tau)
@@ -787,7 +821,7 @@ def build_loop_metric_T_fsle_finitetime():
     _shared_legend(fig, handles, [MODE_STYLE[k]["label"] for k in ("loop", "replay")], ncol=2, y=1.01)
     fig.supxlabel(r"lag $\tau$", y=0.01)
     fig.supylabel(r"$\Lambda(\tau)$", x=0.01)
-    fig.tight_layout(rect=(0.025, 0.03, 1.0, 0.94))
+    fig.tight_layout(rect=(0.025, 0.11, 1.0, 0.92))
     save_pub(fig, "pack_loop_finitetime")
 
 
@@ -834,6 +868,7 @@ def build_selfreg_figures():
                 ax.plot(t, np.maximum(a, 1e-6), color="#d62728", lw=1.5)
                 ax.set_xlim(0, len(a) - 1)
             ax.set_yscale("log")
+            _decade_ylim(ax, np.maximum(a, 1e-6))
             ax.set_ylabel(r"$a_t$", color="#d62728")
             ax.tick_params(axis="y", colors="#d62728")
             ax.grid(True, which="both", alpha=0.2)
@@ -848,6 +883,7 @@ def build_selfreg_figures():
                 ax2.plot(t, mm, color="#1f77b4", lw=1.2)
             ax2.axhline(1.0, color="k", ls=":", lw=0.8)
             ax2.set_yscale("log")
+            _decade_ylim(ax2, mm)
             ax2.set_ylabel(r"$m_t$", color="#1f77b4")
             ax2.tick_params(axis="y", colors="#1f77b4")
 
