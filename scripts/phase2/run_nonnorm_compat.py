@@ -72,7 +72,9 @@ def main():
         H = o.hidden_states[l].clone()
 
         def f(Hin):
-            return call(layer, Hin)
+            y = call(layer, Hin)
+            # some hybrid layers return (T, D) even for a (1, T, D) input
+            return y.unsqueeze(0) if y.dim() == 2 else y
 
         def jv(v):
             V = torch.zeros_like(H)
