@@ -241,7 +241,7 @@ def resolve(D, pair_meta, rid):
     return None
 
 
-FIGDIR = os.path.join(HERE, "figures_phase2")
+FIGDIR = os.path.join(HERE, "_tmp", "phase2_figs")
 
 
 def save(fig, name, dpi=170):
@@ -251,3 +251,4 @@ def save(fig, name, dpi=170):
     plt.close(fig)
     print("wrote", name)
     return p
+
