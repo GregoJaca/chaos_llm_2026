@@ -1,0 +1,370 @@
+{
+ "DeepSeek-1.5B|longloop": {
+  "model": "DeepSeek-1.5B",
+  "root": "longloop",
+  "n_dirs": 8,
+  "steps": 3000,
+  "paths": [
+   "results/longloop/ds15/T1.0/loop/softloop.npz"
+  ],
+  "n_pairs": 1
+ },
+ "DeepSeek-1.5B|longloop_v3b": {
+  "model": "DeepSeek-1.5B",
+  "root": "longloop_v3b",
+  "n_dirs": 128,
+  "steps": 800,
+  "paths": [
+   "results/longloop_v3b/ds15/T1.0/k1/loop/softloop.npz",
+   "results/longloop_v3b/ds15/T1.0/k2/loop/softloop.npz",
+   "results/longloop_v3b/ds15/T1.0/k3/loop/softloop.npz",
+   "results/longloop_v3b/ds15/T1.0/k4/loop/softloop.npz"
+  ],
+  "n_pairs": 4
+ },
+ "DeepSeek-1.5B|longloop_v4": {
+  "model": "DeepSeek-1.5B",
+  "root": "longloop_v4",
+  "n_dirs": 512,
+  "steps": 600,
+  "paths": [
+   "results/longloop_v4/ds15/p1/k1/loop/softloop.npz",
+   "results/longloop_v4/ds15/p1/k2/loop/softloop.npz"
+  ],
+  "n_pairs": 2
+ },
+ "DeepSeek-1.5B|softloop": {
+  "model": "DeepSeek-1.5B",
+  "root": "softloop",
+  "n_dirs": 8,
+  "steps": 600,
+  "paths": [
+   "results/softloop/ds15/T1.0/softloop.npz"
+  ],
+  "n_pairs": 1
+ },
+ "Qwen2.5-3B|longloop": {
+  "model": "Qwen2.5-3B",
+  "root": "longloop",
+  "n_dirs": 8,
+  "steps": 3000,
+  "paths": [
+   "results/longloop/qwen25/T1.0/loop/softloop.npz"
+  ],
+  "n_pairs": 1
+ },
+ "Qwen2.5-3B|longloop_v3b": {
+  "model": "Qwen2.5-3B",
+  "root": "longloop_v3b",
+  "n_dirs": 128,
+  "steps": 800,
+  "paths": [
+   "results/longloop_v3b/qwen25/T1.0/k1/loop/softloop.npz",
+   "results/longloop_v3b/qwen25/T1.0/k2/loop/softloop.npz",
+   "results/longloop_v3b/qwen25/T1.0/k3/loop/softloop.npz",
+   "results/longloop_v3b/qwen25/T1.0/k4/loop/softloop.npz"
+  ],
+  "n_pairs": 4
+ },
+ "Qwen2.5-3B|softloop": {
+  "model": "Qwen2.5-3B",
+  "root": "softloop",
+  "n_dirs": 8,
+  "steps": 600,
+  "paths": [
+   "results/softloop/qwen25_3b/T1.0/softloop.npz"
+  ],
+  "n_pairs": 1
+ },
+ "Qwen3-4B|longloop": {
+  "model": "Qwen3-4B",
+  "root": "longloop",
+  "n_dirs": 8,
+  "steps": 3000,
+  "paths": [
+   "results/longloop/qwen34/T1.0/loop/softloop.npz"
+  ],
+  "n_pairs": 1
+ },
+ "Qwen3-4B|longloop_v3b": {
+  "model": "Qwen3-4B",
+  "root": "longloop_v3b",
+  "n_dirs": 128,
+  "steps": 800,
+  "paths": [
+   "results/longloop_v3b/qwen34/T1.0/k1/loop/softloop.npz",
+   "results/longloop_v3b/qwen34/T1.0/k2/loop/softloop.npz",
+   "results/longloop_v3b/qwen34/T1.0/k3/loop/softloop.npz",
+   "results/longloop_v3b/qwen34/T1.0/k4/loop/softloop.npz"
+  ],
+  "n_pairs": 4
+ },
+ "Qwen3-4B|longloop_v4": {
+  "model": "Qwen3-4B",
+  "root": "longloop_v4",
+  "n_dirs": 96,
+  "steps": 600,
+  "paths": [
+   "results/longloop_v4/qwen34/p1/k1/loop/softloop.npz",
+   "results/longloop_v4/qwen34/p1/k2/loop/softloop.npz"
+  ],
+  "n_pairs": 2
+ },
+ "Qwen3.5-2B|longloop_v3b": {
+  "model": "Qwen3.5-2B",
+  "root": "longloop_v3b",
+  "n_dirs": 128,
+  "steps": 800,
+  "paths": [
+   "results/longloop_v3b/qwen35/T1.0/k1/loop/softloop.npz",
+   "results/longloop_v3b/qwen35/T1.0/k2/loop/softloop.npz",
+   "results/longloop_v3b/qwen35/T1.0/k3/loop/softloop.npz",
+   "results/longloop_v3b/qwen35/T1.0/k4/loop/softloop.npz"
+  ],
+  "n_pairs": 4
+ },
+ "Qwen3.5-9B|longloop": {
+  "model": "Qwen3.5-9B",
+  "root": "longloop",
+  "n_dirs": 8,
+  "steps": 1600,
+  "paths": [
+   "results/longloop/qwen35_9b/T1.0/loop/softloop.npz"
+  ],
+  "n_pairs": 1
+ },
+ "Qwen3.5-9B|longloop_v3": {
+  "model": "Qwen3.5-9B",
+  "root": "longloop_v3",
+  "n_dirs": 512,
+  "steps": 1200,
+  "paths": [
+   "results/longloop_v3/qwen35_9b/T1.0/k1/loop/softloop.npz",
+   "results/longloop_v3/qwen35_9b/T1.0/k2/loop/softloop.npz",
+   "results/longloop_v3/qwen35_9b/T1.0/k3/loop/softloop.npz",
+   "results/longloop_v3/qwen35_9b/T1.0/k4/loop/softloop.npz",
+   "results/longloop_v3/qwen35_9b/T1.0/k5/loop/softloop.npz",
+   "results/longloop_v3/qwen35_9b/T1.0/k6/loop/softloop.npz",
+   "results/longloop_v3/qwen35_9b/T1.0/k7/loop/softloop.npz",
+   "results/longloop_v3/qwen35_9b/T1.0/k8/loop/softloop.npz"
+  ],
+  "n_pairs": 8
+ },
+ "Qwen3.5-9B|softloop": {
+  "model": "Qwen3.5-9B",
+  "root": "softloop",
+  "n_dirs": 32,
+  "steps": 600,
+  "paths": [
+   "results/softloop/qwen35_9b/T1.0/softloop.npz"
+  ],
+  "n_pairs": 1
+ },
+ "Phi-4-mini|longloop": {
+  "model": "Phi-4-mini",
+  "root": "longloop",
+  "n_dirs": 8,
+  "steps": 3000,
+  "paths": [
+   "results/longloop/phi/T1.0/loop/softloop.npz"
+  ],
+  "n_pairs": 1
+ },
+ "Phi-4-mini|longloop_v3b": {
+  "model": "Phi-4-mini",
+  "root": "longloop_v3b",
+  "n_dirs": 128,
+  "steps": 800,
+  "paths": [
+   "results/longloop_v3b/phi/T1.0/k1/loop/softloop.npz",
+   "results/longloop_v3b/phi/T1.0/k2/loop/softloop.npz",
+   "results/longloop_v3b/phi/T1.0/k3/loop/softloop.npz",
+   "results/longloop_v3b/phi/T1.0/k4/loop/softloop.npz"
+  ],
+  "n_pairs": 4
+ },
+ "Phi-4-mini|softloop": {
+  "model": "Phi-4-mini",
+  "root": "softloop",
+  "n_dirs": 16,
+  "steps": 600,
+  "paths": [
+   "results/softloop/phi4mini/T1.0/softloop.npz"
+  ],
+  "n_pairs": 1
+ },
+ "DeepSeek-14B|longloop": {
+  "model": "DeepSeek-14B",
+  "root": "longloop",
+  "n_dirs": 8,
+  "steps": 1600,
+  "paths": [
+   "results/longloop/ds14/T1.0/loop/softloop.npz"
+  ],
+  "n_pairs": 1
+ },
+ "DeepSeek-14B|longloop_v3": {
+  "model": "DeepSeek-14B",
+  "root": "longloop_v3",
+  "n_dirs": 448,
+  "steps": 1200,
+  "paths": [
+   "results/longloop_v3/ds14/T1.0/k1/loop/softloop.npz",
+   "results/longloop_v3/ds14/T1.0/k2/loop/softloop.npz",
+   "results/longloop_v3/ds14/T1.0/k3/loop/softloop.npz",
+   "results/longloop_v3/ds14/T1.0/k5/loop/softloop.npz",
+   "results/longloop_v3/ds14/T1.0/k6/loop/softloop.npz",
+   "results/longloop_v3/ds14/T1.0/k7/loop/softloop.npz",
+   "results/longloop_v3/ds14/T1.0/k8/loop/softloop.npz"
+  ],
+  "n_pairs": 7
+ },
+ "Qwen3-14B|longloop": {
+  "model": "Qwen3-14B",
+  "root": "longloop",
+  "n_dirs": 8,
+  "steps": 1600,
+  "paths": [
+   "results/longloop/qwen314/T1.0/loop/softloop.npz"
+  ],
+  "n_pairs": 1
+ },
+ "Qwen3-14B|longloop_v3": {
+  "model": "Qwen3-14B",
+  "root": "longloop_v3",
+  "n_dirs": 384,
+  "steps": 1200,
+  "paths": [
+   "results/longloop_v3/qwen314/T1.0/k2/loop/softloop.npz",
+   "results/longloop_v3/qwen314/T1.0/k3/loop/softloop.npz",
+   "results/longloop_v3/qwen314/T1.0/k4/loop/softloop.npz",
+   "results/longloop_v3/qwen314/T1.0/k5/loop/softloop.npz",
+   "results/longloop_v3/qwen314/T1.0/k6/loop/softloop.npz",
+   "results/longloop_v3/qwen314/T1.0/k8/loop/softloop.npz"
+  ],
+  "n_pairs": 6
+ },
+ "Phi-4|longloop": {
+  "model": "Phi-4",
+  "root": "longloop",
+  "n_dirs": 8,
+  "steps": 1600,
+  "paths": [
+   "results/longloop/phi4/T1.0/loop/softloop.npz"
+  ],
+  "n_pairs": 1
+ },
+ "Phi-4|longloop_v3": {
+  "model": "Phi-4",
+  "root": "longloop_v3",
+  "n_dirs": 320,
+  "steps": 1200,
+  "paths": [
+   "results/longloop_v3/phi4/T1.0/k1/loop/softloop.npz",
+   "results/longloop_v3/phi4/T1.0/k3/loop/softloop.npz",
+   "results/longloop_v3/phi4/T1.0/k5/loop/softloop.npz",
+   "results/longloop_v3/phi4/T1.0/k6/loop/softloop.npz",
+   "results/longloop_v3/phi4/T1.0/k7/loop/softloop.npz"
+  ],
+  "n_pairs": 5
+ },
+ "Mamba-130m|longloop": {
+  "model": "Mamba-130m",
+  "root": "longloop",
+  "n_dirs": 8,
+  "steps": 3000,
+  "paths": [
+   "results/longloop/mamba/T1.0/loop/softloop.npz"
+  ],
+  "n_pairs": 1
+ },
+ "Mamba-130m|longloop_v3b": {
+  "model": "Mamba-130m",
+  "root": "longloop_v3b",
+  "n_dirs": 128,
+  "steps": 800,
+  "paths": [
+   "results/longloop_v3b/mamba/T1.0/k1/loop/softloop.npz",
+   "results/longloop_v3b/mamba/T1.0/k2/loop/softloop.npz",
+   "results/longloop_v3b/mamba/T1.0/k3/loop/softloop.npz",
+   "results/longloop_v3b/mamba/T1.0/k4/loop/softloop.npz"
+  ],
+  "n_pairs": 4
+ },
+ "Mamba-130m|softloop": {
+  "model": "Mamba-130m",
+  "root": "softloop",
+  "n_dirs": 8,
+  "steps": 600,
+  "paths": [
+   "results/softloop/mamba130/T1.0/softloop.npz"
+  ],
+  "n_pairs": 1
+ },
+ "Pythia-410m|longloop": {
+  "model": "Pythia-410m",
+  "root": "longloop",
+  "n_dirs": 8,
+  "steps": 3000,
+  "paths": [
+   "results/longloop/pythia/T1.0/loop/softloop.npz"
+  ],
+  "n_pairs": 1
+ },
+ "Pythia-410m|longloop_v3b": {
+  "model": "Pythia-410m",
+  "root": "longloop_v3b",
+  "n_dirs": 128,
+  "steps": 800,
+  "paths": [
+   "results/longloop_v3b/pythia/T1.0/k1/loop/softloop.npz",
+   "results/longloop_v3b/pythia/T1.0/k2/loop/softloop.npz",
+   "results/longloop_v3b/pythia/T1.0/k3/loop/softloop.npz",
+   "results/longloop_v3b/pythia/T1.0/k4/loop/softloop.npz"
+  ],
+  "n_pairs": 4
+ },
+ "Pythia-410m|softloop": {
+  "model": "Pythia-410m",
+  "root": "softloop",
+  "n_dirs": 16,
+  "steps": 600,
+  "paths": [
+   "results/softloop/pythia410/T1.0/softloop.npz"
+  ],
+  "n_pairs": 1
+ },
+ "randQwen|longloop": {
+  "model": "randQwen",
+  "root": "longloop",
+  "n_dirs": 8,
+  "steps": 3000,
+  "paths": [
+   "results/longloop/randqwen/T1.0/loop/softloop.npz"
+  ],
+  "n_pairs": 1
+ },
+ "randQwen|longloop_v3b": {
+  "model": "randQwen",
+  "root": "longloop_v3b",
+  "n_dirs": 128,
+  "steps": 800,
+  "paths": [
+   "results/longloop_v3b/randqwen/T1.0/k1/loop/softloop.npz",
+   "results/longloop_v3b/randqwen/T1.0/k2/loop/softloop.npz",
+   "results/longloop_v3b/randqwen/T1.0/k3/loop/softloop.npz",
+   "results/longloop_v3b/randqwen/T1.0/k4/loop/softloop.npz"
+  ],
+  "n_pairs": 4
+ },
+ "randQwen|softloop": {
+  "model": "randQwen",
+  "root": "softloop",
+  "n_dirs": 16,
+  "steps": 600,
+  "paths": [
+   "results/softloop/randqwen/T1.0/softloop.npz"
+  ],
+  "n_pairs": 1
+ }
+}

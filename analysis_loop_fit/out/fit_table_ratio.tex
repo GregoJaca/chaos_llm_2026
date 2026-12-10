@@ -1,0 +1,25 @@
+\begin{table*}[t]
+\centering
+\small
+\caption{Fits to the feedback ratio $L(t)=\log(a_{\mathrm{closed}}/a_{\mathrm{replay}})$ at $T=1$ (last saved layer). $R^2$ is on the full saved curve, $R^2_{\rm g}$ on the growth window after removing the saturated tail.}
+\label{tab:loop-fit-ratio}
+\begin{tabular}{@{}lrrrlrrrr@{}}
+\toprule
+model & dirs & prompts & $t_{\max}$ & form & $R^2$ & $R^2_{\rm g}$ & $t_{\rm cut}$ & $k_{\rm BIC}$ \\
+\midrule
+DeepSeek-1.5B & 256 & 4 & 1593 & 2-ch Hill$_{\beta}$ & 0.9795 & 0.9841 & 994 & 7 \\
+Qwen2.5-3B & 256 & 4 & 1593 & sat. power & 0.7974 & 0.8354 & 578 & 3 \\
+Qwen3-4B & 64 & 1 & 1593 & two-step & 0.8211 & 0.9819 & 200 & 5 \\
+Qwen3.5-2B & 256 & 4 & 1593 & 2-ch Hill & 0.9593 & 0.9661 & 850 & 6 \\
+Phi-4-mini & 64 & 1 & 1593 & two-step & 0.9556 & 0.9432 & 210 & 5 \\
+DeepSeek-14B & 448 & 7 & 1593 & 2-ch Hill$_{\beta}$ & 0.9913 & 0.9921 & 386 & 7 \\
+Qwen3-14B & 448 & 7 & 1593 & 2-ch Hill$_{\beta}$ & 0.9602 & 0.9670 & 370 & 7 \\
+Qwen3.5-9B & 448 & 7 & 1593 & rise--decay & 0.6710 & 0.8949 & 200 & 5 \\
+Phi-4 & 448 & 7 & 1593 & 2-ch Hill & 0.9280 & 0.9747 & 338 & 6 \\
+Mamba-130m & 256 & 4 & 1593 & Hill & 0.7713 & 0.9352 & 226 & 4 \\
+Pythia-410m & 256 & 4 & 1593 & 2-ch Hill$_{\beta}$ & 0.9124 & 0.9124 & 1593 & 7 \\
+randQwen & 256 & 4 & 1593 & 2-ch Hill$_{\beta}$ & 0.9999 & 0.9999 & 1593 & 7 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+

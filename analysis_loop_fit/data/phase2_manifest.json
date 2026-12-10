@@ -1,0 +1,152 @@
+{
+ "DeepSeek-1.5B": {
+  "tag": "ds15",
+  "campaign": "L3000",
+  "n_dirs": 32,
+  "n_pairs": 2,
+  "prompts": [
+   1
+  ],
+  "tmax": 2993,
+  "med_end": 5.595103216741843
+ },
+ "Qwen2.5-3B": {
+  "tag": "qwen25",
+  "campaign": "L1600",
+  "n_dirs": 256,
+  "n_pairs": 4,
+  "prompts": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "tmax": 1593,
+  "med_end": 4.209418869512783
+ },
+ "Qwen3-4B": {
+  "tag": "qwen34",
+  "campaign": "L1600",
+  "n_dirs": 64,
+  "n_pairs": 4,
+  "prompts": [
+   1
+  ],
+  "tmax": 1593,
+  "med_end": 5.461257567146487
+ },
+ "Qwen3.5-2B": {
+  "tag": "qwen35",
+  "campaign": "L1600",
+  "n_dirs": 256,
+  "n_pairs": 4,
+  "prompts": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "tmax": 1593,
+  "med_end": 7.157054365983552
+ },
+ "Qwen3.5-9B": {
+  "tag": "qwen35_9b",
+  "campaign": "L3000",
+  "n_dirs": 64,
+  "n_pairs": 1,
+  "prompts": [
+   1
+  ],
+  "tmax": 2993,
+  "med_end": 3.000803633821914
+ },
+ "Phi-4-mini": {
+  "tag": "phi",
+  "campaign": "L1600",
+  "n_dirs": 64,
+  "n_pairs": 4,
+  "prompts": [
+   1
+  ],
+  "tmax": 1593,
+  "med_end": 5.399354332390336
+ },
+ "DeepSeek-14B": {
+  "tag": "ds14",
+  "campaign": "L3000",
+  "n_dirs": 64,
+  "n_pairs": 2,
+  "prompts": [
+   1
+  ],
+  "tmax": 2993,
+  "med_end": 5.8479406553568225
+ },
+ "Qwen3-14B": {
+  "tag": "qwen314",
+  "campaign": "L3000",
+  "n_dirs": 64,
+  "n_pairs": 1,
+  "prompts": [
+   1
+  ],
+  "tmax": 2993,
+  "med_end": 5.272134748408842
+ },
+ "Phi-4": {
+  "tag": "phi4",
+  "campaign": "L1600",
+  "n_dirs": 448,
+  "n_pairs": 7,
+  "prompts": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "tmax": 1593,
+  "med_end": 4.738670174025655
+ },
+ "Mamba-130m": {
+  "tag": "mamba",
+  "campaign": "L1600",
+  "n_dirs": 256,
+  "n_pairs": 4,
+  "prompts": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "tmax": 1593,
+  "med_end": 2.273299394477645
+ },
+ "Pythia-410m": {
+  "tag": "pythia",
+  "campaign": "L1600",
+  "n_dirs": 256,
+  "n_pairs": 16,
+  "prompts": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "tmax": 1593,
+  "med_end": 4.566557361456906
+ },
+ "randQwen": {
+  "tag": "randqwen",
+  "campaign": "L3000",
+  "n_dirs": 32,
+  "n_pairs": 2,
+  "prompts": [
+   1
+  ],
+  "tmax": 2993,
+  "med_end": 3.0763779143860868
+ }
+}

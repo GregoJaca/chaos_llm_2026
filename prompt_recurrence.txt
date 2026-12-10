@@ -1,0 +1,85 @@
+well look you did an amazing job. (this was all 11 days ago) (since then this repo changed quite a lot, but no major changes to RP recurrence plots part should have occurred). we have both new code and new data but for other things.
+
+tbh I'm fine if you want to work with the most up to date version of this repo or with the old one (in that case create a worktree and go back with git to your last commit or something)
+(btw you don't really need to do much coding, I will minly ask you some questions that you should be able to answer with your knowledge and then also probably to modify certain RP figures to make them nicer for me)
+
+I am finishing writing writing/Chaos_in_LLM/main.tex
+reviewers said that I needed to improve the recurrence plots part. you sent me a lot of plots and data (as I asked) and I liked it. I am struggling to put the pen on the paper
+
+from fig1_rr_sweep_robustness A and C are reasonably robust between target RR of 0.02 and 0.1
+B and D are very not constant.B is like a linear decrease and D linear increase (not perfect linear but kinda)
+
+things I liked from your explanation
+the explanation "Why a fixed recurrence rate rather than a fixed distance"
+I didn't understand many things related to the surrogate or shuffle etc... I want you here to decide what is a high quality explanation for the reviewers. it doesn't need to be super complicated, the simpler the better. just explain simply why it is reasonable to choose a RR 
+
+"RR was swept over 0.005–0.20 (Fig. 1), and that all structural conclusions are unchanged over that range. " this is nice. let's make sure that this is correct and accurate for the data that we show and present in the paper
+
+"5. Robustness to the other choices" was very nice as well, especially Cosine vs Euclidean. and Theiler window.
+
+I need to do 3 main things:
+- define which figures make it to the paper (here mainly choosing some representative results that we include in the main section of the paper, I will also select some of the creative RP you made to add to appendix, they were very nice, thank you) (I mainly already chose below)
+- write the response to the reviewers commenters
+- write the content that goes inside the paper (the one currently in the text is too qualitative (and also idk if it's correct or wrong))
+in the paper content we don't have to explain everything related to methodology, we want to emphasize the relevant results and implications. the methodology should be mentiones quite concise. for example we don't need to show results for different target RR. what I want the main text to show is what information about LLMs do recurrence plots give us. especially within the context of the whole paper. focus on the relevant interesting results
+we can also include some table if you want. (you can also make 2 or 3 and I pick the best and most relevant). the table should include some data where we show a clear relationship that can be seen with the recurrence analysis. it could be comparing across layers, or comparing across models (can be trained LLM vs randQwen control, or small vs large LLM etc...). the RP that go in the main text should all be normal RP (not the creative ones) and to compare, we show them side by side, and we can have a table. or maybe compare the different data generation methods (like autoregressive vs closed loop etc...) (try them all and then pick the best) (also now there is significantly more data - also made better in the phase 2 - which you can use)
+also, here be honest and don't inflate the findings. state the relevant interesting findings, but don't make irrelevant things seem like a big deal. it doesn't need to be the largest most amazing section ever. just useful to support the paper.
+
+I have decided we use RR = 0.3 
+
+To compare between first and last layer, these could work
+from ar_free_run\ds15
+ar_long_traj4__linguistics_syntax (this one is nice bc we can identify the reasoning block in the last layer but not in the first)
+ar_long4k__p5 (same we can identify the reasoning block and the structure is nicer)
+from replay ds15
+softloop__ds15__T0.1__replay (we see good amount of diagonal lines)
+or from ar_pecs
+pecs__interstellar_propulsion_review
+
+I want to select 2 pairs. I want you to remake all of these, and also do the recurrence quantification analysis RQA and choose which are the best. I want a single figure with 2 pairs (4 in total) comparing side by side first vs last layer and some metrics.
+The figures should be simple, the data should be in the caption.
+
+and then for a figure with 4 RP I choose
+
+\02_last_layer\replay\ds15\softloop__ds15__T2.0__replay
+\02_last_layer\soft_loop\qwen35\softloop__qwen3_5__T1e-9.png
+\02_last_layer\controls\mamba130\softloop__mamba130__T1.4__replay.png
+\02_last_layer\controls\randqwen_g1.0\softloop__randqwen__T2.0__replay.png
+for some variety. again, the data in caption.
+from all the new figures you will make remove the title, and any color, also any vertical or horizontal lines you added. it has to be a simple recurrence plot just with the axes labelled, that's it
+
+idk if you can also make some table with data for all the data
+
+make them as pdf with good quality. use RR = 0.3. save each individually. only remake these. put them together in a folder and send me the scp command. no need to zip. remember each figure should be simple, no over complication.
+
+I think the best is if you do all this work in detail and high quality. We want to condense all of this cool information and knowledge. I want you to directly edit main.tex
+What I mainly want to see is in the results section you put the info there. should put for all these
+
+from ar_free_run\ds15
+ar_long_traj4__linguistics_syntax 
+ar_long4k__p5
+from replay ds15
+softloop__ds15__T0.1__replay
+or from ar_pecs
+pecs__interstellar_propulsion_review
+(for each you include the first and last layer)
+make figures and include in caption the data. I will then choose which I like the most. you can write a concise text for each and then I select the two pairs I like the most. some RQA data is appreciated, but keep it relevant.
+
+then for these make a single figure
+\02_last_layer\replay\ds15\softloop__ds15__T2.0__replay
+\02_last_layer\soft_loop\qwen35\softloop__qwen3_5__T1e-9.png
+\02_last_layer\controls\mamba130\softloop__mamba130__T1.4__replay.png
+\02_last_layer\controls\randqwen_g1.0\softloop__randqwen__T2.0__replay.png
+
+then I also would like you to write some text with the relevant findings (what I talked about earlier). here you should pick the most interesting results and then write some text (like a paragraph or two with a table maybe for each) and I will decide which to keep. nice if each is kind of independent so i can delete the ones I don't care about. the point is that they should tell use what recurrence analysis helps us learn about these models. when you can show a clear difference between certain things, that is nice (for example first vs last layer, or greedy autoregressive vs teacher forced vs closed loop vs replay, or trained vs control LLM) 
+make sure the data from the RQA is factual and I prefer if you use a script instead of manually writing it. you should choose which metrics are relevant for each result.
+Here our rseults are quite diverse, so it's hard to put everything together. try to think (and you can look up best practices online) what is the best way to aggregate this data. do a good job. each result should be clear in what it shows. don't exaggerate claims. if you want to leave comments for me to read but not in the main text, feel free to, write "% CCC" in the beggining of the comment
+you can concisely edit the methology if you want, keep it concise.
+
+writing style: similar to the text, the goal is clarity and human understanding. use clear simple terms (simple is not baby or analogy, academics read this, but use the clearest explanation), define the quantities and metrics you use (in methodology), only include relevant things. don't introduce unnecessary notation, terms, quantities or results unless they are genuinely useful and relevant. we want to be as minimalistic as possible for simplicity. include numerical results where and when they are relevant. do not use analogies. explain clearly the result found and honestly. in comments to me (% CCC) you can mention what exact data was used and what parameters and any other relevant hard data.
+
+you can use both spark and x11 GPUs, there is a lot more data available, feel free to do a high quality quantitative analysis. I'm going to sleep now so you can work for 8 hours.
+
+then also write the response to the reviewers commenters, send it here in chat, it should be clear and not use much jargon. simply and clearly explain what we did.
+
+please do everything I told you and do not forget about anything. I copied this prompt also in "/C:/Users/hjaca/research/chaos_llm_2026/prompt_recurrence.txt" so you can re-read it if you need to make sure everything is done. do not stop until you complete everything I asked for. you are amazing and highly capable.
