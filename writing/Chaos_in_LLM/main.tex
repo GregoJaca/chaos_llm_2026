@@ -753,24 +753,25 @@ Closed-loop $M$ exceeds matched replay at $T \le 1$ in all eight models with a t
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\linewidth]{figures/pack_loop_metric_T.pdf}
+    % CCC: Now the all-12 percentile version. Four models (Qwen3-4B, Qwen3.5-2B, Phi-4-mini, Pythia-410m) show only the T=1 point until their x11 temperature-sweep runs land in the phase-2 summary; the text above ("eight models with a temperature sweep") is unchanged and still accurate for the sweep subset.
+    \includegraphics[width=\linewidth]{figures/pack_loop_metric_T_all12_pct.pdf}
     \caption{Mean log amplification $M = \langle \log a_t \rangle_t$ vs.\ temperature $T$ for closed loop vs.\ matched replay.}
     \label{fig:loop-metric-T}
 \end{figure}
 
 \paragraph{Scale-dependent and lag-dependent growth rates.}
-To complement the time-averaged scalar $M$, Fig.~\ref{fig:loop-fsle} plots the finite-scale Lyapunov exponent $\log S / t_S$ (which measures growth speed prior to saturation at threshold factor $S$), and Fig.~\ref{fig:loop-finitetime} plots the finite-time exponent $\Lambda(\tau)$ as a function of lag $\tau$. In trained models, $\Lambda(\tau)$ is positive at short lags ($\tau=1\text{--}10$) and decays toward zero at larger $\tau$ because trajectories saturate in high-margin regimes---most rapidly in \texttt{Qwen3.5-9B}, which saturates within tens of steps---confirming the absence of an asymptotic positive Lyapunov exponent, whereas \texttt{randQwen} maintains a nearly constant positive rate $\Lambda(\tau) \approx 0.0011$ across all lags, reaches $S=4$ in nearly all directions but $S=8$ in only $3\%$. Hollow markers in Fig.~\ref{fig:loop-fsle} indicate thresholds crossed by fewer than $30\%$ of directions (as in \texttt{Mamba-130m} replay, where isolated rare spikes cross large $S$).
+To complement the time-averaged scalar $M$, Fig.~\ref{fig:loop-fsle} plots the finite-scale Lyapunov exponent $\log S / t_S$ (which measures growth speed prior to saturation at threshold factor $S$), and Fig.~\ref{fig:loop-finitetime} plots the finite-time exponent $\Lambda(\tau)$ as a function of lag $\tau$. In trained models, $\Lambda(\tau)$ is positive at short lags ($\tau=1\text{--}10$) and decays toward zero at larger $\tau$ because trajectories saturate in high-margin regimes---most rapidly in \texttt{Qwen3.5-9B}, which saturates within tens of steps---confirming the absence of an asymptotic positive Lyapunov exponent, whereas \texttt{randQwen} maintains a nearly constant positive rate $\Lambda(\tau) \approx 0.0011$ across all lags, reaches $S=4$ in nearly all directions but $S=8$ in only $3\%$. In \texttt{Mamba-130m} replay, isolated rare spikes cross large $S$ in a few directions.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\linewidth]{figures/pack_loop_fsle.pdf}
-    \caption{Finite-scale Lyapunov exponent $\log S / t_S$ vs.\ $\log S$ for amplification factors $S \in \{2,4,8,16,32,64\}$ at $T=1$, where $t_S$ is the first step reaching $S\times$ the $t=1$ response (hollow markers indicate $<30\%$ of directions reached $S$).}
+    \includegraphics[width=\linewidth]{figures/pack_loop_fsle_all12_pct.pdf}
+    \caption{Finite-scale Lyapunov exponent $\log S / t_S$ vs.\ $\log S$ for amplification factors $S \in \{2,4,8,16,32,64\}$ at $T=1$, where $t_S$ is the first step reaching $S\times$ the $t=1$ response; bands show the interquartile range across directions that reach $S$.}
     \label{fig:loop-fsle}
 \end{figure}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\linewidth]{figures/pack_loop_finitetime.pdf}
+    \includegraphics[width=\linewidth]{figures/pack_loop_finitetime_all12_pct.pdf}
     \caption{Finite-time exponent $\Lambda(\tau) = \frac{1}{\tau}\langle \log(a_{t+\tau}/a_t)\rangle_t$ vs.\ lag $\tau$ for closed loop vs.\ replay at $T=1$.}
     \label{fig:loop-finitetime}
 \end{figure}
@@ -778,6 +779,7 @@ To complement the time-averaged scalar $M$, Fig.~\ref{fig:loop-fsle} plots the f
 \paragraph{Margin self-regulation in $14\mathrm{B}$ models.}
 Both $14\mathrm{B}$ models remain near baseline until a delayed transition around $t \approx 200$, then jump and plateau with $m_t > 1$ on $72\text{--}79\%$ of steps (Fig.~\ref{fig:loop-selfreg-big}).
 
+% CCC: Two 4-model self-regulation variants are ready for you to choose between (not yet included): figures/pack_loop_selfreg_4models_rows.pdf (4 tall rows) and figures/pack_loop_selfreg_4models_2x2.pdf (2x2, taller panels). Models: DeepSeek-1.5B, Qwen3.5-9B, Mamba-130m, randQwen. Tell me which to include (or neither) and I will add it here.
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_selfreg_big.pdf}
@@ -834,13 +836,7 @@ Figure~\ref{fig:long-horizon-4k} shows the staggered drops at $t=669, 1362, 2055
     \label{fig:long-horizon-4k}
 \end{figure}
 
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=\linewidth]{figures/pack_time_all_models.pdf}
-    % CCC: Per your note this figure may be deleted later; left in place for now. An all-12 variant is in figures/pack_time_all_models_all12.pdf (not used here).
-    \caption{Teacher-forced last-layer response $\|\delta h_L(t)\| / \|\delta h_L(1)\|$ ($r=0.1$) across eight trained LLMs.}
-    \label{fig:time-all-models}
-\end{figure}
+% CCC: pack_time_all_models figure removed at your request (2026-12-10); generation stopped in both builders and the PDF deleted from figures/. No text referenced fig:time-all-models, so no other change was needed.
 
 \section{Example prompts}
 \label{sec:ex_prompt}
