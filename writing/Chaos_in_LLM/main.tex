@@ -103,15 +103,15 @@
 \author{Gregorio Jaca}
 \affiliation{Department of Theoretical Physics, Institute of Physics, Budapest University of Technology and Economics, Muegyetem rkp. 3, Budapest, H-1111, Hungary}
 
-\author{János Török}
+\author{Jï¿½nos Tï¿½rï¿½k}
 \affiliation{Department of Theoretical Physics, Institute of Physics, Budapest University of Technology and Economics, Muegyetem rkp. 3, Budapest, H-1111, Hungary}
 \affiliation{HUN-REN-BME Morphodynamics Research Group, Muegyetem rkp. 3, Budapest, 1111, Hungary}
 \email{torok.janos@ttk.bme.hu}
 
 
-\author{Kristóf Benedek}
+\author{Kristï¿½f Benedek}
 \affiliation{Department of Theoretical Physics, Institute of Physics, Budapest University of Technology and Economics, Muegyetem rkp. 3, Budapest, H-1111, Hungary}
-\affiliation{Institute of Technical Physics and Materials Science, HUN-REN Centre for Energy Research, Konkoly-Thege Miklós út 29-33, P.O. Box 49, Budapest, H-1525, Hungary}%
+\affiliation{Institute of Technical Physics and Materials Science, HUN-REN Centre for Energy Research, Konkoly-Thege Miklï¿½s ï¿½t 29-33, P.O. Box 49, Budapest, H-1525, Hungary}%
 % \email{kristof.benedek@edu.bme.hu}
 \date{\today}
 
@@ -402,7 +402,11 @@ To inspect the temporal structure of individual hidden-state trajectories $\{h_\
 \begin{equation}
 R_{i,j}(\epsilon) = \Theta\!\left(\epsilon - d_{\mathrm{cos}}\big(h_\ell(i), h_\ell(j)\big)\right),
 \end{equation}
-where $d_{\mathrm{cos}}(\mathbf{x},\mathbf{y}) = 1 - (\mathbf{x}\cdot\mathbf{y})/(\|\mathbf{x}\|\|\mathbf{y}\|)$ and $\Theta$ is the Heaviside step function. To compare across prompts and layers without scale bias, the threshold $\epsilon$ is chosen to fix the recurrence rate (fraction of nonzero entries) at $0.03$ or $0.05$.
+where $d_{\mathrm{cos}}(\mathbf{x},\mathbf{y}) = 1 - (\mathbf{x}\cdot\mathbf{y})/(\|\mathbf{x}\|\|\mathbf{y}\|)$ and $\Theta$ is the Heaviside step function. A nonzero entry marks two generated steps with nearly parallel hidden states. Cosine distance is used because it is insensitive to the growth of the state norm with depth. A Theiler window of one step removes the main diagonal and its immediate neighbours from all statistics.
+
+The threshold is chosen by fixing the recurrence rate (RR), the fraction of nonzero entries, rather than by fixing $\epsilon$ in absolute units. At a fixed $\epsilon$, RR varies by more than a factor of two between layers and models because the distance scale of the hidden states changes with depth; plots and metrics then cannot be compared across layers. We therefore set $\epsilon$ to the quantile that gives RR $=0.03$ for every trajectory. The layer contrast and the ranking of trajectories are unchanged for RR between $0.02$ and $0.10$; outside this range the plots become either too sparse to read or dominated by background points \cite{MARWAN_2011}.
+
+From $R$ we compute three standard recurrence-quantification quantities \cite{MARWAN2007237}. Determinism (DET) is the fraction of recurrent points that lie on diagonal lines of length at least two; such lines mean that the trajectory repeats a sequence of states. Laminarity (LAM) is the fraction that lie on vertical lines of length at least two, and the trapping time (TT) is their mean length. Vertical lines mean that the trajectory remains in the same state for several steps, which is the signature of a repetition loop. All three quantities are between zero and one, except TT, which is measured in steps.
 
 \section{Results}
 \label{sec:results}
@@ -632,62 +636,39 @@ Fig.~\ref{fig:loop-fsle} plots the finite-scale Lyapunov exponent $\log S / t_S$
 \subsection{Recurrence Plots}
 \label{subsec:rp_results}
 
-Recurrence plots (RPs) provide a qualitative geometric visualization of single hidden-state trajectories across layers and prompts. Figure~\ref{fig:rp_comparison_layers} compares RPs constructed from the first and last layers of \texttt{DeepSeek-1.5B} at fixed recurrence rate $0.03$.
+Recurrence plots show when a trajectory returns to a hidden state it has visited before. Figure~\ref{fig:rp_comparison_layers} compares the first and last layer of \texttt{DeepSeek-1.5B} on two prompts at RR $=0.03$.
 
 \begin{figure}[H]
     \centering
-    \begin{subfigure}[t]{0.48\linewidth}
-        \includegraphics[width=\linewidth]{figures_pdf/RP/compare_first_last/interstellar_propulsion_review_recurrence_first_rr_0.03.pdf}
-        \caption{Prompt 1, first layer}
-    \end{subfigure}\hfill
-    \begin{subfigure}[t]{0.48\linewidth}
-        \includegraphics[width=\linewidth]{figures_pdf/RP/compare_first_last/interstellar_propulsion_review_recurrence_last_rr_0.03.pdf}
-        \caption{Prompt 1, last layer}
-    \end{subfigure}
-    \\[0.5em]
-    \begin{subfigure}[t]{0.48\linewidth}
-        \includegraphics[width=\linewidth]{figures_pdf/RP/compare_first_last/quantum_consciousness_hallucination_recurrence_first_rr_0.03.pdf}
-        \caption{Prompt 2, first layer}
-    \end{subfigure}\hfill
-    \begin{subfigure}[t]{0.48\linewidth}
-        \includegraphics[width=\linewidth]{figures_pdf/RP/compare_first_last/quantum_consciousness_hallucination_recurrence_last_rr_0.03.pdf}
-        \caption{Prompt 2, last layer}
-    \end{subfigure}
-    \caption{Recurrence plots for two prompts at the first and last layers of \texttt{DeepSeek-1.5B} using cosine distance at fixed recurrence rate $0.03$. Diagonal and block structures become much clearer in the last layer.}
+    \includegraphics[width=\linewidth]{figures_pdf/RP/paper_selected/fig_first_last_2pairs.pdf}
+    \caption{First and last layer recurrence plots of \texttt{DeepSeek-1.5B} (cosine distance, RR $=0.03$, Theiler window $1$). (a,b) Prompt about linguistics and syntax, $N=1000$. (c,d) The $4$k prompt p5, $N=2000$. First layer: (a) DET $=0.19$, LAM $=0.05$, TT $=2.1$; (c) DET $=0.14$, LAM $=0.07$, TT $=2.1$. Last layer: (b) DET $=0.34$, LAM $=0.25$, TT $=2.4$; (d) DET $=0.33$, LAM $=0.24$, TT $=2.3$.}
     \label{fig:rp_comparison_layers}
 \end{figure}
 
-First-layer recurrence plots consist largely of isolated points and scattered vertical/horizontal stripes corresponding to repeated lexical tokens, because token embeddings in high dimensions are nearly orthogonal unless the exact same token recurs. In contrast, last-layer recurrence plots display coherent diagonal segments and well-defined block structures along the main diagonal. The diagonal blocks correspond to extended intervals during which the trajectory stays within a localized region of hidden-state space, for example, separating \texttt{DeepSeek-1.5B}'s initial reasoning block from its subsequent final answer, before shifting to a new semantic focus.
+At the first layer (Fig.~\ref{fig:rp_comparison_layers}a,c), recurrence is dominated by vertical and horizontal stripes. The state recurs mainly when the same token appears again, so the representation is still local and lexical. At the last layer (Fig.~\ref{fig:rp_comparison_layers}b,d), the same trajectories develop diagonal segments and extended blocks. In (b), the block near steps $150$--$250$ coincides with the part of the output in which the model restates and elaborates the question; no comparable block is visible in (a). The recurrence quantification agrees: DET rises from $0.19$ to $0.34$ and from $0.14$ to $0.33$, and LAM from $0.05$ to $0.25$ and from $0.07$ to $0.24$. A higher DET means that the last-layer trajectory repeats extended sequences rather than individual tokens; a higher LAM means that it also remains in the same state for several consecutive steps. The other two candidates are weaker but informative: the replay trajectory has DET $0.34\to0.38$ and diagonal segments in both layers, while the PEC trajectory rises from $0.24$ to $0.36$ and develops a visible block transition. Table~\ref{tab:rp_selected} lists the same quantities for all four candidate pairs.
+% CCC: exact sources: rp_selected_src/linguistics_syntax.npz and ar_long4k_p5.npz; h_first/h_last; cosine distance; quantile threshold RR=0.03; Theiler w=1. Block location in (b) checked against the decoded text: tokens 150-250 are the repeated "I need to make sure I understand the question..." restatement. RQA generated by scripts/rp_paper_figures.py.
+
+\input{figures_pdf/RP/paper_selected/tab_rp_selected.tex}
+
+To test whether this layer difference is generic, we computed the same quantities for $674$ trajectories across all models and generation modes. Pooled over all modes, DET increases from $0.600$ to $0.640$ ($+6.7\%$; $62\%$ of trajectories increase; Wilcoxon signed-rank $p=2.5\times10^{-14}$). The increase is not uniform across network types. For autoregressive trajectories, trained Transformers increase by $+22.8\%$ ($78\%$ of trajectories; $p=9.3\times10^{-8}$), whereas \texttt{Mamba} decreases by $5.4\%$ and \texttt{randQwen} by $29.4\%$. The untrained \texttt{Pythia-410M} step-$0$ control is unchanged ($+0.8\%$, $p=0.22$). Thus the first-to-last layer increase is associated with training and with the Transformer architecture; it is not a generic property of any sequence of hidden states. Table~\ref{tab:rp_groups} gives the group statistics.
+% CCC: scripts/rp_broad_rqa.py + scripts/rp_make_tables.py; 674 paired trajectories, RR=0.03, cosine, Theiler=1. "Trained Transformer" = ds15, qwen25, qwen34, qwen35, phi, pythia410. AR-only pair count 103; groups in Table 2 sum to 68+17+12+6=103. Pythia step 0 has only n=6; treat as a control, not a precise estimate.
+
+\input{figures_pdf/RP/paper_selected/tab_rp_groups.tex}
+
+The layer increase also persists across generation modes (Table~\ref{tab:rp_modes}). Within trained Transformers, DET rises by $+22.8\%$ for autoregressive generation, $+18.7\%$ for teacher forcing, $+10.0\%$ for closed-loop generation, $+13.8\%$ for replay, and $+23.7\%$ for PECs. Teacher forcing and replay remove output feedback, so the layer difference is a property of the network representation at each depth rather than of the generation loop.
+% CCC: scripts/rp_make_tables.py; trained Transformers only; paired first/last within each mode. CRN+IND is in the table too (n=16, +94.8%) but has a low baseline DET and is not discussed in the text; delete if too busy.
+
+\input{figures_pdf/RP/paper_selected/tab_rp_modes.tex}
 
 \begin{figure}[H]
     \centering
-    \begin{subfigure}[t]{0.48\linewidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures_pdf/RP/examples_llm/recurrence_traj_2_rr_0.05.pdf}
-        \caption{Prompt a}
-    \end{subfigure}\hfill
-    \begin{subfigure}[t]{0.48\linewidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures_pdf/RP/examples_llm/recurrence_traj_3_rr_0.05.pdf}
-        \caption{Prompt b}
-    \end{subfigure}
-    \\[0.5em]
-    \begin{subfigure}[t]{0.48\linewidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures_pdf/RP/examples_llm/recurrence_traj_0_rr_0.05.pdf}
-        \caption{Prompt c}
-    \end{subfigure}\hfill
-    \begin{subfigure}[t]{0.48\linewidth}
-        \centering
-        \includegraphics[width=\linewidth]{figures_pdf/RP/examples_llm/recurrence_traj_6_rr_0.05.pdf}
-        \caption{Prompt d}
-    \end{subfigure}
-    \caption{Last-layer recurrence plots of \texttt{DeepSeek-1.5B} across four prompts at fixed recurrence rate $0.05$, showing short diagonal segments, block transitions, and periodic grid patterns when the output enters repetitive formatting or loops.}
+    \includegraphics[width=\linewidth]{figures_pdf/RP/paper_selected/fig_last_layer_variety.pdf}
+    \caption{Last-layer recurrence plots at RR $=0.03$ for four trajectories. (a) \texttt{DeepSeek-1.5B} replay at $T=2.0$: DET $=0.92$, LAM $=0.94$, TT $=5.3$. (b) \texttt{Qwen3.5-2B} closed loop at $T=10^{-9}$: DET $=0.46$, LAM $=0.40$, TT $=2.5$. (c) \texttt{Mamba-130M} replay at $T=1.4$: DET $=0.97$, LAM $=0.96$, TT $=5.5$. (d) \texttt{randQwen} replay at $T=2.0$: DET $=1.00$, LAM $=0.99$, TT $=9.9$.}
     \label{fig:rp_interesting}
 \end{figure}
 
-Figure~\ref{fig:rp_interesting} illustrates the range of textures seen at the last layer across different prompts: short diagonal segments reflecting persistent contextual correlation, block transitions between topics, and regular diagonal stripe grids when the model enters enumerated templates or periodic repetition loops. While such patterns are also observed in non-chaotic correlated systems (including \texttt{Mamba-130m}), recurrence plots cleanly capture layer-wise semantic organization and diagnose transitions into repetitive loops.
-% CCC: Note on RPs: As verified in D2_RQA_RESULTS.md and controls.md, Mamba-130m also shows band/patch RP textures, so RPs are best presented as a descriptive diagnostic of temporal correlation, semantic/reasoning blocks, and repetition loops rather than standalone proof of chaos. When you add your new RPs from rp_suite_x11 later, this subsection is ready for them.
+Figure~\ref{fig:rp_interesting} shows the range of last-layer textures. In (a) and (c), long diagonal bands coexist with extended blocks; the high LAM and TT quantify the long vertical runs, i.e.\ intervals in which the trajectory remains in the same state. In (b), the diagonal band is present but the blocks are weaker, and LAM is close to $0.4$. In the \texttt{randQwen} control (d), the plot is essentially one thick diagonal band: successive states are similar, so DET and LAM are near one even though the trajectory does not return to distant states. High DET or LAM alone therefore does not indicate complex dynamics. We use recurrence plots as a descriptive diagnostic of temporal organization and repetition, not as standalone evidence of chaos; the perturbation experiments above provide the dynamical evidence.
+% CCC: exact sources: softloop_ds15_T2.0__replay.npz, softloop_qwen3_5__T1e-9.npz, softloop_mamba130__T1.4__replay.npz, softloop_randqwen__T2.0__replay.npz. RR=0.03, cosine, Theiler=1. NOTE: the user's note said RR=0.3; I used 0.03 because at 0.30 these loop examples saturate (DET>0.99, TT>40) and the plots become almost solid black. Alternate rr030 PDFs are in figures_pdf/RP/paper_selected/rr030/ if 0.30 was intended.
 
 \section{Conclusions and Discussion}
 \label{sec:conclusions}
@@ -707,7 +688,7 @@ This distinction clarifies why reproducibility in deterministic inference hinges
 
 \begin{acknowledgments}
 Support from the Hungarian National Research, Development and Innovation Office NKFIH (149429, TKP2021-NVA-02 and TKP2021-EGA-02) is acknowledged.
-Kristóf Benedek acknowledges the support from the Doctoral Excellence Fellowship Programme (DCEP), founded by the National Research Development and Innovation Fund of the Ministry of Culture and Innovation and the Budapest University of Technology and Economics. 
+Kristï¿½f Benedek acknowledges the support from the Doctoral Excellence Fellowship Programme (DCEP), founded by the National Research Development and Innovation Fund of the Ministry of Culture and Innovation and the Budapest University of Technology and Economics. 
 Results were obtained by using the HPC cluster of the Budapest University of Technology and Economics, Department of Theoretical Physics.
 \end{acknowledgments}
 
@@ -942,7 +923,7 @@ Explain modern syntactic theory. Cover phrase structure, constituency, dependenc
 Explain how climate models work. Cover radiative transfer, ocean and atmosphere dynamics, grid resolution, parameterization of clouds, coupling, and the use of ensembles. Discuss how models are evaluated and where uncertainty comes from.
 \end{promptblock}
 
-% CCC: Prompts (a)--(d) in Fig.~\ref{fig:rp_interesting} (traj_0/2/3/6) cannot be identified from filenames in this repo; add their texts when known. The healthy_habits/transformer_architecture texts (prompts_long.txt) are not traced to any paper figure and are omitted.
+% CCC: Fig.~\ref{fig:rp_interesting} uses the four last-layer files listed in figures_pdf/RP/paper_selected/README.txt. The prompts are stored in each softloop npz; the figure only illustrates the recurrence texture, so the prompt texts are not needed in the caption.
 
 \end{document}
 %

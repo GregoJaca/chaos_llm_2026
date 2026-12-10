@@ -1,0 +1,15 @@
+\begin{table}[H]
+\centering
+\caption{First-to-last-layer change for autoregressive trajectories at RR $=0.03$, grouped by network type. $\Delta$DET is the relative change of the mean; ``up'' is the fraction of trajectories with a positive change; $p$ is a two-sided Wilcoxon signed-rank test.}
+\label{tab:rp_groups}
+\begin{tabular}{lrrrrrr}
+\toprule
+Group & $n$ & DET$_1$ & DET$_L$ & $\Delta$DET & up & $p$ \\
+\midrule
+Trained Transformer & 68 & 0.441 & 0.541 & +22.8\% & 78\% & $9.3\times10^{-8}$ \\
+Mamba (130/370/790M) & 17 & 0.755 & 0.715 & -5.4\% & 24\% & $1.7\times10^{-2}$ \\
+randQwen (g=0.35/1/4) & 12 & 0.794 & 0.561 & -29.4\% & 25\% & $6.8\times10^{-3}$ \\
+Pythia-410M step 0 & 6 & 0.935 & 0.943 & +0.8\% & 67\% & $2.2\times10^{-1}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
