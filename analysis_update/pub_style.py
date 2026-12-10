@@ -92,6 +92,20 @@ def apply_pub_style():
     })
 
 
+def apply_grid_style():
+    """Larger typography for multi-panel grids, matching the loglog reference
+    figure's effective font sizes at print width. Call apply_pub_style()
+    afterwards to restore the reference sizes (loglog, self-regulation)."""
+    plt.rcParams.update({
+        "font.size": 16.5,
+        "axes.titlesize": 19.0,
+        "axes.labelsize": 23.0,
+        "xtick.labelsize": 16.5,
+        "ytick.labelsize": 16.5,
+        "legend.fontsize": 16.5,
+    })
+
+
 def save_pub(fig, stem, preview=True):
     """Save vector PDF to writing/Chaos_in_LLM/figures/<stem>.pdf and optional PNG preview."""
     pdf_path = os.path.join(PAPER_FIGDIR, f"{stem}.pdf")

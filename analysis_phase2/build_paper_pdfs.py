@@ -5,15 +5,15 @@ median-onset vertical lines.
 Run the legacy builder (analysis_update/build_paper_figures.py) first for the
 figures whose data live only in the old A1/nonnorm campaigns (depth grid,
 time-layers, rotation, 4k window run, thesis wraps); this script overwrites
-the long-horizon and closed-loop families with phase-2 data and adds
-all-model / percentile variants as separate files (never overwriting):
+the long-horizon and closed-loop families with phase-2 data. The
+temperature/FSLE/finite-time metrics are built once each, for all 12 models
+with percentile bands:
 
-    pack_loop_metric_T_pct.pdf, pack_loop_fsle_pct.pdf,
-    pack_loop_finitetime_pct.pdf, pack_loop_fsle_all12.pdf,
-    pack_loop_finitetime_all12.pdf, pack_loop_metric_M_all12.pdf (same models
-    as main), pack_loop_sampling_modes_all12.pdf,
-    pack_loop_selfreg_all12.pdf, pack_time_layers_controls_all12.pdf,
-    pack_time_all_models_all12.pdf
+    pack_loop_metric_T_all12_pct.pdf, pack_loop_fsle_all12_pct.pdf,
+    pack_loop_finitetime_all12_pct.pdf
+
+plus pack_loop_selfreg_all12.pdf and the two 4-model self-regulation
+variants (pack_loop_selfreg_4models_rows.pdf, pack_loop_selfreg_4models_2x2.pdf).
 
     python analysis_phase2/build_paper_pdfs.py
 """
@@ -30,14 +30,12 @@ sys.path.insert(0, os.path.join(HERE, "analysis_update"))
 
 from summary import (CANONICAL_MODELS, NAME, TAGS, Summary, apply_pub_style,
                      fit_sat, plt, sat)  # noqa: E402
-from pub_style import LAYER_COLS_3, LAYER_COLS_4, MODEL_COL, save_pub  # noqa: E402
+from pub_style import (LAYER_COLS_3, LAYER_COLS_4, MODEL_COL,  # noqa: E402
+                       apply_grid_style, save_pub)
 
 ORIG8 = [m for m in CANONICAL_MODELS
          if m in ("DeepSeek-1.5B", "Qwen2.5-3B", "Qwen3-4B", "Phi-4-mini",
                   "Qwen3.5-9B", "Mamba-130m", "Pythia-410m", "randQwen")]
-T_SWEEP8 = [m for m in CANONICAL_MODELS
-            if m in ("DeepSeek-1.5B", "Qwen2.5-3B", "DeepSeek-14B", "Qwen3-14B",
-                     "Qwen3.5-9B", "Phi-4", "Mamba-130m", "randQwen")]
 SAMPLING7 = [m for m in CANONICAL_MODELS
              if m in ("DeepSeek-1.5B", "Qwen2.5-3B", "Qwen3-4B", "Phi-4-mini",
                       "Mamba-130m", "Pythia-410m", "randQwen")]
@@ -153,7 +151,7 @@ def interp_tokens(a_norm):
     return t_full, np.exp(out)
 
 
-def _shared_legend(fig, handles, labels, ncol=None, y=1.01, fontsize=15.0):
+def _shared_legend(fig, handles, labels, ncol=None, y=1.01, fontsize=16.5):
     fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, y),
                ncol=ncol or len(labels), frameon=False, fontsize=fontsize,
                columnspacing=1.6, handletextpad=0.6)
@@ -176,7 +174,7 @@ def horizon_panel(ax, D, tag, kind, title, show_legend=False):
     plain_log_y(ax)
     ax.set_title(title, loc="left")
     if show_legend:
-        ax.legend(loc="best", fontsize=15.0)
+        ax.legend(loc="best", fontsize=16.5)
     ax.grid(alpha=0.25, which="both")
 
 
@@ -187,117 +185,31 @@ SLOTS = [("ar", "(a) independent AR"), ("tf", "(b) teacher-forced"),
 def build_long_horizon(D):
     for name in ["DeepSeek-1.5B", "randQwen", "Qwen3-14B"]:
         tag = TAGS[name]
-        fig, axes = plt.subplots(2, 2, figsize=(9.4, 6.4), sharex=True)
+        fig, axes = plt.subplots(2, 2, figsize=(9.4, 7.2), sharex=True)
         for idx, (ax, (kind, lbl)) in enumerate(zip(axes.flat, SLOTS)):
             horizon_panel(ax, D, tag, kind, lbl, show_legend=(idx == 0))
-        fig.supxlabel(r"generated token $t$", y=0.04)
-        fig.supylabel(r"$\|\delta h_\ell(t)\|$", x=0.01)
-        fig.tight_layout(rect=(0.025, 0.09, 1.0, 1.0))
+        fig.supxlabel(r"$t$", y=0.01)
+        fig.supylabel(r"$\|\delta h_\ell(t)\|$", x=0.005)
+        fig.tight_layout(rect=(0.03, 0.045, 1.0, 1.0), h_pad=0.6, w_pad=0.6)
         save_pub(fig, f"long_horizon_ar_{tag}")
 
     for kind, fname in [("ar", "long_horizon_ind_grid"),
                         ("tf", "long_horizon_tf_grid"),
                         ("replay_ar", "long_horizon_replay_grid"),
                         ("loop", "long_horizon_loop_grid")]:
-        fig, axes = plt.subplots(3, 4, figsize=(11.6, 7.8), sharex=True)
+        fig, axes = plt.subplots(3, 4, figsize=(11.6, 8.4), sharex=True)
         for ax, name in zip(axes.flat, CANONICAL_MODELS):
             horizon_panel(ax, D, TAGS[name], kind, name)
         handles = [plt.Line2D([0], [0], color=c, lw=2.0) for c in LAYER_COLS_4]
         labels = [r"$\ell \approx L/4$", r"$\ell \approx L/2$",
                   r"$\ell \approx 3L/4$", r"$\ell \approx L$"]
-        _shared_legend(fig, handles, labels, ncol=4, y=1.01, fontsize=15.0)
-        fig.supxlabel(r"generated token $t$", y=0.04)
-        fig.supylabel(r"$\|\delta h_\ell(t)\|$", x=0.01)
-        fig.tight_layout(rect=(0.025, 0.10, 1.0, 0.94))
+        _shared_legend(fig, handles, labels, ncol=4, y=1.01, fontsize=16.5)
+        fig.supxlabel(r"$t$", y=0.01)
+        fig.supylabel(r"$\|\delta h_\ell(t)\|$", x=0.005)
+        fig.tight_layout(rect=(0.03, 0.045, 1.0, 0.94), h_pad=0.6, w_pad=0.6)
         save_pub(fig, fname)
 
-    # ECDF
-    fig, axes = plt.subplots(3, 4, figsize=(11.6, 7.8), sharex=True, sharey=True)
-    for ax, name in zip(axes.flat, CANONICAL_MODELS):
-        for kind in ("ar", "loop", "replay_ar"):
-            fd = onset(D, TAGS[name], kind)
-            if fd is None:
-                continue
-            st = MODE_STYLE2[kind]
-            if (fd >= 0).any():
-                xs = np.sort(np.where(fd >= 0, fd, 1600))
-                ys = np.arange(1, len(xs) + 1) / len(xs)
-                ax.step(xs, ys, where="post", color=st["color"], ls=st["ls"], lw=1.7)
-            else:
-                ax.plot([0, 1600], [0, 0], color=st["color"], ls=st["ls"], lw=1.7)
-        ax.set_xscale("symlog", linthresh=10)
-        ax.set_xlim(-0.5, 1630)
-        ax.set_ylim(-0.02, 1.04)
-        ax.set_title(name)
-        ax.grid(alpha=0.25, which="both")
-    handles = [plt.Line2D([0], [0], color=MODE_STYLE2[k]["color"],
-                          ls=MODE_STYLE2[k]["ls"], lw=2.0)
-               for k in ("ar", "loop", "replay_ar")]
-    _shared_legend(fig, handles, [MODE_STYLE2[k]["label"]
-                                   for k in ("ar", "loop", "replay_ar")],
-                   ncol=3, y=1.01, fontsize=15.0)
-    fig.supxlabel(r"first divergence step $t$", y=0.04)
-    fig.supylabel("diverged fraction", x=0.01)
-    fig.tight_layout(rect=(0.025, 0.10, 1.0, 0.94))
-    save_pub(fig, "long_horizon_divergence_ecdf")
-
-    # mode summary (removed from the paper by the author; rebuilt for the record)
-    kinds = ("ar", "replay_ar", "loop")
-    frac = np.full((len(CANONICAL_MODELS), 3), np.nan)
-    for i, name in enumerate(CANONICAL_MODELS):
-        for j, kind in enumerate(kinds):
-            a = onset(D, TAGS[name], kind)
-            if a is not None and len(a):
-                frac[i, j] = float((a >= 0).mean())
-    fig, ax = plt.subplots(figsize=(6.4, 6.2))
-    im = ax.imshow(frac, cmap="RdYlBu_r", vmin=0.0, vmax=1.0, aspect="auto")
-    ax.spines["top"].set_visible(True)
-    ax.spines["right"].set_visible(True)
-    ax.set_xticks(range(3), ["independent AR", "replay", "closed loop"])
-    ax.set_yticks(range(len(CANONICAL_MODELS)), CANONICAL_MODELS)
-    for i in range(len(CANONICAL_MODELS)):
-        for j in range(3):
-            v = frac[i, j]
-            if np.isfinite(v):
-                ax.text(j, i, f"{v*100:.0f}%", ha="center", va="center",
-                        fontsize=13.0,
-                        color="white" if (v < 0.15 or v > 0.78) else "black")
-    cb = fig.colorbar(im, ax=ax, fraction=0.04, pad=0.03)
-    cb.set_label("diverged fraction")
-    fig.tight_layout()
-    save_pub(fig, "long_horizon_mode_summary")
-
-    # onset concentration
-    fig, ax = plt.subplots(figsize=(7.2, 6.4))
-    y = np.arange(len(CANONICAL_MODELS))[::-1]
-    h = 0.36
-    for j, kind in enumerate(("ar", "loop")):
-        vals, toks, ns = [], [], []
-        for name in CANONICAL_MODELS:
-            a = onset(D, TAGS[name], kind)
-            ok = a is not None and (a >= 0).any()
-            if not ok:
-                vals.append(np.nan); toks.append(-1); ns.append(0)
-                continue
-            on = a[a >= 0]
-            t, c = Counter(on.tolist()).most_common(1)[0]
-            vals.append(c / len(on)); toks.append(int(t)); ns.append(len(on))
-        yy = y + (0.5 - j) * h
-        st = MODE_STYLE2[kind]
-        ax.barh(yy, vals, height=h, color=st["color"], label=st["label"])
-        for yi, v, t, n in zip(yy, vals, toks, ns):
-            if np.isfinite(v):
-                ax.text(v + 0.015, yi, f"t={t} ({n})", va="center",
-                        fontsize=12.5, color="#222222")
-    ax.set_yticks(y, CANONICAL_MODELS)
-    ax.set_xlim(0, 1.24)
-    ax.set_xticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
-    ax.set_xlabel("share at dominant onset token")
-    ax.axvline(1.0, color="#bbbbbb", lw=0.9)
-    ax.grid(axis="x", alpha=0.25)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.07), ncol=2)
-    fig.tight_layout()
-    save_pub(fig, "long_horizon_onset_concentration")
+    # ECDF / mode-summary / onset-concentration: removed by the author
     print_stats_div(D)
 
 
@@ -390,7 +302,7 @@ def build_loop_loglog_ds15(D):
     ax.axhline(1.0, color="k", ls=":", lw=0.9)
     ax.set_xscale("log"); ax.set_yscale("log")
     plain_log_y(ax)
-    ax.set_xlabel(r"step $t$")
+    ax.set_xlabel(r"$t$")
     ax.set_ylabel(r"$\|\delta h_L(t)\| / \|\delta h_L(1)\|$")
     ax.set_title("(a) DeepSeek-1.5B", loc="left")
     ax.legend(loc="upper left")
@@ -412,7 +324,7 @@ def build_loop_loglog_ds15(D):
     ax.axhline(1.0, color="k", ls=":", lw=0.9)
     ax.set_yscale("log")
     plain_log_y(ax)
-    ax.set_xlabel(r"step $t$")
+    ax.set_xlabel(r"$t$")
     ax.set_ylabel(r"$a_{\mathrm{closed}}(t) / a_{\mathrm{replay}}(t)$")
     ax.set_title("(b)", loc="left")
     ax.legend(loc="lower right")
@@ -434,9 +346,8 @@ def build_ratio_grids(D):
                                 r2=r2, n_dirs=n_dirs)
         print(f"ratio {name:16s} n_dirs={n_dirs} tmax={t[-1]} "
               f"L={L:.2f} tau={tau:.0f} R2={r2:.2f} end_ln={med[-1]:.2f}")
-    for logy, fname in ((True, "pack_loop_ratio_per_model_linlog"),
-                        (False, "pack_loop_ratio_per_model_linlin")):
-        fig, axes = plt.subplots(3, 4, figsize=(11.6, 7.8))
+    for logy, fname in ((True, "pack_loop_ratio_per_model_linlog"),):
+        fig, axes = plt.subplots(3, 4, figsize=(11.6, 8.4))
         for ax, name in zip(axes.flat, CANONICAL_MODELS):
             d = ratio_data.get(name)
             if d is None:
@@ -467,10 +378,10 @@ def build_ratio_grids(D):
         handles = [plt.Line2D([0], [0], color="#444444", lw=2.0),
                    plt.Line2D([0], [0], color="k", ls="--", lw=1.6)]
         _shared_legend(fig, handles, ["median (IQR)", "saturating fit"],
-                       ncol=2, y=1.01, fontsize=15.0)
-        fig.supxlabel(r"step $t$", y=0.04)
+                       ncol=2, y=1.01, fontsize=16.5)
+        fig.supxlabel(r"$t$", y=0.01)
         fig.supylabel(r"$a_{\mathrm{closed}}(t) / a_{\mathrm{replay}}(t)$", x=0.01)
-        fig.tight_layout(rect=(0.025, 0.10, 1.0, 0.94))
+        fig.tight_layout(rect=(0.03, 0.05, 1.0, 0.94), h_pad=0.6, w_pad=0.6)
         save_pub(fig, fname)
 
 
@@ -489,7 +400,7 @@ def build_metric_M(D):
         labels.append(name); series.append(row)
         print(f"{name:16s} loop={row[0]:.2f} crn={row[1]} replay={row[2]:.2f}")
     series = np.array(series, float)
-    fig, ax = plt.subplots(figsize=(11.6, 4.6))
+    fig, ax = plt.subplots(figsize=(11.6, 5.0))
     x = np.arange(len(labels))
     for j, key in enumerate(("loop", "crn", "replay_loop")):
         st = MODE_STYLE2[key]
@@ -497,7 +408,7 @@ def build_metric_M(D):
                color=st["color"], label=st["label"])
     ax.axhline(0.0, color="k", lw=0.9)
     ax.set_xticks(x)
-    ax.set_xticklabels(labels, rotation=20, ha="right")
+    ax.set_xticklabels(labels, rotation=28, ha="right")
     ax.set_ylabel(r"$M = \langle \log a_t \rangle_t$")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.14), ncol=3)
     ax.grid(alpha=0.3, axis="y")
@@ -506,9 +417,9 @@ def build_metric_M(D):
 
 
 def build_metric_T(D, pct=False):
-    fig, axes = plt.subplots(2, 4, figsize=(11.6, 5.6), sharex=True)
+    fig, axes = plt.subplots(3, 4, figsize=(11.6, 8.4), sharex=True)
     print("\n== metric_T" + (" pct" if pct else "") + " ==")
-    for ax, n in zip(axes.flat, T_SWEEP8):
+    for ax, n in zip(axes.flat, CANONICAL_MODELS):
         for kind, mk, ls in (("loop", "o", "-"), ("replay_loop", "s", "--")):
             Ts, meds, los, his = [], [], [], []
             for T in (0.35, 0.5, 1.0, 2.0):
@@ -533,18 +444,18 @@ def build_metric_T(D, pct=False):
         ax.axhline(0.0, color="k", lw=0.8)
         ax.set_xscale("log")
         ax.set_xticks([0.35, 0.5, 1.0, 2.0])
-        ax.set_xticklabels(["0.35", "0.5", "1", "2"])
+        ax.set_xticklabels(["0.35", "0.5", "1", "2"], rotation=25, ha="right")
         ax.xaxis.set_minor_formatter(NullFormatter())
         ax.set_title(n)
         ax.grid(True, which="both", alpha=0.25)
     handles = [plt.Line2D([0], [0], color="#d62728", marker="o", ls="-", lw=1.8),
                plt.Line2D([0], [0], color="#4d5560", marker="s", ls="--", lw=1.8)]
     _shared_legend(fig, handles, ["closed loop", "matched replay"],
-                   ncol=2, y=1.01, fontsize=15.0)
+                   ncol=2, y=1.01, fontsize=16.5)
     fig.supxlabel(r"temperature $T$", y=0.04)
     fig.supylabel(r"$M$", x=0.01)
-    fig.tight_layout(rect=(0.025, 0.11, 1.0, 0.92))
-    save_pub(fig, "pack_loop_metric_T_pct" if pct else "pack_loop_metric_T")
+    fig.tight_layout(rect=(0.03, 0.05, 1.0, 0.93), h_pad=0.6, w_pad=0.6)
+    save_pub(fig, "pack_loop_metric_T_all12_pct")
 
 
 S_LEVELS = np.array([2.0, 4.0, 8.0, 16.0, 32.0, 64.0])
@@ -567,7 +478,7 @@ def fsle_per_dir(a_full):
 def build_fsle(D, models, pct=False, suffix=""):
     nrow = 3 if len(models) > 8 else 2
     ncol = 4
-    fig, axes = plt.subplots(nrow, ncol, figsize=(11.6, 5.6 if nrow == 2 else 7.8))
+    fig, axes = plt.subplots(nrow, ncol, figsize=(11.6, 6.4 if nrow == 2 else 8.4))
     for ax, n in zip(axes.flat, models):
         for kind, col, mk in (("loop", "#d62728", "o"), ("replay_loop", "#4d5560", "o")):
             an, _ = a_dir_norm(D, TAGS[n], kind, temp=1.0)
@@ -613,10 +524,10 @@ def build_fsle(D, models, pct=False, suffix=""):
     handles = [plt.Line2D([0], [0], color="#d62728", marker="o", ls="-", lw=1.8),
                plt.Line2D([0], [0], color="#4d5560", marker="o", ls="--", lw=1.8)]
     _shared_legend(fig, handles, ["closed loop", "matched replay"],
-                   ncol=2, y=1.01, fontsize=15.0)
+                   ncol=2, y=1.01, fontsize=16.5)
     fig.supxlabel(r"$\log S$", y=0.04)
     fig.supylabel(r"$\log S / t_S$ (nats/step)", x=0.01)
-    fig.tight_layout(rect=(0.025, 0.11, 1.0, 0.92))
+    fig.tight_layout(rect=(0.03, 0.05, 1.0, 0.93), h_pad=0.6, w_pad=0.6)
     save_pub(fig, f"pack_loop_fsle{suffix}" + ("_pct" if pct else ""))
 
 
@@ -632,7 +543,7 @@ def lambda_per_dir(af, taus=TAUS):
 
 def build_finitetime(D, models, pct=False, suffix=""):
     nrow = 3 if len(models) > 8 else 2
-    fig, axes = plt.subplots(nrow, 4, figsize=(11.6, 5.6 if nrow == 2 else 7.8),
+    fig, axes = plt.subplots(nrow, 4, figsize=(11.6, 6.4 if nrow == 2 else 8.4),
                              sharex=True)
     for ax, n in zip(axes.flat, models):
         for kind, col, mk in (("loop", "#d62728", "o"), ("replay_loop", "#4d5560", "s")):
@@ -659,16 +570,16 @@ def build_finitetime(D, models, pct=False, suffix=""):
     handles = [plt.Line2D([0], [0], color="#d62728", marker="o", ls="-", lw=1.8),
                plt.Line2D([0], [0], color="#4d5560", marker="s", ls="--", lw=1.8)]
     _shared_legend(fig, handles, ["closed loop", "matched replay"],
-                   ncol=2, y=1.01, fontsize=15.0)
+                   ncol=2, y=1.01, fontsize=16.5)
     fig.supxlabel(r"lag $\tau$", y=0.04)
     fig.supylabel(r"$\Lambda(\tau)$", x=0.01)
-    fig.tight_layout(rect=(0.025, 0.11, 1.0, 0.92))
+    fig.tight_layout(rect=(0.03, 0.05, 1.0, 0.93), h_pad=0.6, w_pad=0.6)
     save_pub(fig, f"pack_loop_finitetime{suffix}" + ("_pct" if pct else ""))
 
 
 def build_sampling_modes(D, models, fname):
     nrow = 3 if len(models) > 8 else 2
-    fig, axes = plt.subplots(nrow, 4, figsize=(11.6, 5.6 if nrow == 2 else 7.8),
+    fig, axes = plt.subplots(nrow, 4, figsize=(11.6, 6.4 if nrow == 2 else 8.4),
                              sharex=True)
     for ax, name in zip(axes.flat, models):
         for kind, ls in (("loop", "-"), ("crn", "--"), ("replay_loop", ":")):
@@ -696,10 +607,10 @@ def build_sampling_modes(D, models, fname):
     handles = [plt.Line2D([0], [0], color=MODE_STYLE2[k]["color"], ls=ls, lw=2.2)
                for k, ls in (("loop", "-"), ("crn", "--"), ("replay_loop", ":"))]
     _shared_legend(fig, handles, ["closed loop", "CRN", "matched replay"],
-                   ncol=3, y=1.01, fontsize=15.0)
-    fig.supxlabel(r"step $t$", y=0.04)
+                   ncol=3, y=1.01, fontsize=16.5)
+    fig.supxlabel(r"$t$", y=0.01)
     fig.supylabel(r"$\|\delta h_L(t)\| / \|\delta h_L(1)\|$", x=0.01)
-    fig.tight_layout(rect=(0.025, 0.11, 1.0, 0.92))
+    fig.tight_layout(rect=(0.03, 0.05, 1.0, 0.93), h_pad=0.6, w_pad=0.6)
     save_pub(fig, fname)
 
 
@@ -710,129 +621,71 @@ def _roll(x, w=21):
     return np.convolve(np.pad(x, p, mode="edge"), np.ones(w) / w, mode="valid")
 
 
-def build_selfreg(D, models, fname, logx=True):
-    fig, axes = plt.subplots(len(models), 1,
-                             figsize=(8.8, 2.3 * len(models) + 0.5),
-                             sharex=False)
-    axes = np.atleast_1d(axes)
-    for idx, (ax, n) in enumerate(zip(axes, models)):
-        tag = TAGS[n]
-        c, _ = D.curve("a_med", model=tag, prompt=1, kind="loop", temp=1.0,
-                       mult=1, long=0)
-        cm, _ = D.curve("m_ref", model=tag, prompt=1, kind="loop", temp=1.0,
-                        mult=1, long=0)
-        if not c or not cm:
-            print(f"selfreg MISSING {n}")
-            ax.text(0.5, 0.5, "no data", ha="center", va="center",
-                    transform=ax.transAxes, color="#777777")
-            ax.set_title(n, loc="left")
-            continue
-        a_med = c[0]
-        m_ref = cm[0]
-        t_end = min(len(a_med), len(m_ref))
-        t = np.arange(1, t_end + 1)
-        a = a_med[:t_end]
-        mm = _roll(np.asarray(m_ref[:t_end], float), 21)
-        if logx:
-            ax.plot(t, np.maximum(a, 1e-6), color="#d62728", lw=1.5)
-            ax.set_xscale("log"); ax.set_xlim(1, t_end)
-        else:
-            ax.plot(t, np.maximum(a, 1e-6), color="#d62728", lw=1.5)
-            ax.set_xlim(1, t_end)
-        ax.set_yscale("log")
-        _decade_ylim(ax, np.maximum(a, 1e-6))
-        ax.set_ylabel(r"$a_t$", color="#d62728")
-        ax.tick_params(axis="y", colors="#d62728")
-        ax.grid(True, which="both", alpha=0.2)
-        ax2 = ax.twinx()
-        ax2.spines["top"].set_visible(False)
-        ax2.spines["left"].set_visible(False)
-        ax2.plot(t, mm, color="#1f77b4", lw=1.2)
-        ax2.axhline(1.0, color="k", ls=":", lw=0.8)
-        ax2.set_yscale("log")
-        _decade_ylim(ax2, mm)
-        ax2.set_ylabel(r"$m_t$", color="#1f77b4")
-        ax2.tick_params(axis="y", colors="#1f77b4")
-        frac = float(np.mean(np.asarray(m_ref[:t_end], float) < 1.0))
-        print(f"selfreg {n:16s} len={t_end} frac_m<1={frac:.3f}")
-        ax.set_title(rf"{n}  ($m_t < 1$: {100*frac:.0f}%)", loc="left")
-        if idx == len(models) - 1:
-            ax.set_xlabel(r"step $t$")
+def _selfreg_panel(ax, D, n, logx, xlabel=False):
+    tag = TAGS[n]
+    c, _ = D.curve("a_med", model=tag, prompt=1, kind="loop", temp=1.0,
+                   mult=1, long=0)
+    cm, _ = D.curve("m_ref", model=tag, prompt=1, kind="loop", temp=1.0,
+                    mult=1, long=0)
+    if not c or not cm:
+        print(f"selfreg MISSING {n}")
+        ax.text(0.5, 0.5, "no data", ha="center", va="center",
+                transform=ax.transAxes, color="#777777")
+        ax.set_title(n, loc="left")
+        return
+    a_med = c[0]
+    m_ref = cm[0]
+    t_end = min(len(a_med), len(m_ref))
+    t = np.arange(1, t_end + 1)
+    a = a_med[:t_end]
+    mm = _roll(np.asarray(m_ref[:t_end], float), 21)
+    ax.plot(t, np.maximum(a, 1e-6), color="#d62728", lw=1.5)
+    if logx:
+        ax.set_xscale("log")
+    ax.set_xlim(1, t_end)
+    ax.set_yscale("log")
+    _decade_ylim(ax, np.maximum(a, 1e-6))
+    ax.set_ylabel(r"$a_t$", color="#d62728")
+    ax.tick_params(axis="y", colors="#d62728")
+    ax.grid(True, which="both", alpha=0.2)
+    ax2 = ax.twinx()
+    ax2.spines["top"].set_visible(False)
+    ax2.spines["left"].set_visible(False)
+    ax2.plot(t, mm, color="#1f77b4", lw=1.2)
+    ax2.axhline(1.0, color="k", ls=":", lw=0.8)
+    ax2.set_yscale("log")
+    _decade_ylim(ax2, mm)
+    ax2.set_ylabel(r"$m_t$", color="#1f77b4")
+    ax2.tick_params(axis="y", colors="#1f77b4")
+    frac = float(np.mean(np.asarray(m_ref[:t_end], float) < 1.0))
+    print(f"selfreg {n:16s} len={t_end} frac_m<1={frac:.3f}")
+    ax.set_title(rf"{n}  ($m_t < 1$: {100*frac:.0f}%)", loc="left")
+    if xlabel:
+        ax.set_xlabel(r"$t$")
+
+
+def build_selfreg(D, models, fname, logx=True, layout="rows", row_height=2.3):
+    if layout == "2x2":
+        fig, axes = plt.subplots(2, 2, figsize=(10.8, 8.8))
+        for idx, (ax, n) in enumerate(zip(axes.flat, models)):
+            _selfreg_panel(ax, D, n, logx, xlabel=idx >= 2)
+    else:
+        fig, axes = plt.subplots(len(models), 1,
+                                 figsize=(8.8, row_height * len(models) + 0.5),
+                                 sharex=False)
+        axes = np.atleast_1d(axes)
+        for idx, (ax, n) in enumerate(zip(axes, models)):
+            _selfreg_panel(ax, D, n, logx, xlabel=(idx == len(models) - 1))
     handles = [plt.Line2D([0], [0], color="#d62728", lw=2.0),
                plt.Line2D([0], [0], color="#1f77b4", lw=1.8)]
     _shared_legend(fig, handles, [r"response $a_t$", r"logit margin $m_t$"],
                    ncol=2, y=1.01, fontsize=15.0)
-    fig.tight_layout(rect=(0, 0, 1, 0.985 if len(models) > 2 else 0.94))
+    if layout == "2x2":
+        fig.tight_layout(rect=(0, 0, 1, 0.94), h_pad=1.0, w_pad=1.4)
+    else:
+        fig.tight_layout(rect=(0, 0, 1, 0.985 if len(models) > 2 else 0.94))
     save_pub(fig, fname)
 
-
-def _tf_curve_12(n):
-    """(med [layers,T], layers) at r=0.1 for all 12 models."""
-    if n == "Qwen3.5-9B":
-        p = os.path.join(HERE, "results/longtf_128/qwen35_9b/a1.npz")
-        z = np.load(p, allow_pickle=True)
-        if float(z["radii"][0]) != 0.1:
-            return None, None
-        med = np.median(z["dh_norm"][0].astype(float), axis=0)
-        return med, z["layers"].astype(float)
-    from build_paper_figures import _tf_curve
-    return _tf_curve(n)
-
-
-def build_time_all12_variants():
-    # layer-resolved TF controls, all 12 models
-    fig, axes = plt.subplots(3, 4, figsize=(11.6, 7.6), sharex=True)
-    for ax, n in zip(axes.flat, CANONICAL_MODELS):
-        med, lay = _tf_curve_12(n)
-        if med is None:
-            ax.text(0.5, 0.5, "no data", ha="center", va="center",
-                    transform=ax.transAxes, color="#777777")
-            ax.set_title(n)
-            continue
-        med = med[:, :300]
-        idx = [1, len(lay) // 2, len(lay) - 1]
-        for j, c in zip(idx, LAYER_COLS_3):
-            a = med[j]
-            a = a / max(a[1], 1e-30)
-            ax.plot(np.arange(len(a)), a, color=c, lw=1.4,
-                    label=rf"$\ell={int(lay[j])}$")
-        ax.set_yscale("log")
-        plain_log_y(ax)
-        ax.set_xlim(0, 300)
-        ax.axhline(1.0, color="k", ls=":", lw=0.8)
-        lo_y, hi_y = ax.get_ylim()
-        ax.set_ylim(lo_y, hi_y * 1.75)
-        ax.set_title(n)
-        ax.grid(True, which="both", alpha=0.25)
-    _handles = [plt.Line2D([0], [0], color=c, lw=1.8) for c in LAYER_COLS_3]
-    _shared_legend(fig, _handles, ["first saved $\\ell$", "middle $\\ell$", "last $\\ell$"], ncol=3, y=1.015, fontsize=15.0)
-    fig.supxlabel(r"generated token $t$", y=0.04)
-    fig.supylabel(r"$\|\delta h_\ell(t)\| / \|\delta h_\ell(1)\|$", x=0.01)
-    fig.tight_layout(rect=(0.025, 0.09, 1.0, 1.0))
-    save_pub(fig, "pack_time_layers_controls_all12")
-
-    # last-layer TF response, all 12 models
-    fig, axes = plt.subplots(3, 4, figsize=(11.6, 7.6), sharex=True)
-    for ax, n in zip(axes.flat, CANONICAL_MODELS):
-        med, lay = _tf_curve_12(n)
-        if med is None:
-            ax.text(0.5, 0.5, "no data", ha="center", va="center",
-                    transform=ax.transAxes, color="#777777")
-            ax.set_title(n)
-            continue
-        a = med[-1, :300]
-        a = a / max(a[1], 1e-30)
-        ax.plot(np.arange(len(a)), a, color=MODEL_COL[n], lw=1.6)
-        ax.axhline(1.0, color="k", ls=":", lw=0.8)
-        ax.set_yscale("log")
-        plain_log_y(ax)
-        ax.set_xlim(0, 300)
-        ax.set_title(n)
-        ax.grid(True, which="both", alpha=0.25)
-    fig.supxlabel(r"generated token $t$", y=0.04)
-    fig.supylabel(r"$\|\delta h_L(t)\| / \|\delta h_L(1)\|$", x=0.01)
-    fig.tight_layout(rect=(0.025, 0.09, 1.0, 1.0))
-    save_pub(fig, "pack_time_all_models_all12")
 
 
 def write_long_horizon_table(D):
@@ -878,28 +731,30 @@ def write_long_horizon_table(D):
 
 
 def main():
-    apply_pub_style()
     D = load_filtered()
     print("loaded", len(D.metas), "entries (k512 excluded)")
+    # Grid figures first, at the larger grid typography.
+    apply_pub_style()
+    apply_grid_style()
     build_long_horizon(D)
-    build_loop_loglog_ds15(D)
     build_ratio_grids(D)
     build_metric_M(D)
-    build_metric_T(D, pct=False)
     build_metric_T(D, pct=True)
-    build_fsle(D, ORIG8, pct=False)
-    build_fsle(D, ORIG8, pct=True)
-    build_fsle(D, CANONICAL_MODELS, pct=False, suffix="_all12")
-    build_finitetime(D, ORIG8, pct=False)
-    build_finitetime(D, ORIG8, pct=True)
-    build_finitetime(D, CANONICAL_MODELS, pct=False, suffix="_all12")
+    build_fsle(D, CANONICAL_MODELS, pct=True, suffix="_all12")
+    build_finitetime(D, CANONICAL_MODELS, pct=True, suffix="_all12")
     build_sampling_modes(D, CANONICAL_MODELS, "pack_loop_sampling_modes_t600_loglog")
-    build_sampling_modes(D, CANONICAL_MODELS, "pack_loop_sampling_modes_all12")
+    # Reference-size figures (loglog, self-regulation) at the base style.
+    apply_pub_style()
+    build_loop_loglog_ds15(D)
     build_selfreg(D, ORIG8, "pack_loop_selfreg", logx=True)
     build_selfreg(D, ["DeepSeek-14B", "Qwen3-14B"], "pack_loop_selfreg_big",
                   logx=False)
     build_selfreg(D, CANONICAL_MODELS, "pack_loop_selfreg_all12", logx=True)
-    build_time_all12_variants()
+    four = ["DeepSeek-1.5B", "Qwen3.5-9B", "Mamba-130m", "randQwen"]
+    build_selfreg(D, four, "pack_loop_selfreg_4models_rows", logx=True,
+                  row_height=3.4)
+    build_selfreg(D, four, "pack_loop_selfreg_4models_2x2", logx=True,
+                  layout="2x2")
     write_long_horizon_table(D)
     print("\ndone")
 

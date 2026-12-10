@@ -22,6 +22,7 @@ BIG = {
     "DeepSeek-14B": ("results_big_small/big_DeepSeek_14B", 48),
     "Qwen3-14B":    ("results_big_small/big_Qwen3_14B", 40),
     "Phi-4":        ("results_big_small/big_Phi_4", 40),
+    "Qwen3.5-9B":   ("results_big_small/big_Qwen3_5_9B", 32),
 }
 ANGLE = {
     "DeepSeek-1.5B": "results/update/angle_ds15/angle.npz",
