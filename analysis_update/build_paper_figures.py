@@ -115,8 +115,11 @@ def build_rotation_controls():
         "Mamba-130m": "results/nonnorm/mamba_w4096/nonnorm.npz",
         "Pythia-410m": "results/nonnorm/pythia_w4096/nonnorm.npz",
     }
-    models = [m for m in CANONICAL_MODELS
-              if m in files and os.path.exists(os.path.join(HERE, files[m]))]
+    # Frozen to the original five models: the all-model version is
+    # build_rotation_all() below (pack_rotation_all.pdf).
+    _orig5 = ["DeepSeek-1.5B", "DeepSeek-14B", "Qwen3-14B", "Phi-4", "randQwen"]
+    models = [m for m in CANONICAL_MODELS if m in _orig5
+              and os.path.exists(os.path.join(HERE, files[m]))]
     data = []
     for m in models:
         z = np.load(os.path.join(HERE, files[m]), allow_pickle=True)
@@ -158,6 +161,63 @@ def build_rotation_controls():
     _shared_legend(fig, handles, models, ncol=4, y=1.015)
     fig.tight_layout(rect=(0.02, 0.02, 1.0, 0.90), w_pad=2.0)
     save_pub(fig, "pack_rotation_controls")
+
+
+# -----------------------------------------------------------------------------
+# 1b. pack_rotation_all: panel-(a)-style violins for every model with data
+# -----------------------------------------------------------------------------
+def build_rotation_all():
+    files = {
+        "DeepSeek-1.5B": "results/nonnorm_w100_big/nonnorm.npz",
+        "Qwen2.5-3B": "results/nonnorm/qwen25_w4096/nonnorm.npz",
+        "Qwen3-4B": "results/nonnorm/qwen34_w4096/nonnorm.npz",
+        "Qwen3.5-2B": "results/nonnorm/qwen35_w4096/nonnorm.npz",
+        "Phi-4-mini": "results/nonnorm/phi_w4096/nonnorm.npz",
+        "DeepSeek-14B": "results_big_small/results_big/ds14/nonnorm_w100/nonnorm.npz",
+        "Qwen3-14B": "results_big_small/results_big/qwen314/nonnorm_w0/nonnorm.npz",
+        "Qwen3.5-9B": "results/nonnorm/qwen35_9b_w4096/nonnorm.npz",
+        "Phi-4": "results_big_small/results_big/phi4/nonnorm_w0/nonnorm.npz",
+        "Pythia-410m": "results/nonnorm/pythia_w4096/nonnorm.npz",
+        "randQwen": "results/update/nonnorm_randqwen3/nonnorm.npz",
+        # Mamba-130m: no angles (SSM scan Jacobian impractically slow); absent.
+    }
+    models, data = [], []
+    for m in CANONICAL_MODELS:
+        p = files.get(m)
+        if p is None or not os.path.exists(os.path.join(HERE, p)):
+            print(f"rotation_all: no data for {m}")
+            continue
+        a = np.load(os.path.join(HERE, p), allow_pickle=True)["angles"].astype(float)
+        a = a[np.isfinite(a)]
+        n_bad = int((a > 90).sum())
+        a = a[a <= 90]  # principal angles lie in [0, 90]; a few stored 180s dropped
+        models.append(m)
+        data.append(a)
+        print(f"rotation_all {m:16s} n={len(a)} dropped_gt90={n_bad} "
+              f"med={np.median(a):.1f} IQR=({np.percentile(a, 25):.1f},"
+              f"{np.percentile(a, 75):.1f})")
+
+    fig, ax = plt.subplots(figsize=(10.5, 8.2))
+    bp = ax.violinplot(data, positions=np.arange(len(models)), vert=False,
+                       showextrema=False, widths=0.72)
+    for m, body in zip(models, bp["bodies"]):
+        body.set_facecolor(MODEL_COL[m])
+        body.set_alpha(0.55)
+    for i, (m, a) in enumerate(zip(models, data)):
+        med = np.median(a)
+        lo, hi = np.percentile(a, [25, 75])
+        ax.plot([lo, hi], [i, i], color="k", lw=1.6)
+        ax.plot(med, i, "o", color="white", mec=MODEL_COL[m], mew=2.2, ms=7.5,
+                zorder=5)
+    ax.axvline(90, color="k", ls="--", lw=1.1)
+    ax.set_yticks(np.arange(len(models)))
+    ax.set_yticklabels(models)
+    ax.invert_yaxis()
+    ax.set_xlim(40, 95)
+    ax.set_xlabel("principal angle (deg)")
+    ax.grid(alpha=0.3, axis="x")
+    fig.tight_layout()
+    save_pub(fig, "pack_rotation_all")
 
 
 # -----------------------------------------------------------------------------
@@ -724,6 +784,7 @@ def main():
     # Grid figures first, at the larger grid typography.
     apply_grid_style()
     build_rotation_controls()
+    build_rotation_all()
     build_depth_relative_grid()
     build_long_horizon_figures()
     build_4k_deepseek()
