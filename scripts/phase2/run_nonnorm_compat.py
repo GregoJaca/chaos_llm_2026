@@ -52,9 +52,18 @@ def main():
     blocks = get_layers(model)
     nL = len(blocks)
     pos_ids = torch.arange(L, device="cuda")[None]
+    # the backbone is .model for Qwen/Llama-style models, .gpt_neox for Pythia
+    # and .backbone for Mamba; fall back to the top module
+    base = None
+    for attr in ("model", "gpt_neox", "backbone"):
+        base = getattr(model, attr, None)
+        if base is not None:
+            break
+    if base is None:
+        base = model
     pe = None
-    if hasattr(model.model, "rotary_emb"):
-        pe = model.model.rotary_emb(H0, pos_ids)
+    if hasattr(base, "rotary_emb"):
+        pe = base.rotary_emb(H0, pos_ids)
     fwd_params = set(inspect.signature(blocks[0].forward).parameters)
 
     def call(layer, H):
