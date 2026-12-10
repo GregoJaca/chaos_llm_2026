@@ -168,7 +168,7 @@ def horizon_panel(ax, D, tag, kind, title, show_legend=False):
     n = A.shape[0]
     cols = LAYER_COLS_4 if n <= 4 else plt.cm.viridis(np.linspace(0.05, 0.95, n))
     for li in range(n):
-        ax.loglog(t, np.maximum(A[li, 1:], 1e-12), lw=1.6, color=cols[li],
+        ax.loglog(t, np.maximum(A[li, 1:], 1e-12), lw=1.4, color=cols[li],
                   label=rf"$\ell={lay[li]}$" if li < len(lay) else None)
     # NOTE: median-onset dotted vline removed per author request (2026-12-08)
     plain_log_y(ax)
@@ -185,12 +185,14 @@ SLOTS = [("ar", "(a) independent AR"), ("tf", "(b) teacher-forced"),
 def build_long_horizon(D):
     for name in ["DeepSeek-1.5B", "randQwen", "Qwen3-14B"]:
         tag = TAGS[name]
-        fig, axes = plt.subplots(2, 2, figsize=(9.4, 7.2), sharex=True)
+        fig, axes = plt.subplots(2, 2, figsize=(9.4, 7.2), sharex=True,
+                                 constrained_layout=True)
         for idx, (ax, (kind, lbl)) in enumerate(zip(axes.flat, SLOTS)):
             horizon_panel(ax, D, tag, kind, lbl, show_legend=(idx == 0))
-        fig.supxlabel(r"$t$", y=0.01)
-        fig.supylabel(r"$\|\delta h_\ell(t)\|$", x=0.005)
-        fig.tight_layout(rect=(0.03, 0.045, 1.0, 1.0), h_pad=0.6, w_pad=0.6)
+            if idx % 2 == 0:
+                ax.set_ylabel(r"$\|\delta h_\ell(t)\|$")
+            if idx >= 2:
+                ax.set_xlabel(r"$t$")
         save_pub(fig, f"long_horizon_ar_{tag}")
 
     for kind, fname in [("ar", "long_horizon_ind_grid"),
@@ -204,9 +206,9 @@ def build_long_horizon(D):
         labels = [r"$\ell \approx L/4$", r"$\ell \approx L/2$",
                   r"$\ell \approx 3L/4$", r"$\ell \approx L$"]
         _shared_legend(fig, handles, labels, ncol=4, y=1.01, fontsize=16.5)
-        fig.supxlabel(r"$t$", y=0.01)
-        fig.supylabel(r"$\|\delta h_\ell(t)\|$", x=0.005)
-        fig.tight_layout(rect=(0.03, 0.045, 1.0, 0.94), h_pad=0.6, w_pad=0.6)
+        fig.supxlabel(r"$t$", y=0.01, fontsize=23)
+        fig.supylabel(r"$\|\delta h_\ell(t)\|$", x=0.01, fontsize=23)
+        fig.tight_layout(rect=(0.025, 0.04, 1.0, 0.92), h_pad=0.5, w_pad=0.5)
         save_pub(fig, fname)
 
     # ECDF / mode-summary / onset-concentration: removed by the author
@@ -379,9 +381,9 @@ def build_ratio_grids(D):
                    plt.Line2D([0], [0], color="k", ls="--", lw=1.6)]
         _shared_legend(fig, handles, ["median (IQR)", "saturating fit"],
                        ncol=2, y=1.01, fontsize=16.5)
-        fig.supxlabel(r"$t$", y=0.01)
-        fig.supylabel(r"$a_{\mathrm{closed}}(t) / a_{\mathrm{replay}}(t)$", x=0.01)
-        fig.tight_layout(rect=(0.03, 0.05, 1.0, 0.94), h_pad=0.6, w_pad=0.6)
+        fig.supxlabel(r"$t$", y=0.01, fontsize=23)
+        fig.supylabel(r"$a_{\mathrm{closed}}(t) / a_{\mathrm{replay}}(t)$", x=0.01, fontsize=23)
+        fig.tight_layout(rect=(0.025, 0.04, 1.0, 0.92), h_pad=0.5, w_pad=0.5)
         save_pub(fig, fname)
 
 
@@ -452,9 +454,9 @@ def build_metric_T(D, pct=False):
                plt.Line2D([0], [0], color="#4d5560", marker="s", ls="--", lw=1.8)]
     _shared_legend(fig, handles, ["closed loop", "matched replay"],
                    ncol=2, y=1.01, fontsize=16.5)
-    fig.supxlabel(r"temperature $T$", y=0.04)
-    fig.supylabel(r"$M$", x=0.01)
-    fig.tight_layout(rect=(0.03, 0.05, 1.0, 0.93), h_pad=0.6, w_pad=0.6)
+    fig.supxlabel(r"temperature $T$", y=0.01, fontsize=23)
+    fig.supylabel(r"$M$", x=0.01, fontsize=23)
+    fig.tight_layout(rect=(0.025, 0.04, 1.0, 0.92), h_pad=0.5, w_pad=0.5)
     save_pub(fig, "pack_loop_metric_T_all12_pct")
 
 
@@ -525,9 +527,9 @@ def build_fsle(D, models, pct=False, suffix=""):
                plt.Line2D([0], [0], color="#4d5560", marker="o", ls="--", lw=1.8)]
     _shared_legend(fig, handles, ["closed loop", "matched replay"],
                    ncol=2, y=1.01, fontsize=16.5)
-    fig.supxlabel(r"$\log S$", y=0.04)
-    fig.supylabel(r"$\log S / t_S$ (nats/step)", x=0.01)
-    fig.tight_layout(rect=(0.03, 0.05, 1.0, 0.93), h_pad=0.6, w_pad=0.6)
+    fig.supxlabel(r"$\log S$", y=0.01, fontsize=23)
+    fig.supylabel(r"$\log S / t_S$ (nats/step)", x=0.01, fontsize=23)
+    fig.tight_layout(rect=(0.025, 0.04, 1.0, 0.92), h_pad=0.5, w_pad=0.5)
     save_pub(fig, f"pack_loop_fsle{suffix}" + ("_pct" if pct else ""))
 
 
@@ -571,9 +573,9 @@ def build_finitetime(D, models, pct=False, suffix=""):
                plt.Line2D([0], [0], color="#4d5560", marker="s", ls="--", lw=1.8)]
     _shared_legend(fig, handles, ["closed loop", "matched replay"],
                    ncol=2, y=1.01, fontsize=16.5)
-    fig.supxlabel(r"lag $\tau$", y=0.04)
-    fig.supylabel(r"$\Lambda(\tau)$", x=0.01)
-    fig.tight_layout(rect=(0.03, 0.05, 1.0, 0.93), h_pad=0.6, w_pad=0.6)
+    fig.supxlabel(r"lag $\tau$", y=0.01, fontsize=23)
+    fig.supylabel(r"$\Lambda(\tau)$", x=0.01, fontsize=23)
+    fig.tight_layout(rect=(0.025, 0.04, 1.0, 0.92), h_pad=0.5, w_pad=0.5)
     save_pub(fig, f"pack_loop_finitetime{suffix}" + ("_pct" if pct else ""))
 
 
@@ -608,9 +610,9 @@ def build_sampling_modes(D, models, fname):
                for k, ls in (("loop", "-"), ("crn", "--"), ("replay_loop", ":"))]
     _shared_legend(fig, handles, ["closed loop", "CRN", "matched replay"],
                    ncol=3, y=1.01, fontsize=16.5)
-    fig.supxlabel(r"$t$", y=0.01)
-    fig.supylabel(r"$\|\delta h_L(t)\| / \|\delta h_L(1)\|$", x=0.01)
-    fig.tight_layout(rect=(0.03, 0.05, 1.0, 0.93), h_pad=0.6, w_pad=0.6)
+    fig.supxlabel(r"$t$", y=0.01, fontsize=23)
+    fig.supylabel(r"$\|\delta h_L(t)\| / \|\delta h_L(1)\|$", x=0.01, fontsize=23)
+    fig.tight_layout(rect=(0.025, 0.04, 1.0, 0.92), h_pad=0.5, w_pad=0.5)
     save_pub(fig, fname)
 
 
@@ -621,7 +623,8 @@ def _roll(x, w=21):
     return np.convolve(np.pad(x, p, mode="edge"), np.ones(w) / w, mode="valid")
 
 
-def _selfreg_panel(ax, D, n, logx, xlabel=False):
+def _selfreg_panel(ax, D, n, logx, xlabel=False,
+                   show_left_ylabel=True, show_right_ylabel=True):
     tag = TAGS[n]
     c, _ = D.curve("a_med", model=tag, prompt=1, kind="loop", temp=1.0,
                    mult=1, long=0)
@@ -645,7 +648,8 @@ def _selfreg_panel(ax, D, n, logx, xlabel=False):
     ax.set_xlim(1, t_end)
     ax.set_yscale("log")
     _decade_ylim(ax, np.maximum(a, 1e-6))
-    ax.set_ylabel(r"$a_t$", color="#d62728")
+    if show_left_ylabel:
+        ax.set_ylabel(r"$a_t$", color="#d62728")
     ax.tick_params(axis="y", colors="#d62728")
     ax.grid(True, which="both", alpha=0.2)
     ax2 = ax.twinx()
@@ -655,20 +659,29 @@ def _selfreg_panel(ax, D, n, logx, xlabel=False):
     ax2.axhline(1.0, color="k", ls=":", lw=0.8)
     ax2.set_yscale("log")
     _decade_ylim(ax2, mm)
-    ax2.set_ylabel(r"$m_t$", color="#1f77b4")
+    if show_right_ylabel:
+        ax2.set_ylabel(r"$m_t / T$", color="#1f77b4")
     ax2.tick_params(axis="y", colors="#1f77b4")
     frac = float(np.mean(np.asarray(m_ref[:t_end], float) < 1.0))
     print(f"selfreg {n:16s} len={t_end} frac_m<1={frac:.3f}")
-    ax.set_title(rf"{n}  ($m_t < 1$: {100*frac:.0f}%)", loc="left")
+    ax.set_title(rf"{n}  ($m_t / T < 1$: {100*frac:.0f}%)", loc="left")
     if xlabel:
         ax.set_xlabel(r"$t$")
 
 
 def build_selfreg(D, models, fname, logx=True, layout="rows", row_height=2.3):
-    if layout == "2x2":
-        fig, axes = plt.subplots(2, 2, figsize=(10.8, 8.8))
+    # Two-column layouts keep y-axis labels only on the outer edges
+    # ($a_t$ left of the left column, $m_t / T$ right of the right column);
+    # inner tick labels remain, so the column gap stays small.
+    if layout in ("2x2", "2col"):
+        nrow = 2 if layout == "2x2" else (len(models) + 1) // 2
+        fsize = (10.8, 8.8) if layout == "2x2" else (11.6, 2.3 * nrow + 0.5)
+        fig, axes = plt.subplots(nrow, 2, figsize=fsize)
         for idx, (ax, n) in enumerate(zip(axes.flat, models)):
-            _selfreg_panel(ax, D, n, logx, xlabel=idx >= 2)
+            col = idx % 2
+            _selfreg_panel(ax, D, n, logx, xlabel=idx >= 2 * (nrow - 1),
+                           show_left_ylabel=(col == 0),
+                           show_right_ylabel=(col == 1))
     else:
         fig, axes = plt.subplots(len(models), 1,
                                  figsize=(8.8, row_height * len(models) + 0.5),
@@ -678,10 +691,10 @@ def build_selfreg(D, models, fname, logx=True, layout="rows", row_height=2.3):
             _selfreg_panel(ax, D, n, logx, xlabel=(idx == len(models) - 1))
     handles = [plt.Line2D([0], [0], color="#d62728", lw=2.0),
                plt.Line2D([0], [0], color="#1f77b4", lw=1.8)]
-    _shared_legend(fig, handles, [r"response $a_t$", r"logit margin $m_t$"],
+    _shared_legend(fig, handles, [r"response $a_t$", r"logit margin $m_t / T$"],
                    ncol=2, y=1.01, fontsize=15.0)
-    if layout == "2x2":
-        fig.tight_layout(rect=(0, 0, 1, 0.94), h_pad=1.0, w_pad=1.4)
+    if layout in ("2x2", "2col"):
+        fig.tight_layout(rect=(0, 0, 1, 0.94), h_pad=1.0, w_pad=1.0)
     else:
         fig.tight_layout(rect=(0, 0, 1, 0.985 if len(models) > 2 else 0.94))
     save_pub(fig, fname)
@@ -755,6 +768,8 @@ def main():
                   row_height=3.4)
     build_selfreg(D, four, "pack_loop_selfreg_4models_2x2", logx=True,
                   layout="2x2")
+    build_selfreg(D, ORIG8, "pack_loop_selfreg_2col", logx=True,
+                  layout="2col")
     write_long_horizon_table(D)
     print("\ndone")
 

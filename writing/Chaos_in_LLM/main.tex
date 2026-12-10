@@ -585,7 +585,7 @@ Against the CRN and matched-replay controls (full time-series in Appendix Fig.~\
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_selfreg.pdf}
-    \caption{Closed-loop normalized response $a_t$ and 21-step rolling median reference logit margin $m_t$ vs.\ step $t$ at $T=1$. Dotted horizontal line marks $m_t = T = 1$; panel titles report the fraction of steps with $m_t < 1$.}
+    \caption{Closed-loop normalized response $a_t$ and 21-step rolling median reference logit margin $m_t / T$ vs.\ step $t$ at $T=1$. Dotted horizontal line marks $m_t / T = 1$; panel titles report the fraction of steps with $m_t / T < 1$.}
     \label{fig:loop-selfreg}
 \end{figure}
 
@@ -777,13 +777,13 @@ To complement the time-averaged scalar $M$, Fig.~\ref{fig:loop-fsle} plots the f
 \end{figure}
 
 \paragraph{Margin self-regulation in $14\mathrm{B}$ models.}
-Both $14\mathrm{B}$ models remain near baseline until a delayed transition around $t \approx 200$, then jump and plateau with $m_t > 1$ on $72\text{--}79\%$ of steps (Fig.~\ref{fig:loop-selfreg-big}).
+Both $14\mathrm{B}$ models remain near baseline until a delayed transition around $t \approx 200$, then jump and plateau with $m_t / T > 1$ on $72\text{--}79\%$ of steps (Fig.~\ref{fig:loop-selfreg-big}).
 
-% CCC: Two 4-model self-regulation variants are ready for you to choose between (not yet included): figures/pack_loop_selfreg_4models_rows.pdf (4 tall rows) and figures/pack_loop_selfreg_4models_2x2.pdf (2x2, taller panels). Models: DeepSeek-1.5B, Qwen3.5-9B, Mamba-130m, randQwen. Tell me which to include (or neither) and I will add it here.
+% CCC: Self-regulation variants ready in figures/ (none included yet): pack_loop_selfreg_4models_2x2.pdf (you liked this one; 4 models in 2x2), pack_loop_selfreg_4models_rows.pdf (same 4 models, tall rows), and pack_loop_selfreg_2col.pdf (the 8-model stack of fig:loop-selfreg redrawn as 4 rows x 2 columns). In the two-column layouts, $a_t$/$m_t / T$ labels appear only on the outer edges.
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_selfreg_big.pdf}
-    \caption{Closed-loop normalized response $a_t$ and 21-step rolling median reference margin $m_t$ vs.\ step $t$ at $T=1$ for \texttt{DeepSeek-14B} and \texttt{Qwen3-14B}.}
+    \caption{Closed-loop normalized response $a_t$ and 21-step rolling median reference margin $m_t / T$ vs.\ step $t$ at $T=1$ for \texttt{DeepSeek-14B} and \texttt{Qwen3-14B}.}
     \label{fig:loop-selfreg-big}
 \end{figure}
 

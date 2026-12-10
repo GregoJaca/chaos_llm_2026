@@ -123,7 +123,7 @@ def build_rotation_controls():
         a = z["angles"].astype(float)
         data.append(a[np.isfinite(a)])
 
-    fig, axes = plt.subplots(1, 2, figsize=(9.4, 3.9))
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 5.4))
 
     ax = axes[0]
     bp = ax.violinplot(data, showextrema=False, widths=0.82)
@@ -136,8 +136,8 @@ def build_rotation_controls():
         ax.plot([i + 1, i + 1], [lo, hi], color="k", lw=1.4)
         ax.plot(i + 1, med, "o", color="white", mec=MODEL_COL[m], mew=2.0, ms=6.5)
     ax.axhline(90, color="k", ls="--", lw=1.0)
-    ax.set_xticks(range(1, len(models) + 1))
-    ax.set_xticklabels(models, rotation=22, ha="right")
+    # No x tick labels: models are identified by color in the shared legend.
+    ax.set_xticks([])
     ax.set_ylim(40, 100)
     ax.set_ylabel("principal angle (deg)")
     ax.set_title("(a)", loc="left")
@@ -152,10 +152,11 @@ def build_rotation_controls():
     ax.set_xlabel("rotation angle (deg)")
     ax.set_ylabel("cumulative fraction")
     ax.set_title("(b)", loc="left")
-    ax.legend(loc="upper left")
     ax.grid(alpha=0.3)
 
-    fig.tight_layout(w_pad=2.0)
+    handles = [plt.Line2D([0], [0], color=MODEL_COL[m], lw=2.2) for m in models]
+    _shared_legend(fig, handles, models, ncol=4, y=1.015)
+    fig.tight_layout(rect=(0.02, 0.02, 1.0, 0.90), w_pad=2.0)
     save_pub(fig, "pack_rotation_controls")
 
 
@@ -225,8 +226,8 @@ def build_depth_relative_grid():
         ax.grid(True, which="major", alpha=0.25)
     for j in range(len(models), 12):
         axes.flat[j].axis("off")
-    fig.supxlabel(r"normalized depth $\ell / (L - 1)$", y=0.04)
-    fig.supylabel(r"$R_\ell / R_1$", x=0.01)
+    fig.supxlabel(r"normalized depth $\ell / (L - 1)$", y=0.01, fontsize=23)
+    fig.supylabel(r"$R_\ell / R_1$", x=0.01, fontsize=23)
     fig.tight_layout(rect=(0.03, 0.05, 1.0, 1.0), h_pad=0.6, w_pad=0.6)
     save_pub(fig, "pack_depth_relative_grid")
 
@@ -256,7 +257,7 @@ def _plot_horizon_panel(ax, d, title, mark_div=True, show_legend=False):
     t = np.arange(1, dh.shape[-1])
     for li in range(nlay):
         a = np.median(dh[:, li, :], axis=0)
-        ax.loglog(t, a[1:], lw=1.6, color=cols[li], label=rf"$\ell={layers[li]}$")
+        ax.loglog(t, a[1:], lw=1.4, color=cols[li], label=rf"$\ell={layers[li]}$")
     # median-onset vertical line removed per author request (2026-12-08)
     _plain_log_y(ax)
     ax.set_title(title, loc="left")
@@ -275,9 +276,9 @@ def build_long_horizon_figures():
         fig, axes = plt.subplots(2, 2, figsize=(9.4, 7.2), sharex=True)
         for idx, (ax, d, lbl) in enumerate(zip(axes.flat, ds, slots)):
             _plot_horizon_panel(ax, d, lbl, mark_div=True, show_legend=(idx == 0))
-        fig.supxlabel(r"$t$", y=0.01)
-        fig.supylabel(r"$\|\delta h_\ell(t)\|$", x=0.01)
-        fig.tight_layout(rect=(0.03, 0.05, 1.0, 1.0), h_pad=0.6, w_pad=0.6)
+        fig.supxlabel(r"$t$", y=0.01, fontsize=23)
+        fig.supylabel(r"$\|\delta h_\ell(t)\|$", x=0.01, fontsize=23)
+        fig.tight_layout(rect=(0.025, 0.04, 1.0, 0.92), h_pad=0.5, w_pad=0.5)
         save_pub(fig, f"long_horizon_ar_{TAGS[name]}")
 
     # 3x4 grids for each mode (TF, loop, replay, independent AR)
@@ -295,9 +296,9 @@ def build_long_horizon_figures():
             _plot_horizon_panel(ax, d, name, mark_div=mark_div, show_legend=False)
         handles = [plt.Line2D([0], [0], color=c, lw=2.0) for c in LAYER_COLS_4]
         _shared_legend(fig, handles, layer_labels, ncol=4, y=1.01)
-        fig.supxlabel(r"$t$", y=0.01)
-        fig.supylabel(r"$\|\delta h_\ell(t)\|$", x=0.01)
-        fig.tight_layout(rect=(0.03, 0.05, 1.0, 0.94), h_pad=0.6, w_pad=0.6)
+        fig.supxlabel(r"$t$", y=0.01, fontsize=23)
+        fig.supylabel(r"$\|\delta h_\ell(t)\|$", x=0.01, fontsize=23)
+        fig.tight_layout(rect=(0.025, 0.04, 1.0, 0.92), h_pad=0.5, w_pad=0.5)
         save_pub(fig, fname)
 
 
@@ -371,9 +372,9 @@ def build_time_figures():
     axes.flat[7].tick_params(labelbottom=True)
     _handles = [plt.Line2D([0], [0], color=c, lw=1.8) for c in LAYER_COLS_3]
     _shared_legend(fig, _handles, ["first saved $\\ell$", "middle $\\ell$", "last $\\ell$"], ncol=3, y=1.015)
-    fig.supxlabel(r"$t$", y=0.01)
-    fig.supylabel(r"$\|\delta h_\ell(t)\| / \|\delta h_\ell(1)\|$", x=0.01)
-    fig.tight_layout(rect=(0.03, 0.05, 1.0, 1.0), h_pad=0.6, w_pad=0.6)
+    fig.supxlabel(r"$t$", y=0.01, fontsize=23)
+    fig.supylabel(r"$\|\delta h_\ell(t)\| / \|\delta h_\ell(1)\|$", x=0.01, fontsize=23)
+    fig.tight_layout(rect=(0.025, 0.04, 1.0, 0.92), h_pad=0.5, w_pad=0.5)
     save_pub(fig, "pack_time_layers_controls")
 
 # -----------------------------------------------------------------------------
@@ -541,9 +542,9 @@ def build_loop_sampling_modes():
     labels = [MODE_STYLE[m]["label"] for m in ("loop", "crn", "replay")]
     ax_leg.legend(handles, labels, loc="center", fontsize=16.5, frameon=False)
 
-    fig.supxlabel(r"$t$", y=0.01)
-    fig.supylabel(r"$\|\delta h_L(t)\| / \|\delta h_L(1)\|$", x=0.01)
-    fig.tight_layout(rect=(0.03, 0.05, 1.0, 1.0), h_pad=0.6, w_pad=0.6)
+    fig.supxlabel(r"$t$", y=0.01, fontsize=23)
+    fig.supylabel(r"$\|\delta h_L(t)\| / \|\delta h_L(1)\|$", x=0.01, fontsize=23)
+    fig.tight_layout(rect=(0.025, 0.04, 1.0, 0.92), h_pad=0.5, w_pad=0.5)
     save_pub(fig, "pack_loop_sampling_modes_t600_loglog")
 
 
@@ -603,9 +604,9 @@ def build_loop_ratio_grids():
             plt.Line2D([0], [0], color="k", ls="--", lw=1.6),
         ]
         _shared_legend(fig, handles, ["median (IQR)", "saturating fit"], ncol=2, y=1.01)
-        fig.supxlabel(r"$t$", y=0.01)
-        fig.supylabel(r"$a_{\mathrm{closed}}(t) / a_{\mathrm{replay}}(t)$", x=0.01)
-        fig.tight_layout(rect=(0.03, 0.05, 1.0, 0.94), h_pad=0.6, w_pad=0.6)
+        fig.supxlabel(r"$t$", y=0.01, fontsize=23)
+        fig.supylabel(r"$a_{\mathrm{closed}}(t) / a_{\mathrm{replay}}(t)$", x=0.01, fontsize=23)
+        fig.tight_layout(rect=(0.025, 0.04, 1.0, 0.92), h_pad=0.5, w_pad=0.5)
         save_pub(fig, fname)
 
 
@@ -668,18 +669,18 @@ def build_selfreg_figures():
             ax2.axhline(1.0, color="k", ls=":", lw=0.8)
             ax2.set_yscale("log")
             _decade_ylim(ax2, mm)
-            ax2.set_ylabel(r"$m_t$", color="#1f77b4")
+            ax2.set_ylabel(r"$m_t / T$", color="#1f77b4")
             ax2.tick_params(axis="y", colors="#1f77b4")
 
             frac = float(np.mean(m < 1.0))
-            ax.set_title(f"{n}  ($m_t < 1$: {100*frac:.0f}%)", loc="left")
+            ax.set_title(f"{n}  ($m_t / T < 1$: {100*frac:.0f}%)", loc="left")
             if idx == n_rows - 1:
                 ax.set_xlabel(r"$t$")
         handles = [
             plt.Line2D([0], [0], color="#d62728", lw=2.0),
             plt.Line2D([0], [0], color="#1f77b4", lw=1.8),
         ]
-        _shared_legend(fig, handles, [r"response $a_t$", r"logit margin $m_t$"], ncol=2, y=1.01)
+        _shared_legend(fig, handles, [r"response $a_t$", r"logit margin $m_t / T$"], ncol=2, y=1.01)
         fig.tight_layout(rect=(0, 0, 1, 0.985 if n_rows > 2 else 0.94))
         save_pub(fig, fname)
 
