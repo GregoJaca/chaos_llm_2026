@@ -283,12 +283,12 @@ def ratio_curves(D, tag, mult=1, temp=1.0, prompt=1, long=0):
     return grid, pool("lr_med", ms), pool("lr_lo", banded), pool("lr_hi", banded), n_dirs
 
 
-def build_loop_loglog_ds15(D):
-    rc = ratio_curves(D, "ds15", long=3000)
+def build_loop_loglog(D, tag, display, fname):
+    rc = ratio_curves(D, tag, long=3000)
     fig, axes = plt.subplots(1, 2, figsize=(9.4, 3.9))
     ax = axes[0]
     for kind, key in (("loop", "loop"), ("replay_loop", "replay_loop")):
-        an, _ = a_dir_norm(D, "ds15", kind, long=3000)
+        an, _ = a_dir_norm(D, tag, kind, long=3000)
         if an is None:
             continue
         t = TOKENS_SAVED(an.shape[1])
@@ -299,14 +299,14 @@ def build_loop_loglog_ds15(D):
                         alpha=0.14, lw=0)
         ax.plot(t, med, color=st["color"], ls="-" if key == "loop" else "--",
                 lw=1.7, label=st["label"])
-        print(f"ds15 long3000 {kind}: n={an.shape[0]} end_med={med[-1]:.2f} "
+        print(f"{tag} long3000 {kind}: n={an.shape[0]} end_med={med[-1]:.2f} "
               f"range_med=({med.min():.2f},{med.max():.2f})")
     ax.axhline(1.0, color="k", ls=":", lw=0.9)
     ax.set_xscale("log"); ax.set_yscale("log")
     plain_log_y(ax)
     ax.set_xlabel(r"$t$")
     ax.set_ylabel(r"$\|\delta h_L(t)\| / \|\delta h_L(1)\|$")
-    ax.set_title("(a) DeepSeek-1.5B", loc="left")
+    ax.set_title(f"(a) {display}", loc="left")
     ax.legend(loc="upper left")
     ax.grid(True, which="both", alpha=0.25)
 
@@ -321,7 +321,7 @@ def build_loop_loglog_ds15(D):
         ax.plot(tt, np.exp(sat(tt, L, tau)), "k--", lw=1.5,
                 label="saturating fit")
         t90 = t[np.argmax(med >= 0.9 * med[-1])] if np.isfinite(med[-1]) else None
-        print(f"ds15 long3000 ratio: n_dirs={n_dirs} fit L={L:.2f} tau={tau:.0f} "
+        print(f"{tag} long3000 ratio: n_dirs={n_dirs} fit L={L:.2f} tau={tau:.0f} "
               f"R2={r2:.2f} end_ln={med[-1]:.2f} t90={t90}")
     ax.axhline(1.0, color="k", ls=":", lw=0.9)
     ax.set_yscale("log")
@@ -332,7 +332,7 @@ def build_loop_loglog_ds15(D):
     ax.legend(loc="lower right")
     ax.grid(True, which="both", alpha=0.25)
     fig.tight_layout(w_pad=2.0)
-    save_pub(fig, "pack_loop_loglog_ds15")
+    save_pub(fig, fname)
 
 
 def build_ratio_grids(D):
@@ -391,23 +391,40 @@ def M_per_dir(a_norm):
     return np.mean(np.log(np.maximum(a_norm, 1e-300)), axis=1)
 
 
-def build_metric_M(D):
-    labels, series = [], []
+def build_metric_M(D, error=False):
+    labels, series, los, his, ns = [], [], [], [], []
     print("\n== M (phase2, 1600 steps, median over dirs) ==")
     for name in CANONICAL_MODELS:
-        row = []
+        row, lorow, hirow, nrow = [], [], [], []
         for kind, temp in (("loop", 1.0), ("crn", 1.0), ("replay_loop", 1.0)):
             an, _ = a_dir_norm(D, TAGS[name], kind, temp=temp)
-            row.append(float(np.median(M_per_dir(an))) if an is not None else np.nan)
-        labels.append(name); series.append(row)
-        print(f"{name:16s} loop={row[0]:.2f} crn={row[1]} replay={row[2]:.2f}")
+            if an is None:
+                row.append(np.nan); lorow.append(np.nan); hirow.append(np.nan)
+                nrow.append(0)
+            else:
+                Md = M_per_dir(an)
+                row.append(float(np.median(Md)))
+                lorow.append(float(np.percentile(Md, 25)))
+                hirow.append(float(np.percentile(Md, 75)))
+                nrow.append(int(len(Md)))
+        labels.append(name); series.append(row); los.append(lorow)
+        his.append(hirow); ns.append(nrow)
+        print(f"{name:16s} loop={row[0]:.2f} crn={row[1]:.2f} "
+              f"replay={row[2]:.2f} n={nrow}")
     series = np.array(series, float)
+    los = np.array(los, float); his = np.array(his, float)
     fig, ax = plt.subplots(figsize=(11.6, 5.0))
     x = np.arange(len(labels))
     for j, key in enumerate(("loop", "crn", "replay_loop")):
         st = MODE_STYLE2[key]
+        kw = {}
+        if error:
+            yerr = np.vstack([series[:, j] - los[:, j], his[:, j] - series[:, j]])
+            yerr = np.where(np.isfinite(yerr), yerr, 0.0)
+            kw = dict(yerr=yerr, capsize=3.0,
+                      error_kw=dict(ecolor="#333333", elinewidth=1.1))
         ax.bar(x + (j - 1) * 0.26, series[:, j], width=0.25,
-               color=st["color"], label=st["label"])
+               color=st["color"], label=st["label"], **kw)
     ax.axhline(0.0, color="k", lw=0.9)
     ax.set_xticks(x)
     ax.set_xticklabels(labels, rotation=28, ha="right")
@@ -415,7 +432,66 @@ def build_metric_M(D):
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.14), ncol=3)
     ax.grid(alpha=0.3, axis="y")
     fig.tight_layout()
-    save_pub(fig, "pack_loop_metric_M")
+    save_pub(fig, "pack_loop_metric_M_error" if error else "pack_loop_metric_M")
+
+
+def _last_layer_grid(D, kind, fname, use_mean=True):
+    """Last-layer-only companion to the horizon grids: mean (or, for TF,
+    median) of a_t over pooled directions with IQR band, same layout."""
+    temp = 0.0 if kind == "ar" else 1.0
+    col = LAYER_COLS_4[-1]
+    fig, axes = plt.subplots(3, 4, figsize=(11.6, 8.4), sharex=True)
+    for ax, name in zip(axes.flat, CANONICAL_MODELS):
+        if use_mean:
+            an, _ = a_dir_norm(D, TAGS[name], kind, temp=temp)
+            if an is None:
+                ax.text(0.5, 0.5, "no data", ha="center", va="center",
+                        transform=ax.transAxes, color="#777777")
+                ax.set_title(name, loc="left")
+                continue
+            t = TOKENS_SAVED(an.shape[1])
+            cen = np.mean(an, axis=0)
+            lo, hi = np.percentile(an, [25, 75], axis=0)
+            print(f"lastlayer {kind:10s} {name:16s} mean n_dirs={len(an)}")
+        else:
+            # TF summaries store a_med/a_lo/a_hi per run (no a_dir): use the
+            # stored median/IQR bands directly, median-pooled over runs.
+            ms = [m for m in D.runs(model=TAGS[name], prompt=1, kind=kind,
+                                    temp=temp, mult=1, long=0)
+                  if D.arr(m, "a_med") is not None]
+            if not ms:
+                ax.text(0.5, 0.5, "no data", ha="center", va="center",
+                        transform=ax.transAxes, color="#777777")
+                ax.set_title(name, loc="left")
+                continue
+            def _stack(field):
+                A = [np.asarray(D.arr(m, field), float) for m in ms]
+                T = min(len(a) for a in A)
+                return np.median(np.stack([a[:T] for a in A]), axis=0)
+            cen = _stack("a_med"); lo = _stack("a_lo"); hi = _stack("a_hi")
+            t = np.arange(1, len(cen) + 1)
+            print(f"lastlayer {kind:10s} {name:16s} median runs={len(ms)} "
+                  f"K={[m.get('K') for m in ms]}")
+        ax.fill_between(t, np.maximum(lo, 1e-8), np.maximum(hi, 1e-8),
+                        color=col, alpha=0.18, lw=0)
+        ax.loglog(t, np.maximum(cen, 1e-12), lw=1.4, color=col)
+        ax.axhline(1.0, color="k", ls=":", lw=0.8)
+        plain_log_y(ax)
+        ax.set_title(name, loc="left")
+        ax.grid(alpha=0.25, which="both")
+    fig.supxlabel(r"$t$", y=0.01, fontsize=23)
+    fig.supylabel(r"$\|\delta h_L(t)\| / \|\delta h_L(1)\|$", x=0.01, fontsize=23)
+    fig.tight_layout(rect=(0.025, 0.04, 1.0, 1.0), h_pad=0.5, w_pad=0.5)
+    save_pub(fig, fname)
+
+
+def build_last_layer_grids(D):
+    _last_layer_grid(D, "ar", "long_horizon_ind_lastlayer_mean", use_mean=True)
+    _last_layer_grid(D, "tf", "long_horizon_tf_lastlayer_med", use_mean=False)
+    _last_layer_grid(D, "replay_ar", "long_horizon_replay_lastlayer_mean",
+                     use_mean=True)
+    _last_layer_grid(D, "loop", "long_horizon_loop_lastlayer_mean",
+                     use_mean=True)
 
 
 def build_metric_T(D, pct=False):
@@ -752,13 +828,16 @@ def main():
     build_long_horizon(D)
     build_ratio_grids(D)
     build_metric_M(D)
+    build_metric_M(D, error=True)
+    build_last_layer_grids(D)
     build_metric_T(D, pct=True)
     build_fsle(D, CANONICAL_MODELS, pct=True, suffix="_all12")
     build_finitetime(D, CANONICAL_MODELS, pct=True, suffix="_all12")
     build_sampling_modes(D, CANONICAL_MODELS, "pack_loop_sampling_modes_t600_loglog")
     # Reference-size figures (loglog, self-regulation) at the base style.
     apply_pub_style()
-    build_loop_loglog_ds15(D)
+    build_loop_loglog(D, "ds15", "DeepSeek-1.5B", "pack_loop_loglog_ds15")
+    build_loop_loglog(D, "randqwen", "randQwen", "pack_loop_loglog_randqwen")
     build_selfreg(D, ORIG8, "pack_loop_selfreg", logx=True)
     build_selfreg(D, ["DeepSeek-14B", "Qwen3-14B"], "pack_loop_selfreg_big",
                   logx=False)

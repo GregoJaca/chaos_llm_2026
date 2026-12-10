@@ -25,7 +25,8 @@ Legacy thesis raster wraps (`mlp_jacobian_layers`, `mlp_mft_comparison`,
       `long_horizon_loop_grid.pdf`, `long_horizon_replay_grid.pdf` — larger fonts
 - [x] `long_horizon_4k_deepseek.pdf` — larger fonts
 - [x] `pack_time_all_models.pdf` — REMOVED from paper (see deprecated list)
-- [x] `pack_rotation_controls.pdf` (not in main.tex) — wire new rotation-angle files when present
+- [x] `pack_rotation_controls.pdf` (not in main.tex) — frozen at original 5 models;
+      all-model version is `pack_rotation_all.pdf` (below)
 
 Rules for all of the above: frameless legends; consistent model/mode colors and
 canonical model order; log axes show powers of ten only ($10^0, 10^1, \dots$),
@@ -63,20 +64,32 @@ Same log-log style as `pack_loop_selfreg.pdf`, each panel taller than in the 8-m
 
 ## New data from the GPU campaigns (all under `results/phase2`, summaries in `results/phase2_summary/`)
 
-Local check 2026-12-10: x11 unreachable (`scp` connection closed), so figures use the
-local summaries (1709 entries). The builders pool from the summaries, so queued runs
-appear automatically after the next summary pull. Still missing locally:
+Update 2026-12-10 (later): GPU agent synced everything — summaries now 1954
+entries; CRN at T=1 present for all 12 models (Phi-4-mini 64 dirs, Pythia-410m
+128); T-sweep (0.35/0.5/2.0, loop + matched replay) present for Qwen3-4B,
+Qwen3.5-2B, Phi-4-mini, Pythia-410m. All paper figures rebuilt from them;
+`pack_loop_metric_M` CRN bars and `pack_loop_metric_T_all12_pct` panels complete.
 
-- CRN for Phi-4-mini, Pythia-410m (queued on x11) — `pack_loop_metric_M` CRN bars empty until then
-- T-sweep (T = 0.35, 0.5, 2.0) for Qwen3-4B, Qwen3.5-2B, Phi-4-mini, Pythia-410m (queued on x11)
-  — those panels in `pack_loop_metric_T_all12_pct` show only the T = 1 point until then
+## New figures requested 2026-12-10 (built, not yet wired into main.tex)
+
+- [x] `pack_rotation_all.pdf` — panel-(a)-style horizontal violins for all 11 models
+      with angles (canonical order, median + IQR, 90° dashed); Mamba-130m absent
+      (no data). `pack_rotation_controls.pdf` frozen at the original 5 + ECDF.
+- [x] `pack_loop_loglog_randqwen.pdf` — identical to `pack_loop_loglog_ds15.pdf`
+      for randQwen (long 3000: loop median ends 9.0×, ratio fit L=3.2, τ=1141, R²=0.99)
+- [x] `pack_loop_metric_M_error.pdf` — `pack_loop_metric_M` bars + IQR whiskers
+- [x] `long_horizon_{ind,loop,replay}_lastlayer_mean.pdf`,
+      `long_horizon_tf_lastlayer_med.pdf` — last-layer-only companions (mean+IQR
+      from pooled per-direction curves; TF median+IQR from stored bands).
+      The 4-layer grids themselves are medians over 64–256 directions (see CCC
+      in main.tex appendix), not single trajectories.
 
 Present locally and to be wired in:
 
-- [x] Rotation angles: `results/nonnorm/qwen35_9b_w4096/nonnorm.npz` present;
-      `results/nonnorm/<tag>_w4096/` for qwen25, qwen34, qwen35, phi, mamba, pythia
-      guarded by existence (x11 queue). Add to `build_rotation_controls`
-      and `analysis_update/pack_rotation_controls.py`.
+- [x] Rotation angles: `results/nonnorm/<tag>_w4096/nonnorm.npz` present for
+      qwen25, qwen34, qwen35, phi, pythia, qwen35_9b (mamba: none — SSM scan too
+      slow). Wired into `build_rotation_all` (11 models); `build_rotation_controls`
+      frozen at the original 5.
 - [x] Depth: `results_big_small/big_Qwen3_5_9B_inter.npz` present (128 dirs, 32 layers).
       Add `"Qwen3.5-9B": ("results_big_small/big_Qwen3_5_9B", 32)` to `cache.BIG`;
       include Qwen3.5-9B in the depth-relative grid.
