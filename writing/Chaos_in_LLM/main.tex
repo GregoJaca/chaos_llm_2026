@@ -136,9 +136,8 @@ In this work, we test these mechanisms directly by separating network propagatio
     \item \textbf{Autoregressive divergence vs.\ teacher forcing:} Using teacher forcing to eliminate discrete token sampling shows that the Transformer forward map does not amplify prompt perturbations exponentially over generated tokens. Under sliding-window attention, the step at which each layer stops attending to a prompt perturbation follows a deterministic formula.
     \item \textbf{Logit-margin thresholds:} In greedy decoding, divergence occurs when a linear perturbation crosses a small top-two logit margin ($m_t$). A signed local threshold---only margin-shrinking perturbations count---measured from a single teacher-forced pass predicts whether and at which token a greedy run diverges.
     \item \textbf{Closed-loop distributional feedback:} When the model feeds back its own probability-weighted expected embedding at temperature $T$ instead of discrete tokens, the resulting autonomous system amplifies perturbations by orders of magnitude before saturating once the margin is large ($m_t > T$), whereas matched replay and shared-token sampling controls stay bounded.
-% ZZZ add a fifth item for recurrence plots: \item \textbf{Recurrence structure:} Recurrence plots show how hidden-state geometry is organized across depth, from token repetition in early layers to extended blocks and reasoning segments in later layers (Sec.~\ref{subsec:rp_results}).
-
-    % GGG add some comment about RP or others
+% ZZZ add a fifth item for recurrence plots: 
+    \item \textbf{Recurrence structure:} Recurrence plots show how hidden-state geometry is organized across depth, from token repetition in early layers to extended blocks and reasoning segments in later layers (Sec.~\ref{subsec:rp_results}).
 \end{enumerate}
 
 % ZZZ optional cuts in Table~\ref{tab:analogy} below: rows "Phase Space" (repeats State Vector), "Discrete Time Step" (restates the Trajectory row), "Nonlinear Coupling" (vague), and "Measurement Uncertainty" (barely used later) could be removed or merged to shorten the table.
@@ -542,7 +541,6 @@ Extending this to all models (Appendix~\ref{app:long_horizon}, Table~\ref{tab:lo
     \setlength{\tabcolsep}{4pt}
     \input{final_figures/long_horizon_table_matched.tex}
 \end{table*}
-% ZZZ optional: move this table to Appendix~\ref{app:long_horizon} if the main text needs the space; the bullets above then carry the qualitative claims and the appendix grids carry the detail.
 
 \subsection{Closed-Loop Distributional Feedback and Saturation}
 \label{subsec:closed_loop}
@@ -612,8 +610,8 @@ Fig.~\ref{fig:loop-fsle} plots the finite-scale Lyapunov exponent $\log S / t_S$
 \subsection{Recurrence Plots}
 \label{subsec:rp_results}
 
-Recurrence plots show when a trajectory returns to a hidden state it has visited before.
-At the first layer (Fig.~\ref{fig:rp_comparison_layers}a,c), recurrence is dominated by vertical and horizontal stripes, which correspond to repeated tokens. 
+Recurrence plots show when a trajectory returns to a previous state.
+At the first layer (Fig.~\ref{fig:rp_comparison_layers}a,c), recurrence is mainly vertical and horizontal stripes, which correspond to repeated tokens. 
 %The state recurs mainly when the same token appears again, so the representation is still local and lexical. 
 In the last layers, a reasoning block can often be identified in the last-layer RP (b).
 % ZZZ replace the sentence above with: "In the last layers the RP shows extended blocks and diagonal segments (b), unlike the first layer (a)." Alternatively delete it---the paragraph after the figure already says this.
@@ -621,17 +619,19 @@ In the last layers, a reasoning block can often be identified in the last-layer 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures_pdf/RP/paper_selected/fig_first_last_2pairs.pdf}
-    \caption{First and last layer recurrence plots of \texttt{DeepSeek-1.5B} (cosine distance, RR $=0.03$, Theiler window $1$). Left: first layer. Right: column the last layer.}
+    \caption{First and last layer recurrence plots of \texttt{DeepSeek-1.5B} (cosine distance, RR $=0.03$, Theiler window $1$). Left: first layer. Right: last layer.}
     \label{fig:rp_comparison_layers}
 \end{figure}
 
 At the last layer (Fig.~\ref{fig:rp_comparison_layers}b,d), the same trajectories have more diagonal segments and extended blocks, and DET and LAM increase. 
-We computed these quantities across models and generation modes. DET increases overall, but the increase is not uniform: it is strong in trained Transformers, absent or reversed in the \texttt{Mamba} and \texttt{randQwen} controls. The layer increase is therefore associated with training and with the Transformer architecture.
+We computed these quantities across models and generation modes. DET increases overall, but the increase is not uniform: it is strong in trained Transformers, absent or reversed in the \texttt{Mamba} and \texttt{randQwen} controls (Table~\ref{tab:rp_modes}). 
+%The layer increase is therefore associated with training and with the Transformer architecture.
 % A higher DET means that the last-layer trajectory repeats extended sequences rather than individual tokens; a higher LAM means that it also remains in the same state for several consecutive steps.
 
 \input{figures_pdf/RP/paper_selected/tab_rp_groups_delta.tex}
 
 The layer increase also persists across generation modes (Table~\ref{tab:rp_modes}). Within trained Transformers, DET rises from the first to the last layer in every generation mode (Table~\ref{tab:rp_modes}). Teacher forcing and replay remove output feedback, so the layer difference is a property of the network representation at each depth rather than of the generation loop.
+% XXX the references to tab:rp_modes are not being recognized and I see ?? in my pdf. tyr to fix it (do not compile). please make it work. if it doesn't work then just put the content of the tables directly here instead of in a different tex file.
 
 \input{figures_pdf/RP/paper_selected/tab_rp_modes_delta.tex}
 
