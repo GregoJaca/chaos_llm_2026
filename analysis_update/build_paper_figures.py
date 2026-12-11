@@ -777,15 +777,11 @@ def build_selfreg_figures():
 # 8. Lossless PDF wrap for legacy thesis plots_new/deepseek PNGs (no raw data in repo)
 # -----------------------------------------------------------------------------
 def wrap_legacy_plots_new():
+    # The four main legacy plots (mlp_jacobian_layers, mlp_mft_comparison,
+    # attn_jacobian_layers, perturb_scaling_r) are now rebuilt as real vector
+    # figures by analysis_update/rebuild_legacy_figures.py from the original
+    # x11 analyzed pickles.  Do not wrap their PNGs here or they regress.
     mapping = [
-        ("writing/Chaos_in_LLM/plots_new/deepseek/jacobians_MLP/jacobian_together_jacobian_base_All_Prompts_Aggregated_aggregated_harmonic_xscale-linear_yscale-log.png",
-         "mlp_jacobian_layers.pdf"),
-        ("writing/Chaos_in_LLM/plots_new/deepseek/jacobians_MLP/mft_comparison_jacobian_base_All_Prompts_Aggregated_aggregated_xscale-linear_yscale-log.png",
-         "mlp_mft_comparison.pdf"),
-        ("writing/Chaos_in_LLM/plots_new/deepseek/jacobians_attn/attn_spectral_norms_jacobian_base_aggregated_harmonic_xscale-linear_yscale-log.png",
-         "attn_jacobian_layers.pdf"),
-        ("writing/Chaos_in_LLM/plots_new/deepseek/perturbations/single_token_perturb_all_All_Prompts_Aggregated_aggregated_scaling_rainbow_median_xscale-log_yscale-log.png",
-         "perturb_scaling_r.pdf"),
         ("writing/Chaos_in_LLM/plots_new/deepseek/mft-check/mft_validation_plot_assumption1_jacobian_base_All_Prompts_Aggregated_aggregated.png",
          "mft_assumption1_diag.pdf"),
         ("writing/Chaos_in_LLM/plots_new/deepseek/mft-check/mft_validation_plot_assumption2_jacobian_base_All_Prompts_Aggregated_aggregated.png",
