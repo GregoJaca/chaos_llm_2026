@@ -148,9 +148,9 @@ In this work, we test these mechanisms directly by separating network propagatio
 \textbf{Dynamical Systems Concept} & \textbf{LLM Counterpart} \\ \midrule
 Phase Space & Embedding and hidden-state space ($\mathbb{R}^d$) \\
 State Vector & Hidden-state vector $h_\ell(t) \in \mathbb{R}^d$ (or full context-window stack) \\
-Phase-Space Trajectory & Sequence across generation steps $t$ (horizontal) or layers $\ell$ (vertical) \\
-Discrete Time Step & Token generation step $t$ (horizontal) or Transformer block $\ell$ (vertical) \\
-Evolution Rule & Autoregressive forward pass (horizontal) or single Transformer block (vertical) \\
+Phase-Space Trajectory & Sequence across generated tokens $t$, or across layers $\ell$ for one token \\
+Discrete Time Step & One generated-token step $t$, or one Transformer block $\ell$ \\
+Evolution Rule & Autoregressive forward pass, or single Transformer block \\
 Autonomous vs.\ Non-autonomous & Closed loop feeding back expected embeddings (autonomous) vs.\ teacher forcing or greedy vocabulary lookup introducing unperturbed embeddings at each step (non-autonomous in prompt perturbations) \\
 Nonlinear Coupling & Self-attention mechanism across the context window \\
 Local Stretching & Attention and MLP layers ($\sigma_{\max} > 1$ locally) \\
@@ -217,7 +217,7 @@ with a positive maximal Lyapunov exponent $\lambda > 0$. However, transient posi
 
 To examine geometric structure in a single trajectory $\{\mathbf{x}_t\}_{t \ge 1}$, we use recurrence plots~\cite{MARWAN2007237}, which display the pairs of time indices $(i, j)$ at which the trajectory revisits a neighborhood in phase space. As illustrated in Fig.~\ref{fig:rp_examples}, periodic motion produces long parallel diagonal lines, white noise produces isolated random points, Brownian motion shows broad patches, and chaotic systems such as the Lorenz attractor~\cite{DeterministicNonperiodicFlow} exhibit short diagonal segments mixed with more complex blocks.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \begin{subfigure}{0.48\linewidth}
         \centering
@@ -253,12 +253,6 @@ To examine geometric structure in a single trajectory $\{\mathbf{x}_t\}_{t \ge 1
 \label{subsec:llms_dynamics}
 
 Let $\mathcal{V} = \{1,\dots,V\}$ be the model vocabulary and $\Phi : \mathcal{V} \to \mathbb{R}^d$ be the learned token embedding map, where $d$ is the hidden dimension. Given a prompt of length $P$ with token indices $(v_1,\dots,v_P)$, the initial layer-0 embedding matrix is $E \in \mathbb{R}^{P \times d}$ with $p$-th row $\Phi(v_p)$. The model processes sequences through $L$ Transformer blocks indexed by $\ell = 1,\dots,L$ (with $\ell=0$ denoting the input embeddings). Each block applies pre-normalization, multi-head causal self-attention (possibly restricted to a sliding window of $W$ tokens~\cite{beltagy2020longformer,jiang2023mistral7b}), a feed-forward MLP block (SwiGLU~\cite{shazeer2020glu} in the Qwen/DeepSeek families), and residual connections. We write $h_\ell(t) \in \mathbb{R}^d$ for the hidden state of generated token step $t$ ($t = 1, 2, \dots$) at layer $\ell$.
-
-Two trajectory views arise naturally:
-\begin{itemize}
-    \item A horizontal trajectory $\{h_\ell(t)\}_{t \ge 1}$ tracks the hidden state at a fixed layer $\ell$ across generated tokens $t$.
-    \item A vertical trajectory $\{h_\ell(t)\}_{\ell=0}^L$ tracks a single token's representation across layers $\ell$ within one forward pass. Because each layer has distinct weights, the vertical map is non-autonomous in $\ell$.
-\end{itemize}
 
 At generated step $t$, the unembedding head $W_U \in \mathbb{R}^{V \times d}$ (the readout map from hidden state to logits) maps the last-layer hidden state to vocabulary logits,
 \begin{equation}
@@ -416,7 +410,7 @@ Expanding $\|\mathbf{J}(\mathbf{x})\|_F^2$ mixes static weights with dynamic act
 \end{equation}
 As shown in Fig.~\ref{fig:mlp_jacobian}, this estimate tracks the measured $\bar\lambda$ across layers, with deviations mainly in layers 2--3 where outlier tokens inflate the arithmetic mean.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \begin{subfigure}{0.48\linewidth}
 \centering
@@ -450,7 +444,7 @@ which projects out the radial component along $\mathbf{x}$ and rescales the rema
 \subsubsection{Linear Regime for Finite Perturbations}
 To verify that the linearized Jacobian description applies to finite perturbations, we measure the hidden-state response across perturbation radii $r$. As shown in Fig.~\ref{fig:attn_scaling}, the response magnitude scales linearly with $r$ over an intermediate window ($r \in [10^{-3}, 0.3]$ in FP32, with collapse coefficient of variation $2\text{--}3\%$ across $r \le 0.3$). Below this window, the response hits the floating-point rounding floor; above $r \approx 0.5$, nonlinear saturation sets in.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \begin{subfigure}{0.48\linewidth}
 \centering
@@ -475,7 +469,7 @@ Although single-block spectral norms exceed $1$, composing blocks across layers 
 First, we measure the principal angle between the top right singular vectors of consecutive block Jacobians $J_\ell$ and $J_{\ell+1}$ at individual token positions (Fig.~\ref{fig:rotation}). In \texttt{randQwen}, consecutive directions are nearly orthogonal, as expected for random high-dimensional operators. In trained LLMs they are more aligned than random, but the rotation between blocks is still large, typically close to orthogonal, with a wide spread reaching down to about $40^\circ$. The maximal amplification direction of one block does not align with the next, and the composed Jacobian product remains small.
 % is many orders of magnitude smaller than the naive product of per-block $\sigma_{\max}$ values.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_rotation_all.pdf}
     \caption{Principal angle between the top right singular vectors of consecutive block Jacobians, for trained LLMs and random control.}
@@ -486,7 +480,7 @@ Second, measuring $\|\delta h_\ell\|$ alone can be misleading because the baseli
 % actually it is the orthogonal component of the perturbation (orthogonal wrt the unperturbed hidden state) that matters. but R_\ell bounds this. and in high dimensions it's almost the same
 The relative perturbation first rises in shallow layers. In smaller Transformers it then plateaus (at a model-dependent level), in the $14\mathrm{B}$ models it falls below $1$, and in \texttt{Mamba-130m}, \texttt{Pythia-410m}, and \texttt{randQwen} it stays of order $1$ (Fig.~\ref{fig:depth-relative-grid}). In general, the hidden state grows faster than the perturbation, reducing its relative impact across layers.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_depth_relative_grid.pdf}
     \caption{Relative perturbation $R_\ell / R_1$ normalized to the first saved layer vs.\ normalized depth $\ell/(L-1)$ at generated token $t=50$ ($r=0.1$, teacher-forced; band = IQR, interquartile range).}
@@ -506,7 +500,7 @@ Figures~\ref{fig:long-horizon-ar-ds15} and~\ref{fig:long-horizon-ar-randqwen} pl
 (c) Replay likewise stays bounded, with no divergence.
 (d) Closed loop amplifies the perturbation, with continuous growth until saturation.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_matchedreplay_ds15.pdf}
     \caption{Response $\|\delta h_\ell(t)\|$ vs.\ generated token $t$ across four layers of \texttt{DeepSeek-1.5B} ($r=0.2$) in four modes: (a) independent greedy AR, (b) teacher-forced, (c) replay, and (d) closed loop.}
@@ -514,7 +508,7 @@ Figures~\ref{fig:long-horizon-ar-ds15} and~\ref{fig:long-horizon-ar-randqwen} pl
 \end{figure}
 % AAA verified (recorded in f250448): AR/TF/closed loop 128 directions, replay 64. Counts are removed from the caption anyway.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_matchedreplay_randqwen.pdf}
     \caption{Same four-mode comparison as Fig.~\ref{fig:long-horizon-ar-ds15} for the randomly initialized control \texttt{randQwen} ($r=0.02$).}
@@ -547,7 +541,7 @@ Extending this to all models (Appendix~\ref{app:long_horizon}, Table~\ref{tab:lo
 
 Under teacher forcing or greedy decoding before a token change, every new token looks up an unperturbed embedding vector $\Phi(v_t)$ at the first layer, so the prompt perturbation is continually diluted by unperturbed inputs. When we close the feedback loop by feeding back the expected embedding $e_t = \sum_v p_t(v)\,\Phi(v)$, the first layer at step $t$ includes the perturbations from the final-layer logits of step $t-1$, turning the system into an autonomous map.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_loglog_ds15_randqwen_smooth3.pdf}
     % \caption{Closed loop vs.\ matched replay at $T=1$ for \texttt{DeepSeek-1.5B} ($32$ directions, last saved layer). Left: normalized response $\|\delta h_L(t)\|/\|\delta h_L(1)\|$ (median and IQR band). Right: matched per-direction feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ with saturating fit $\exp[L_\infty(1-e^{-t/\tau})]$ ($L_\infty = 5.3$ nats, $\tau = 29$ steps, $R^2 = 0.60$).}
@@ -557,7 +551,7 @@ Under teacher forcing or greedy decoding before a token change, every new token 
 
 Figure~\ref{fig:loop-loglog-ds15} shows the resulting contrast for \texttt{DeepSeek-1.5B}. In the closed loop, the normalized final-layer response grows by roughly two orders of magnitude before saturating, while the matched replay stays near or below $1$. Per-model ratio curves and saturating fits are provided in Appendix~\ref{app:loop_metrics} (Fig.~\ref{fig:loop-sampling-modes-t600} and ~\ref{fig:loop-ratio-linlog}); in all trained models the loop amplifies relative to replay before plateauing, whereas \texttt{randQwen} grows steadily across the full window.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_metric_M_error.pdf}
     % \caption{Mean log amplification $M = \langle \log a_t \rangle_t$ at $T=1$ comparing closed loop, CRN shared-token sampling, and matched replay (CRN was not run for \texttt{Qwen3-4B}, \texttt{Phi-4-mini}, or \texttt{Pythia-410m}).}
@@ -572,7 +566,7 @@ Closed-loop $M$ is positive in every model
 . Notably, \texttt{Mamba-130m} also exhibits closed-loop amplification ($M \approx 1.7$ nats) despite its strictly contracting internal SSM state.
 %, showing that distributional output-to-input feedback destabilizes even a contracting sequence backbone.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_finitetime_all12_pct.pdf}
     \caption{Finite-time exponent $\Lambda(\tau) = \frac{1}{\tau}\langle \log(a_{t+\tau}/a_t)\rangle_t$ vs.\ lag $\tau$ for closed loop vs.\ replay.}
@@ -584,7 +578,7 @@ Fig.~\ref{fig:loop-finitetime} shows that in trained models, $\Lambda(\tau)$ is 
 % Hollow markers in Fig.~\ref{fig:loop-fsle} indicate thresholds crossed by fewer than $30\%$ of directions (as in \texttt{Mamba-130m} replay, where isolated rare spikes cross large $S$).
 
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_selfreg_4models_2x2.pdf}
     \caption{Closed-loop normalized response $a_t$ and reference logit margin $m_t/T$ vs.\ step $t$. Dotted horizontal line marks $m_t/T = 1$; panel titles report the fraction of steps with $m_t/T < 1$.}
@@ -600,7 +594,7 @@ Figure~\ref{fig:loop-selfreg} shows why trained models saturate while \texttt{ra
 %To complement the time-averaged scalar $M$, 
 
 Fig.~\ref{fig:loop-fsle} plots the finite-scale Lyapunov exponent $\log S / t_S$ which measures growth speed prior to saturation at threshold factor $S$. 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_fsle_all12_pct.pdf}
     \caption{Finite-scale Lyapunov exponent $\log S / t_S$ vs.\ $\log S$ for amplification factors $S \in \{2,4,8,16,32,64\}$, where $t_S$ is the first step reaching $S\times$ the $t=1$ response (median and IQR band).}
@@ -616,7 +610,7 @@ At the first layer (Fig.~\ref{fig:rp_comparison_layers}a,c), recurrence is mainl
 In the last layers, a reasoning block can often be identified in the last-layer RP (b).
 % ZZZ replace the sentence above with: "In the last layers the RP shows extended blocks and diagonal segments (b), unlike the first layer (a)." Alternatively delete it---the paragraph after the figure already says this.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures_pdf/RP/paper_selected/fig_first_last_2pairs.pdf}
     \caption{First and last layer recurrence plots of \texttt{DeepSeek-1.5B} (cosine distance, RR $=0.03$, Theiler window $1$). Left: first layer. Right: last layer.}
@@ -624,18 +618,17 @@ In the last layers, a reasoning block can often be identified in the last-layer 
 \end{figure}
 
 At the last layer (Fig.~\ref{fig:rp_comparison_layers}b,d), the same trajectories have more diagonal segments and extended blocks, and DET and LAM increase. 
-We computed these quantities across models and generation modes. DET increases overall, but the increase is not uniform: it is strong in trained Transformers, absent or reversed in the \texttt{Mamba} and \texttt{randQwen} controls (Table~\ref{tab:rp_modes}). 
+We computed these quantities across models and generation modes. DET increases overall, but the increase is not uniform: it is strong in trained Transformers, absent or reversed in the \texttt{Mamba} and \texttt{randQwen} controls (Table~\ref{tab:rp_modes_delta}). 
 %The layer increase is therefore associated with training and with the Transformer architecture.
 % A higher DET means that the last-layer trajectory repeats extended sequences rather than individual tokens; a higher LAM means that it also remains in the same state for several consecutive steps.
 
 \input{figures_pdf/RP/paper_selected/tab_rp_groups_delta.tex}
 
-The layer increase also persists across generation modes (Table~\ref{tab:rp_modes}). Within trained Transformers, DET rises from the first to the last layer in every generation mode (Table~\ref{tab:rp_modes}). Teacher forcing and replay remove output feedback, so the layer difference is a property of the network representation at each depth rather than of the generation loop.
-% XXX the references to tab:rp_modes are not being recognized and I see ?? in my pdf. tyr to fix it (do not compile). please make it work. if it doesn't work then just put the content of the tables directly here instead of in a different tex file.
+The layer increase also persists across generation modes (Table~\ref{tab:rp_modes_delta}). Within trained Transformers, DET rises from the first to the last layer in every generation mode (Table~\ref{tab:rp_modes_delta}). Teacher forcing and replay remove output feedback, so the layer difference is a property of the network representation at each depth rather than of the generation loop.
 
 \input{figures_pdf/RP/paper_selected/tab_rp_modes_delta.tex}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures_pdf/RP/paper_selected/fig_last_layer_variety.pdf}
     \caption{Last-layer recurrence plots at RR $=0.03$ for four trajectories.}
@@ -704,7 +697,7 @@ For the SwiGLU block used in the model, the gating mechanism splits this three-t
 
 We test both assumptions numerically: for (i), we compute $R=\lambda_{\text{diagonal}}/\lambda_{\text{true}}$, the fraction of the expansion accounted for by the diagonal term alone ($R\approx1$ indicates diagonal dominance); for (ii), we compute the coefficient of variation $\text{CV}=\sigma/\mu$ of the row/column norms of $W_{\text{gate}}$, $W_{\text{up}}$, $W_{\text{down}}$ ($\text{CV}\ll1$ indicates uniformity).
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \begin{subfigure}[b]{0.48\linewidth}
 \centering
@@ -731,7 +724,7 @@ This appendix provides the underlying time series, per-model ratio curves, tempe
 \paragraph{Time series across sampling and replay modes.}
 CRN tracks matched replay near or below unity (Fig.~\ref{fig:loop-sampling-modes-t600}), isolating continuous distributional feedback as the driver of amplification.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_sampling_modes_t600_loglog.pdf}
     \caption{Normalized last-layer response $\|\delta h_L(t)\|/\|\delta h_L(1)\|$ over $t \le 600$, comparing closed-loop feedback, CRN shared-token sampling, and matched replay (median and IQR band).}
@@ -741,7 +734,7 @@ CRN tracks matched replay near or below unity (Fig.~\ref{fig:loop-sampling-modes
 \paragraph{Per-model closed-to-replay feedback ratios.}
 The matched ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ jumps abruptly in several models when the closed loop diverges onto a distinct trajectory, whereas \texttt{randQwen} grows slowly without saturating ($R^2_{\log} = 1.00$) (Fig.~\ref{fig:loop-ratio-linlog}).
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_ratio_universal_exp_smooth3.pdf}
     \caption{Per-model feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$, overlaid with the saturating fit $\exp[L_\infty(1 - e^{-t/\tau})]$ and $R^2_{\log}$ computed on $\log(a_{\mathrm{closed}}/a_{\mathrm{replay}})$.}
@@ -751,7 +744,7 @@ The matched ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ jumps abruptly
 \paragraph{Temperature dependence.}
 Closed-loop $M$ exceeds matched replay at $T \le 1$ in all twelve models but weakens at $T=2$ ($M \le 0$ in \texttt{Mamba-130m}, \texttt{Qwen3.5-2B} and \texttt{Qwen3.5-9B}), while replay $M$ remains near or below zero at most temperatures (Fig.~\ref{fig:loop-metric-T}).
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_metric_T_all12_pct.pdf}
     \caption{Mean log amplification $M = \langle \log a_t \rangle_t$ vs.\ temperature $T$ for closed loop vs.\ matched replay.}
@@ -765,7 +758,7 @@ Closed-loop $M$ exceeds matched replay at $T \le 1$ in all twelve models but wea
 \paragraph{Margin regulation in $14\mathrm{B}$ models.}
 Both $14\mathrm{B}$ models stay near baseline for a long initial stretch, then jump and plateau once $m_t/T > 1$ on most steps (Fig.~\ref{fig:loop-selfreg-big}). % ZZZ percentages (72--79% of steps) available in the commented draft above if wanted.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures//pack_loop_selfreg_2col.pdf}
     \caption{Closed-loop normalized response $a_t$ and reference logit margin $m_t/T$ vs.\ step $t$. Dotted horizontal line marks $m_t/T = 1$; panel titles report the fraction of steps with $m_t/T < 1$.}
@@ -783,28 +776,28 @@ This appendix presents the trajectories from the calibrated-$r$ runs summarized 
 \paragraph{All $12$ models across four generation modes.}
 Radii are in Table~\ref{tab:long-horizon}. In greedy AR (Fig.~\ref{fig:long-horizon-ind-grid}), every model exhibits an abrupt upward jump at its dominant near-tie token (except \texttt{Qwen3-4B}, where only $20\%$ of directions diverge so the median stays near baseline while the upper distribution diverges); teacher forcing (Fig.~\ref{fig:long-horizon-tf-grid}) and replay (Fig.~\ref{fig:long-horizon-replay-grid}) remain bounded without growth across all $12$ models, whereas the closed loop (Fig.~\ref{fig:long-horizon-loop-grid}) amplifies perturbations by one to three orders of magnitude in every trained model.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_ind_grid.pdf}
     \caption{Independent greedy autoregressive response $\|\delta h_\ell(t)\|$ at calibrated radii.}
     \label{fig:long-horizon-ind-grid}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_tf_grid.pdf}
     \caption{Teacher-forced response $\|\delta h_\ell(t)\|$.}
     \label{fig:long-horizon-tf-grid}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_loop_grid.pdf}
     \caption{Closed-loop response $\|\delta h_\ell(t)\|$.}
     \label{fig:long-horizon-loop-grid}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_replaymatched_grid.pdf}
     \caption{Replay response $\|\delta h_\ell(t)\|$.}
@@ -849,7 +842,7 @@ The formula holds exactly in every measurement.
 \paragraph{Layer-by-layer window propagation.}
 Figure~\ref{fig:long-horizon-4k} shows the staggered drops predicted by Eq.~\eqref{eq:window_law} as the prompt perturbation leaves successive layers' windows (values below $10^{-12}$ are floored for log plotting).
 
-\begin{figure}[H]
+\begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_4k_deepseek.pdf}
     \caption{DeepSeek-1.5B teacher-forced response over $4000$ tokens with sliding window $W=100$ ($r=0.1$), showing sequential drops as the perturbation leaves each layer's window.}
