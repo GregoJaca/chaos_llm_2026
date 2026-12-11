@@ -179,7 +179,7 @@ def horizon_panel(ax, D, tag, kind, title, show_legend=False):
 
 
 SLOTS = [("ar", "(a) independent AR"), ("tf", "(b) teacher-forced"),
-         ("replay_ar", "(c) replay"), ("loop", "(d) closed loop")]
+         ("replay_loop", "(c) replay"), ("loop", "(d) closed loop")]
 
 
 def build_long_horizon(D):
@@ -193,11 +193,11 @@ def build_long_horizon(D):
                 ax.set_ylabel(r"$\|\delta h_\ell(t)\|$")
             if idx >= 2:
                 ax.set_xlabel(r"$t$")
-        save_pub(fig, f"long_horizon_ar_{tag}")
+        save_pub(fig, f"long_horizon_matchedreplay_{tag}")
 
     for kind, fname in [("ar", "long_horizon_ind_grid"),
                         ("tf", "long_horizon_tf_grid"),
-                        ("replay_ar", "long_horizon_replay_grid"),
+                        ("replay_loop", "long_horizon_replaymatched_grid"),
                         ("loop", "long_horizon_loop_grid")]:
         fig, axes = plt.subplots(3, 4, figsize=(11.6, 8.4), sharex=True)
         for ax, name in zip(axes.flat, CANONICAL_MODELS):
@@ -488,7 +488,7 @@ def _last_layer_grid(D, kind, fname, use_mean=True):
 def build_last_layer_grids(D):
     _last_layer_grid(D, "ar", "long_horizon_ind_lastlayer_mean", use_mean=True)
     _last_layer_grid(D, "tf", "long_horizon_tf_lastlayer_med", use_mean=False)
-    _last_layer_grid(D, "replay_ar", "long_horizon_replay_lastlayer_mean",
+    _last_layer_grid(D, "replay_loop", "long_horizon_replaymatched_lastlayer_mean",
                      use_mean=True)
     _last_layer_grid(D, "loop", "long_horizon_loop_lastlayer_mean",
                      use_mean=True)
@@ -792,7 +792,7 @@ def write_long_horizon_table(D):
             return float((a >= 0).mean() * 100), (float(np.median(ok)) if len(ok) else float("nan"))
         ar_p, ar_t = divmed("ar")
         lp_p, lp_t = divmed("loop")
-        rp_p, _ = divmed("replay_ar")
+        rp_p, _ = divmed("replay_loop")
         # Normalized TF end response a_L(1600)/a_L(1) from stored a_med
         # bands (raw ||dh_L(1600)|| is not comparable across models: r spans
         # 0.005--6; that mixed-unit column made Mamba (r=6) look like an
@@ -816,9 +816,9 @@ def write_long_horizon_table(D):
         lines.append(f"{name} & {r:g} & {ar_p:.0f} & {ar_t:.0f} & {lp_p:.0f} & {lp_t:.0f} & {rp_p:.0f} & {a1600:.2f} \\\\")
     lines += [r"\bottomrule", r"\end{tabular}", ""]
     text = "\n".join(lines)
-    for rel in ["writing/final_figures/long_horizon_table.tex",
-                "writing/Chaos_in_LLM/final_figures/long_horizon_table.tex",
-                "writing/Chaos_in_LLM/final_figures2/long_horizon_table.tex"]:
+    for rel in ["writing/final_figures/long_horizon_table_matched.tex",
+                "writing/Chaos_in_LLM/final_figures/long_horizon_table_matched.tex",
+                "writing/Chaos_in_LLM/final_figures2/long_horizon_table_matched.tex"]:
         p = os.path.join(HERE, rel)
         old = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
         print(rel, "identical_to_current:", old == text)

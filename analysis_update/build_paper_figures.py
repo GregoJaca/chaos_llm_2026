@@ -7,6 +7,7 @@ arrays in results/ and results_big_small/.
 from __future__ import annotations
 
 import glob
+import json
 import os
 import sys
 from collections import Counter
@@ -295,11 +296,30 @@ def build_depth_relative_grid():
 # -----------------------------------------------------------------------------
 # 3. Long-horizon AR figures
 # -----------------------------------------------------------------------------
+def _load_matched_replay(tag):
+    """Matched replay: feeds the closed-loop run's recorded e_ref.
+
+    Legacy source is the longloop campaign's replay run (its e_ref is
+    identical to the loop run's). Falls back to the older argmax replay
+    loader only where no matched file exists; the phase-2 builder
+    (analysis_phase2/build_paper_pdfs.py) overwrites these figures with
+    summary-based matched replay in the standard legacy->phase2 order.
+    """
+    p = os.path.join(HERE, "results/longloop", tag, "T1.0/replay/softloop.npz")
+    if os.path.exists(p):
+        z = np.load(p, allow_pickle=True)
+        with open(os.path.join(os.path.dirname(p), "meta.json")) as f:
+            meta = json.load(f)
+        return dict(dh=z["dh"].astype(float),
+                    layers=meta.get("layers") or list(range(z["dh"].shape[1])))
+    return load_loop(tag, "replay")
+
+
 def _load_all_horizon(name):
     tag = TAGS[name]
     ar = load_ar(tag)
     lpb = load_loop(tag, "loop")
-    rpl = load_loop(tag, "replay")
+    rpl = _load_matched_replay(tag)
     tf = load_tf(tag)
     for d, mode in ((ar, "ar"), (lpb, "loop"), (rpl, "replay"), (tf, "tf")):
         if d is not None:
@@ -339,14 +359,14 @@ def build_long_horizon_figures():
         fig.supxlabel(r"$t$", y=0.01, fontsize=23)
         fig.supylabel(r"$\|\delta h_\ell(t)\|$", x=0.01, fontsize=23)
         fig.tight_layout(rect=(0.025, 0.04, 1.0, 0.92), h_pad=0.5, w_pad=0.5)
-        save_pub(fig, f"long_horizon_ar_{TAGS[name]}")
+        save_pub(fig, f"long_horizon_matchedreplay_{TAGS[name]}")
 
     # 3x4 grids for each mode (TF, loop, replay, independent AR)
     mode_specs = [
         (0, "long_horizon_ind_grid", True),
         (1, "long_horizon_tf_grid", False),
         (3, "long_horizon_loop_grid", False),
-        (2, "long_horizon_replay_grid", False),
+        (2, "long_horizon_replaymatched_grid", False),
     ]
     layer_labels = [r"$\ell \approx L/4$", r"$\ell \approx L/2$", r"$\ell \approx 3L/4$", r"$\ell \approx L$"]
     for slot_idx, fname, mark_div in mode_specs:

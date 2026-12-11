@@ -516,7 +516,7 @@ Figures~\ref{fig:long-horizon-ar-ds15} and~\ref{fig:long-horizon-ar-randqwen} pl
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\linewidth]{figures/long_horizon_ar_ds15.pdf}
+    \includegraphics[width=\linewidth]{figures/long_horizon_matchedreplay_ds15.pdf}
     \caption{Response $\|\delta h_\ell(t)\|$ vs.\ generated token $t$ across four layers of \texttt{DeepSeek-1.5B} ($r=0.2$) in four modes: (a) independent greedy AR ($128$ directions, $T \to 0$), (b) teacher-forced ($128$ directions), (c) replay ($64$ directions, $T=1$), and (d) closed loop ($128$ directions, $T=1$).}
     \label{fig:long-horizon-ar-ds15}
 \end{figure}
@@ -524,7 +524,7 @@ Figures~\ref{fig:long-horizon-ar-ds15} and~\ref{fig:long-horizon-ar-randqwen} pl
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\linewidth]{figures/long_horizon_ar_randqwen.pdf}
+    \includegraphics[width=\linewidth]{figures/long_horizon_matchedreplay_randqwen.pdf}
     \caption{Same four-mode comparison as Fig.~\ref{fig:long-horizon-ar-ds15} for the randomly initialized control \texttt{randQwen} ($r=0.02$).}
     \label{fig:long-horizon-ar-randqwen}
 \end{figure}
@@ -549,7 +549,7 @@ Extending this to all models and controls in Appendix~\ref{app:long_horizon} and
     \label{tab:long-horizon}
     \small
     \setlength{\tabcolsep}{4pt}
-    \input{final_figures/long_horizon_table.tex}
+    \input{final_figures/long_horizon_table_matched.tex}
 \end{table*}
 % GGG revise utlity, may move to appendix, revise caption
 
@@ -807,7 +807,7 @@ Radii are in Table~\ref{tab:long-horizon}. In greedy AR (Fig.~\ref{fig:long-hori
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\linewidth]{figures/long_horizon_replay_grid.pdf}
+    \includegraphics[width=\linewidth]{figures/long_horizon_replaymatched_grid.pdf}
     \caption{Network-only replay response $\|\delta h_\ell(t)\|$ ($T=1$).}
     \label{fig:long-horizon-replay-grid}
 \end{figure}
