@@ -6,6 +6,9 @@ PRIMARY FIGURES
                               the first layer, right column the last layer.
                               Each panel title gives DET/LAM/TT only.
                               Row 1: linguistics/syntax, row 2: PEC trajectory.
+  fig_first_last_2pairs_layer0_layerlast.pdf
+                              same two trajectories, but left column is layer 0
+                              (input embedding) and right column is the last layer.
   fig_last_layer_variety.pdf  four last-layer panels, each titled with the model:
                               (a) DeepSeek-1.5B closed loop T=0.1,
                               (b) Qwen3.5-2B closed loop T=1e-9,
