@@ -18,8 +18,8 @@ OUT = ROOT / "writing" / "Chaos_in_LLM" / "figures_pdf" / "RP" / "paper_selected
 RR = 0.03
 
 PAIR_ROWS = [
-    ("Linguistics", "linguistics_syntax.npz"),
-    ("4k prompt p5", "ar_long4k_p5.npz"),
+    ("linguistics_syntax.npz",),
+    ("pecs_interstellar_propulsion_review.npz",),
 ]
 VARIETY = [
     ("DeepSeek-1.5B", "softloop_ds15_T0.1_loop.npz"),
@@ -55,16 +55,14 @@ def draw(ax, R, title, letter, title_size=10.5):
 
 def main():
     # first vs last, two pairs
-    fig, axes = plt.subplots(2, 2, figsize=(7.2, 7.8))
+    fig, axes = plt.subplots(2, 2, figsize=(7.0, 7.0))
     letters = iter("abcd")
-    for r, (pair_name, fn) in enumerate(PAIR_ROWS):
+    for r, (fn,) in enumerate(PAIR_ROWS):
         for c, layer in enumerate(("first", "last")):
             R, m = rp(fn, layer)
-            title = f"{pair_name}\nDET {m['det']:.2f} | LAM {m['lam']:.2f} | TT {m['tt']:.1f}"
+            title = f"DET {m['det']:.2f} | LAM {m['lam']:.2f} | TT {m['tt']:.1f}"
             draw(axes[r, c], R, title, next(letters))
-    fig.text(0.28, 0.955, "First layer", ha="center", va="center", fontsize=13, fontweight="bold")
-    fig.text(0.72, 0.955, "Last layer", ha="center", va="center", fontsize=13, fontweight="bold")
-    fig.subplots_adjust(left=0.09, right=0.98, bottom=0.07, top=0.86, hspace=0.42, wspace=0.26)
+    fig.subplots_adjust(left=0.09, right=0.98, bottom=0.07, top=0.95, hspace=0.34, wspace=0.26)
     fig.savefig(OUT / "fig_first_last_2pairs.pdf", format="pdf", bbox_inches="tight")
     fig.savefig(OUT / "fig_first_last_2pairs.png", dpi=180)
     plt.close(fig)

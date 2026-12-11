@@ -2,9 +2,10 @@ Recurrence-plot figures for the paper (RR = 0.03)
 =================================================
 
 PRIMARY FIGURES
-  fig_first_last_2pairs.pdf   four panels, columns labelled "First layer" and
-                              "Last layer"; each panel title gives DET/LAM/TT.
-                              Row 1: linguistics/syntax, row 2: 4k prompt p5.
+  fig_first_last_2pairs.pdf   four panels of DeepSeek-1.5B; left column is
+                              the first layer, right column the last layer.
+                              Each panel title gives DET/LAM/TT only.
+                              Row 1: linguistics/syntax, row 2: PEC trajectory.
   fig_last_layer_variety.pdf  four last-layer panels, each titled with the model:
                               (a) DeepSeek-1.5B closed loop T=0.1,
                               (b) Qwen3.5-2B closed loop T=1e-9,
