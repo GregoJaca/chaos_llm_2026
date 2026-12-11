@@ -116,8 +116,7 @@
 \date{\today}
 
 \begin{abstract}
-Large Language Models (LLMs) operate as high-dimensional nonlinear systems during inference, yet whether their internal dynamics exhibit genuine chaos or discrete threshold sensitivity remains unclear. In this work, we analyze perturbation propagation across layers and generated tokens using tools from nonlinear dynamics and exact Jacobian measurements. We study trained Transformers against a state-space model without attention (\texttt{Mamba-130m}) and a randomly initialized Transformer (\texttt{randQwen}),
-and compare greedy decoding, teacher forcing (tokens fixed), and a loop that feeds back the probability-weighted embedding, with matched controls. We find that the network itself does not amplify perturbations; single blocks stretch them, but the stretched directions rotate and the hidden state grows faster than the perturbation. Greedy divergence happens when a perturbation flips a near-tie between the two most likely tokens. Looped the tranformers amplify perturbations by orders of magnitude, until the model becomes confident and repeats itself. 
+Large Language Models (LLMs) operate as high-dimensional nonlinear systems during inference, yet whether their internal dynamics exhibit genuine chaos or discrete threshold sensitivity remains unclear. In this work, we analyze perturbation propagation across layers and generated tokens using tools from nonlinear dynamics. We compare trained Transformers against a state-space model without attention (\texttt{Mamba-130m}) and a randomly initialized Transformer (\texttt{randQwen}) using greedy decoding, teacher forcing (tokens fixed), and a loop that feeds back the probability-weighted embedding, with matched controls. We find that the network itself does not amplify perturbations; single blocks stretch them, but the stretched directions rotate and the hidden state grows faster than the perturbation. Greedy divergence happens when a perturbation flips a near-tie between the two most likely tokens. Looped tranformers amplify perturbations by orders of magnitude, until the model becomes confident and repeats itself. 
 Recurrence plots show reasoning segments and repetition loops in the last layer.
 \end{abstract}
 
@@ -132,14 +131,13 @@ From the standpoint of nonlinear dynamics, an LLM forward pass defines a discret
 Because of this, two nearby greedy trajectories that diverge do not by themselves prove chaos. The divergence could come from exponential amplification inside the network, or from a small, non-growing perturbation that crosses a token-selection boundary. Similarly, individual blocks with Jacobian norm above one do not guarantee growth across the full depth or over long generations.
 
 We test these possibilities by separating propagation through the network, token selection, and output feedback. We perturb the prompt embeddings of ten trained LLMs and compare with two controls: a state-space model without attention (\texttt{Mamba-130m}) and a randomly initialized Transformer (\texttt{randQwen}). Our main findings are:
+\begin{enumerate}
+    \item \textbf{The network does not amplify perturbations.} Attention and feed-forward blocks stretch perturbations locally, but the stretched directions rotate by large angles between blocks (median $78^\circ$--$87^\circ$, though more aligned than in a random control) and the hidden-state norm grows faster than the perturbation.  Using teacher forcing to eliminate discrete token sampling shows that the Transformer forward map does not amplify prompt perturbations exponentially over generated tokens.
+    \item \textbf{Greedy divergence is a threshold crossing.} . A trajectory separates when a small perturbation closes the gap (the logit margin) between the two most likely tokens, and one teacher-forced pass predicts whether and where. Small perturbations decay while a finite one that crosses a discontinuity makes a jump, as in ``stable chaos''~\cite{politi2010stable_chaos}.
+    \item \textbf{Continuous amplification needs feedback.} If the model feeds back its probability-weighted embedding instead of a token, perturbations grow by orders of magnitude until the model becomes confident. Replay and shared-token controls show that the growth comes from the feedback.
+    \item \textbf{Recurrence plots} show token repetition in the first layer and extended blocks, such as reasoning segments, in the last layer (Sec.~\ref{subsec:rp_results}).
+\end{enumerate}
 
-\textbf{The network does not amplify perturbations.} Attention and feed-forward blocks stretch perturbations locally, but the stretched directions rotate by large angles between blocks (median $78^\circ$--$87^\circ$, though more aligned than in a random control) and the hidden-state norm grows faster than the perturbation.  Using teacher forcing to eliminate discrete token sampling shows that the Transformer forward map does not amplify prompt perturbations exponentially over generated tokens.
-
-\textbf{Greedy divergence is a threshold crossing.} . A trajectory separates when a small perturbation closes the gap (the logit margin) between the two most likely tokens, and one teacher-forced pass predicts whether and where. Small perturbations decay while a finite one that crosses a discontinuity makes a jump, as in ``stable chaos''~\cite{politi2010stable_chaos}.
-
-\textbf{Continuous amplification needs feedback.} If the model feeds back its probability-weighted embedding instead of a token, perturbations grow by orders of magnitude until the model becomes confident. Replay and shared-token controls show that the growth comes from the feedback.
-
-\textbf{Recurrence plots} show token repetition in the first layer and extended blocks, such as reasoning segments, in the last layer (Sec.~\ref{subsec:rp_results}).
 \begin{table}[t]
 \centering
 \begin{tabular}{@{}p{0.30\linewidth}p{0.64\linewidth}@{}}
@@ -281,12 +279,11 @@ a_t = \frac{\|\delta h_L(t)\|}{\|\delta h_L(1)\|}.
 \label{subsec:experiments}
 
 Our primary trajectory and Jacobian analyses focus on \texttt{DeepSeek-R1-Distill-Qwen-1.5B} (\texttt{DeepSeek-1.5B}~\cite{deepseekR1,deepseek2025r1distillqwen1.5b}, $L=28$, $d=1536$, $V=151936$), and we replicate the experiments with other trained LLMs and controls:
-
-\textbf{Small and medium Transformers:} \texttt{DeepSeek-1.5B} ($L=28, d=1536$), \texttt{Qwen2.5-3B}~\cite{qwen2024qwen25} ($L=36, d=2048$), \texttt{Qwen3-4B}~\cite{qwen2025qwen3} ($L=36, d=2560$), \texttt{Qwen3.5-2B} ($L=24, d=2048$, hybrid Gated DeltaNet~\cite{yang2024gated_deltanet} / full attention), \texttt{Phi-4-mini}~\cite{microsoft2025phi4minitechnicalreportcompact} ($L=32, d=3072$), and \texttt{Pythia-410m}~\cite{biderman2023pythia} ($L=24, d=1024$).
-
-\textbf{Larger Transformers:} \texttt{Qwen3.5-9B} ($L=32, d=4096$, 3:1 Gated DeltaNet / full attention), \texttt{DeepSeek-R1-Distill-Qwen-14B} (\texttt{DeepSeek-14B}~\cite{deepseekR1}, $L=48, d=5120$), \texttt{Qwen3-14B} ($L=40, d=5120$), and \texttt{Phi-4}~\cite{abdin2024phi4} ($L=40, d=5120$).
-
-\textbf{Controls:} \texttt{Mamba-130m}~\cite{gu2023mamba} ($L=24, d=768$), a selective state-space model (SSM) without self-attention whose internal recurrent state update $s_t = \exp(\Delta_t A) s_{t-1} + \Delta_t B_t x_t$ has strictly negative diagonal exponents ($\exp(\Delta_t A) \in (0,1)$) and is therefore Lyapunov-stable and non-expanding under fixed-token input~\cite{halloran2025mamba_lyapunov}; and \texttt{randQwen}, a randomly initialized Transformer sharing the exact 28-layer \texttt{DeepSeek-1.5B} architecture.
+\begin{itemize}
+    \item \textbf{Small and medium Transformers:} \texttt{DeepSeek-1.5B} ($L=28, d=1536$), \texttt{Qwen2.5-3B}~\cite{qwen2024qwen25} ($L=36, d=2048$), \texttt{Qwen3-4B}~\cite{qwen2025qwen3} ($L=36, d=2560$), \texttt{Qwen3.5-2B} ($L=24, d=2048$, hybrid Gated DeltaNet~\cite{yang2024gated_deltanet} / full attention), \texttt{Phi-4-mini}~\cite{microsoft2025phi4minitechnicalreportcompact} ($L=32, d=3072$), and \texttt{Pythia-410m}~\cite{biderman2023pythia} ($L=24, d=1024$).
+    \item \textbf{Larger Transformers:} \texttt{Qwen3.5-9B} ($L=32, d=4096$, 3:1 Gated DeltaNet / full attention), \texttt{DeepSeek-R1-Distill-Qwen-14B} (\texttt{DeepSeek-14B}~\cite{deepseekR1}, $L=48, d=5120$), \texttt{Qwen3-14B} ($L=40, d=5120$), and \texttt{Phi-4}~\cite{abdin2024phi4} ($L=40, d=5120$).
+    \item \textbf{Controls:} \texttt{Mamba-130m}~\cite{gu2023mamba} ($L=24, d=768$), a selective state-space model (SSM) without self-attention whose internal recurrent state update $s_t = \exp(\Delta_t A) s_{t-1} + \Delta_t B_t x_t$ has strictly negative diagonal exponents ($\exp(\Delta_t A) \in (0,1)$) and is therefore Lyapunov-stable and non-expanding under fixed-token input~\cite{halloran2025mamba_lyapunov}; and \texttt{randQwen}, a randomly initialized Transformer sharing the exact 28-layer \texttt{DeepSeek-1.5B} architecture.
+\end{itemize}
 % CCC: Core DeepSeek-1.5B, small-model A1/longloop/control runs, and Qwen3.5-9B A1 were run in FP32, whereas some large-model (14B) and older summary runs (e.g., Qwen3-4B/Phi-4-mini in pack_time_all_models, and the 14B/9B softloop runs) ran in fp16/bf16 due to GPU memory limits. In fp16/bf16, small perturbations hit a rounding floor around 1e-3, so absolute magnitudes at tiny r are floor-limited, whereas discrete token changes and large closed-loop amplification remain valid.
 
 %To avoid cross-batch reduction noise, every experiment processes a batch of $1 + K$ parallel trajectories with identical weights and prompt: 
@@ -297,21 +294,19 @@ Unless a sliding-window experiment specifies a window size $W$, we use the full 
 \label{subsec:generation_modes}
 
 To separate network propagation from discrete token sampling and feedback, we compare four main generation modes (plus a fifth sampling control) that differ solely in what layer-0 embedding is fed at each generated step $t$:
-
-\textbf{Greedy autoregressive (AR):} Each trajectory independently feeds the vocabulary embedding $\Phi(v_t^{(k)})$ of its own argmax token $v_t^{(k)} = \arg\max_v z_t^{(k)}(v)$.
-
-\textbf{Teacher-forced (TF):} Every trajectory receives the fixed token embeddings from the unperturbed greedy reference trajectory. Because all trajectories see the same input tokens, token divergence is eliminated, isolating how the network propagates the prompt perturbation across tokens and layers.
-
-\textbf{Closed loop:} Each trajectory computes its next-token probability distribution $p_t^{(k)} = \mathrm{softmax}(z_t^{(k)} / T)$, with temperature $T > 0$, and feeds back its own probability-weighted expected embedding~\cite{zhang2025soft_thinking,shao2025calm,jones2026chaosbifurcationscontinuouslanguagemodel},
+\begin{enumerate}
+    \item \textbf{Greedy autoregressive (AR):} Each trajectory independently feeds the vocabulary embedding $\Phi(v_t^{(k)})$ of its own argmax token $v_t^{(k)} = \arg\max_v z_t^{(k)}(v)$.
+    \item \textbf{Teacher-forced (TF):} Every trajectory receives the fixed token embeddings from the unperturbed greedy reference trajectory. Because all trajectories see the same input tokens, token divergence is eliminated, isolating how the network propagates the prompt perturbation across tokens and layers.
+    \item \textbf{Closed loop:} Each trajectory computes its next-token probability distribution $p_t^{(k)} = \mathrm{softmax}(z_t^{(k)} / T)$, with temperature $T > 0$, and feeds back its own probability-weighted expected embedding~\cite{zhang2025soft_thinking,shao2025calm,jones2026chaosbifurcationscontinuouslanguagemodel},
     \begin{equation}
         e_t^{(k)} = \sum_{v=1}^V p_t^{(k)}(v)\,\Phi(v).
     \end{equation}
     This removes discrete token sampling and makes the system continuous and autonomous in the feedback path; at $T=0$ this gives the argmax-token embedding $\Phi(v_t^{(k)})$, i.e. greedy decoding. All closed-loop runs below use $T=1$ unless stated otherwise.
-
-\textbf{Matched replay (control):} Every perturbed trajectory feeds the pre-recorded expected embedding $e_t^{(0)}$ of the unperturbed reference trajectory from the matched closed-loop run. This preserves the exact sequence of expected embeddings seen by the reference trajectory while removing feedback of the perturbation.
+    \item \textbf{Matched replay (control):} Every perturbed trajectory feeds the pre-recorded expected embedding $e_t^{(0)}$ of the unperturbed reference trajectory from the matched closed-loop run. This preserves the exact sequence of expected embeddings seen by the reference trajectory while removing feedback of the perturbation.
 % we have nice controls our goal is to explain as clearly as possible 
+    \item \textbf{Common random numbers (CRN, sampling control)~\cite{glasserman1992crn}:} One hard token $v_t^*$ is sampled from the reference distribution $p_t^{(0)}$ at temperature $T$, and its embedding $\Phi(v_t^*)$ is fed to every trajectory. This controls for stochastic token sampling while removing feedback.
+\end{enumerate}
 
-\textbf{Common random numbers (CRN, sampling control)~\cite{glasserman1992crn}:} One hard token $v_t^*$ is sampled from the reference distribution $p_t^{(0)}$ at temperature $T$, and its embedding $\Phi(v_t^*)$ is fed to every trajectory. This controls for stochastic token sampling while removing feedback.
 % Whenever closed-loop and replay runs are compared via the ratio $\|\delta h_L^{\mathrm{closed}}(t)\|/\|\delta h_L^{\mathrm{replay}}(t)\|$ or its logarithm, the ratio is computed per perturbation direction on matched pairs sharing the same reference orbit, then summarized by the median and interquartile range (IQR) across directions.
 % either we remove this, or move a concise part of this where the ratio is used. no need to say "the ratio is computed per perturbation direction on matched pairs sharing the same reference orbit" as it's obvious
 
@@ -455,7 +450,7 @@ To verify that the linearized Jacobian description applies to finite perturbatio
 \label{fig:attn_scaling}
 \end{figure}
 
-\subsection{Multi-Layer Composition: Rotation and Relative Magnitude}
+\subsection{Multi-Layer Composition}
 \label{subsec:layer_composition}
 
 Although single-block spectral norms exceed $1$, composing blocks across layers does not produce exponential blow-up. Two measurements explain why.
@@ -481,7 +476,7 @@ The relative perturbation first rises in shallow layers. In smaller Transformers
     \label{fig:depth-relative-grid}
 \end{figure}
 
-\subsection{Autoregressive vs.\ Teacher-Forced Generation, Logit Margins, and Window Propagation}
+\subsection{Generation modes and Divergenc}
 \label{subsec:ar_vs_tf}
 
 We follow perturbations during generation, with the radius $r$ calibrated per model (Table~\ref{tab:long-horizon}). 
@@ -510,18 +505,15 @@ Figures~\ref{fig:long-horizon-ar-ds15} and~\ref{fig:long-horizon-ar-randqwen} pl
 \end{figure}
 
 Extending this to all models (Table~\ref{tab:long-horizon}): divergence is near-universal in the closed loop, absent in replay, and frequent but model-dependent in greedy AR.
-% XXX potentially re-write this in more clear terms. XXXXXXXXXXXXXXX check against commit
-
-\textbf{All models diverge in greedy AR, triggered at discrete low-margin tokens:} Because AR uses deterministic argmax feedback, divergence needs no sampling noise. Instead, it clusters at a handful of tokens where the unperturbed margin $m_t$ is far below its typical value~\cite{du2026greedy_precision}, and in most models one dominant token accounts for most first divergences. The perturbation need not have grown there: a small push simply flips the argmax (tested directly in Appendix~\ref{app:long_horizon}).
+\begin{enumerate} % XXX potentially re-write this in more clear terms. XXXXXXXXXXXXXXX check against commit
+    \item \textbf{All models diverge in greedy AR, triggered at discrete low-margin tokens:} Because AR uses deterministic argmax feedback, divergence needs no sampling noise. Instead, it clusters at a handful of tokens where the unperturbed margin $m_t$ is far below its typical value~\cite{du2026greedy_precision}, and in most models one dominant token accounts for most first divergences. The perturbation need not have grown there: a small push simply flips the argmax (tested directly in Appendix~\ref{app:long_horizon}).
     %, with median first-divergence steps spanning $t=3\text{--}999$
     %, for example, $120/124$ at $t=999$ in \texttt{Qwen3-14B} and $64/87$ at $t=19$ in \texttt{Pythia-410m} 
     %Note that for \texttt{Mamba-130m}, the first generated token on this prompt already has a narrow margin ($0.16$ nats), yielding $39/128$ first divergences at $t=0$ at $r=6$; probing lower radii removes $t=0$ divergences at $r=1.5$ ($5/32$ diverging, all at $t=3$) and eliminates divergence at $r=1.0$ ($0/32$).
-
-\textbf{Replay isolates feedback from local network sensitivity:} Replay feeds the unperturbed reference sequence to every row, so no output feeds back and the perturbation decays back to the teacher-forced level ($0\%$ divergence in every model, Table~\ref{tab:long-horizon}). The network alone creates local sensitivity at near-ties.
-
-\textbf{Teacher forcing confirms no intrinsic exponential growth:} Without feedback, the perturbation decays or plateaus (final normalized response in Table~\ref{tab:long-horizon}), far below the closed loop. In the layer-resolved grids (Appendix~\ref{app:long_horizon}), deeper layers retain more of the perturbation in trained Transformers and in \texttt{Mamba-130m}, whereas all layers decay similarly in \texttt{randQwen}.
-
-\textbf{Closed loop acts continuously across models:} The closed loop generally diverges earlier than AR because expected-embedding feedback acts at every step and the perturbation cannot decay between near-ties. Only \texttt{randQwen} diverges slowly and in a minority of runs, lacking a learned reference trajectory to amplify along.
+    \item \textbf{Replay isolates feedback from local network sensitivity:} Replay feeds the unperturbed reference sequence to every row, so no output feeds back and the perturbation decays back to the teacher-forced level ($0\%$ divergence in every model, Table~\ref{tab:long-horizon}). The network alone creates local sensitivity at near-ties.
+    \item \textbf{Teacher forcing confirms no intrinsic exponential growth:} Without feedback, the perturbation decays or plateaus (final normalized response in Table~\ref{tab:long-horizon}), far below the closed loop. In the layer-resolved grids (Appendix~\ref{app:long_horizon}), deeper layers retain more of the perturbation in trained Transformers and in \texttt{Mamba-130m}, whereas all layers decay similarly in \texttt{randQwen}.
+    \item \textbf{Closed loop acts continuously across models:} The closed loop generally diverges earlier than AR because expected-embedding feedback acts at every step and the perturbation cannot decay between near-ties. Only \texttt{randQwen} diverges slowly and in a minority of runs, lacking a learned reference trajectory to amplify along.
+\end{enumerate}
 % GGG make more clear
 
 \begin{table*}[t]
@@ -533,7 +525,7 @@ Extending this to all models (Table~\ref{tab:long-horizon}): divergence is near-
     \input{final_figures/long_horizon_table_matched.tex}
 \end{table*}
 
-\subsection{Closed-Loop Distributional Feedback and Saturation}
+\subsection{Closed-Loop Feedback}
 \label{subsec:closed_loop}
 
 Under teacher forcing or greedy decoding before a token change, every new token looks up an unperturbed embedding vector $\Phi(v_t)$ at the first layer, so the prompt perturbation is continually diluted by unperturbed inputs. When we close the feedback loop by feeding back the expected embedding $e_t = \sum_v p_t(v)\,\Phi(v)$, the first layer at step $t$ includes the perturbations from the final-layer logits of step $t-1$, turning the system into an autonomous map.
@@ -637,15 +629,15 @@ Figure~\ref{fig:rp_interesting} shows the range of last-layer RPs. In (a) and (b
 
 We analyzed how perturbations propagate through Large Language Models across network depth, generated tokens, and feedback modes, comparing trained Transformers against a non-attention state-space model (\texttt{Mamba-130m}) and a randomly initialized Transformer (\texttt{randQwen}). Our results resolve the apparent tension between local component instability and macroscopic trajectory behavior:
 
-\textbf{Local stretching does not imply depth blow-up:} Individual MLP and self-attention blocks have Jacobian spectral norms above $1$ and follow mean-field scaling, while normalization removes the radial perturbation component. Across composed layers, however, consecutive amplification directions rotate by large angles (median $78^\circ\text{--}87^\circ$) and the hidden state norm grows rapidly, keeping the relative perturbation $\|\delta h_\ell\|/\|h_\ell\|$ controlled in small models and contracting below $1$ in $14\mathrm{B}$ models.
-
-\textbf{Greedy autoregressive divergence is threshold-driven, not continuous chaos:} Eliminating discrete token switching via teacher forcing or replay removes all sustained divergence ($0\%$ across all $12$ models); perturbations decay or plateau smoothly over time, and under sliding-window attention the step at which they leave each layer's window is 
+\begin{enumerate}
+    \item \textbf{Local stretching does not imply depth blow-up:} Individual MLP and self-attention blocks have Jacobian spectral norms above $1$ and follow mean-field scaling, while normalization removes the radial perturbation component. Across composed layers, however, consecutive amplification directions rotate by large angles (median $78^\circ\text{--}87^\circ$) and the hidden state norm grows rapidly, keeping the relative perturbation $\|\delta h_\ell\|/\|h_\ell\|$ controlled in small models and contracting below $1$ in $14\mathrm{B}$ models.
+    \item \textbf{Greedy autoregressive divergence is threshold-driven, not continuous chaos:} Eliminating discrete token switching via teacher forcing or replay removes all sustained divergence ($0\%$ across all $12$ models); perturbations decay or plateau smoothly over time, and under sliding-window attention the step at which they leave each layer's window is 
     $t^*_\ell = W - P + p_{\mathrm{last}} + (\ell - 1)(W - 1)$
     , where $p_{\mathrm{last}}$ is the last perturbed prompt position. In greedy generation, divergence ($20\text{--}100\%$) is concentrated at discrete low-margin tokens where a linear perturbation crosses $m_t$. A signed threshold measured from a single teacher-forced pass predicts greedy divergence with high accuracy ($318/320$ on \texttt{DeepSeek-1.5B}, $100\%$ at $r=0.1$ on \texttt{Qwen3.5-9B}, and $25/25$ on \texttt{Mamba-130m}), and diverged trajectories never re-synchronize. Because \texttt{Mamba-130m} reproduces the same divergence and replay behavior despite having a strictly contracting internal state, greedy divergence reflects discrete argmax readout coupled to output feedback rather than chaotic amplification inside the network.
-
-\textbf{Continuous instability requires closed-loop distributional feedback:} When the network feeds back its own expected embedding $e_t = \sum_v p_t(v)\Phi(v)$ at $T>0$, perturbations amplify by orders of magnitude, whereas matched replay and CRN controls do not. In trained models, this growth self-regulates and saturates once the trajectory enters high-margin regimes ($m_t >> T$), whereas a random control \texttt{randQwen} stays in low-margin states and grows slowly without saturating.
+    \item \textbf{Continuous instability requires closed-loop distributional feedback:} When the network feeds back its own expected embedding $e_t = \sum_v p_t(v)\Phi(v)$ at $T>0$, perturbations amplify by orders of magnitude, whereas matched replay and CRN controls do not. In trained models, this growth self-regulates and saturates once the trajectory enters high-margin regimes ($m_t >> T$), whereas a random control \texttt{randQwen} stays in low-margin states and grows slowly without saturating.
 % ZZZ consider adding at the end of item 3: "The random control also keeps a roughly constant growth rate instead of decaying as trained models saturate (Fig.~\ref{fig:loop-finitetime})---as if training turns an initially amplifying random map into a more stable one, even though trained blocks align directions more than random. Across depth, \texttt{randQwen}'s relative perturbation also drifts up slowly, while small trained models saturate and $14\mathrm{B}$ models decay (Fig.~\ref{fig:depth-relative-grid})."
 % ZZZ repetition: item 2 repeats the window formula and the threshold numbers from Results/Appendix. Consider shortening there to "...leaves each layer's window exactly as predicted, with zero error (Appendix~\ref{app:long_horizon})" and keeping formula and numbers only in the Appendix.
+\end{enumerate}
 
 Taken together, in the models and settings tested here, standard greedy generation behaves as a stable or weakly decaying non-autonomous system coupled to a sensitive discrete readout boundary~\cite{politi2010stable_chaos,du2026greedy_precision}, whereas continuous expected-embedding feedback turns the same architecture into an amplifying autonomous loop regulated by the logit margin $m_t$. % AAA fixed: "output confidence" was not defined; the margin $m_t$ is defined above.
 This distinction clarifies why reproducibility in deterministic inference hinges on near-tie logit margins and floating-point precision floors~\cite{he2025nondeterminism,du2026greedy_precision}, while also showing that continuous-embedding generation methods~\cite{zhang2025soft_thinking,shao2025calm} must account for feedback-driven instability at low margins.
