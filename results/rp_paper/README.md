@@ -8,8 +8,8 @@ This folder contains the quantitative recurrence analysis used in
 - `rqa_layer0_last_rr003.csv` — the paper table: layer 0 and last layer for
   674 trajectories, DET/LAM/TT at RR = 0.03.
 - `rqa_all_rr003.csv` — older layer-1 vs last-layer table (kept for reference).
-- `selected_rqa.csv` — RQA for the four candidate first/last pairs shown in
-  the paper figure/table.
+- `selected_rqa.csv` — older layer-1 candidate values, kept for reference
+  (not used in the paper).
 - `table_layer_pooled.csv`, `table_layer_by_mode.csv`,
   `table_layer_by_model.csv` — intermediate summaries.
 
@@ -17,7 +17,7 @@ This folder contains the quantitative recurrence analysis used in
 
 - Distance: cosine, `1 - cos(x, y)`.
 - Threshold: quantile chosen to give a fixed recurrence rate RR = 0.03.
-- Theiler window: 1 (main diagonal and immediate neighbours excluded).
+- Theiler window: 1 (main diagonal excluded).
 - RQA: DET, LAM, TT from `src/chaos_llm/rp/metrics.py`.
 
 RR = 0.03 was chosen because it lies in the stable, readable band
