@@ -408,11 +408,10 @@ The threshold is chosen by fixing the recurrence rate
 \mathrm{RR} = \frac{1}{N^2}\sum_{i,j=1}^{N} R_{i,j},
 \end{equation}
 rather than fixing $\epsilon$. At a fixed $\epsilon$, RR varies significantly between layers because the distance scale of the hidden states changes with depth; plots and metrics cannot be compared across layers. From $R$ we compute three standard recurrence-quantification quantities \cite{MARWAN2007237}. Determinism and laminarity are
-\begin{equation}
-\mathrm{DET}=\frac{\sum_{l\ge 2} l\,P(l)}{\sum_{l\ge 1} l\,P(l)},
-\qquad
-\mathrm{LAM}=\frac{\sum_{v\ge 2} v\,P(v)}{\sum_{v\ge 1} v\,P(v)},
-\end{equation}
+\begin{align}
+\mathrm{DET}&=\frac{\sum_{l\ge 2} l\,P(l)}{\sum_{l\ge 1} l\,P(l)},\\
+\mathrm{LAM}&=\frac{\sum_{v\ge 2} v\,P(v)}{\sum_{v\ge 1} v\,P(v)},
+\end{align}
 where $P(l)$ and $P(v)$ are the numbers of diagonal and vertical lines of length $l$ and $v$. Trapping time (TT) is the mean vertical-line length. Vertical lines mean that the trajectory remains in the same state for several steps, which is the signature of a repetition loop.
 
 \section{Results}

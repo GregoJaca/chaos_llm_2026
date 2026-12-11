@@ -5,9 +5,9 @@ This folder contains the quantitative recurrence analysis used in
 
 ## Files
 
-- `rqa_all_rr003.csv` — one row per (trajectory, layer): DET, LAM, TT, mean
-  diagonal length, entropy, N, epsilon. 674 paired trajectories (1,348 rows)
-  from `x11:/u0/grego/LLM/rp_extracted`.
+- `rqa_layer0_last_rr003.csv` — the paper table: layer 0 and last layer for
+  674 trajectories, DET/LAM/TT at RR = 0.03.
+- `rqa_all_rr003.csv` — older layer-1 vs last-layer table (kept for reference).
 - `selected_rqa.csv` — RQA for the four candidate first/last pairs shown in
   the paper figure/table.
 - `table_layer_pooled.csv`, `table_layer_by_mode.csv`,
