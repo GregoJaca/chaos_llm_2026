@@ -396,21 +396,18 @@ where $M > 0$ indicates net amplification relative to $t=1$ and $M \le 0$ indica
 
 \subsection{Recurrence Analysis}
 \label{subsec:recurrence_analysis_methods}
-% GGG aaaaaaaaaaaaaaaa
 
-To inspect the temporal structure of individual hidden-state trajectories $\{h_\ell(t)\}_{t=1}^{N_{\mathrm{gen}}}$, we construct recurrence matrices by thresholding pairwise cosine distances,
+To characterize the geometric and temporal structure of trajectories, we use recurrence analysis. Given a trajectory $\{\mathbf{x}_i\}_{i=1}^N$, we construct a recurrence matrix by thresholding the pairwise distance matrix,
 \begin{equation}
 R_{i,j}(\epsilon) = \Theta\!\left(\epsilon - d_{\mathrm{cos}}\big(h_\ell(i), h_\ell(j)\big)\right),
 \end{equation}
 where $d_{\mathrm{cos}}(\mathbf{x},\mathbf{y}) = 1 - (\mathbf{x}\cdot\mathbf{y})/(\|\mathbf{x}\|\|\mathbf{y}\|)$ and $\Theta$ is the Heaviside step function. A nonzero entry marks two generated steps with nearly parallel hidden states. Cosine distance is used because it is insensitive to the growth of the state norm with depth. A Theiler window of one step removes the main diagonal from all statistics.
 
-The threshold is chosen by fixing the recurrence rate (RR), the fraction of nonzero entries, rather than by fixing $\epsilon$ in absolute units. At a fixed $\epsilon$, RR varies by more than a factor of two between layers because the distance scale of the hidden states changes with depth; plots and metrics then cannot be compared across layers. We therefore set $\epsilon$ to the quantile that gives RR $=0.03$ for every trajectory. The layer contrast and the ranking of trajectories are unchanged for RR between $0.02$ and $0.10$; outside this range the plots become either too sparse to read or dominated by background points \cite{MARWAN_2011}.
-
-From $R$ we compute three standard recurrence-quantification quantities \cite{MARWAN2007237}. Determinism (DET) is the fraction of recurrent points that lie on diagonal lines of length at least two; such lines mean that the trajectory repeats a sequence of states. Laminarity (LAM) is the fraction that lie on vertical lines of length at least two, and the trapping time (TT) is their mean length. Vertical lines mean that the trajectory remains in the same state for several steps, which is the signature of a repetition loop. All three quantities are between zero and one, except TT, which is measured in steps.
+The threshold is chosen by fixing the recurrence rate (RR), rather than fixing $\epsilon$. At a fixed $\epsilon$, RR varies significantly between layers because the distance scale of the hidden states changes with depth; plots and metrics cannot be compared across layers.  From $R$ we compute three standard recurrence-quantification quantities \cite{MARWAN2007237}. Determinism (DET) is the fraction of recurrent points that lie on diagonal lines. Laminarity (LAM) is the fraction that lie on vertical lines. Trapping time (TT) is their mean length. Vertical lines mean that the trajectory remains in the same state for several steps, which is the signature of a repetition loop.
+% GGG add the math definition for each RR DET and LAM
 
 \section{Results}
 \label{sec:results}
-% CCC: Figures note: All 25 analysis_update figures used in the paper were regenerated as vector PDFs in figures/ (via analysis_update/build_paper_figures.py) with unified model/mode colors, canonical model ordering, larger typography, frameless legends, and reduced text clutter. The 6 thesis PNGs from plots_new/deepseek/ (mlp_jacobian_layers, mlp_mft_comparison, attn_jacobian_layers, perturb_scaling_r, mft_assumption1_diag, mft_assumption2_cv) have no raw data in this repo, so they were losslessly wrapped as PDFs in figures/; all RPs in figures_pdf/RP/ were left untouched.
 
 \subsection{Single-Block Jacobians and Linear Response}
 \label{subsec:layer_perturbations}
@@ -616,8 +613,6 @@ Figure~\ref{fig:loop-selfreg} shows why trained models saturate while \texttt{ra
 %\paragraph{Scale-dependent and lag-dependent growth rates.}
 %To complement the time-averaged scalar $M$, 
 
-
-
 Fig.~\ref{fig:loop-fsle} plots the finite-scale Lyapunov exponent $\log S / t_S$ which measures growth speed prior to saturation at threshold factor $S$. 
 \begin{figure}[H]
     \centering
@@ -629,46 +624,36 @@ Fig.~\ref{fig:loop-fsle} plots the finite-scale Lyapunov exponent $\log S / t_S$
 \subsection{Recurrence Plots}
 \label{subsec:rp_results}
 
-Recurrence plots show when a trajectory returns to a hidden state it has visited before. Figure~\ref{fig:rp_comparison_layers} compares the first and last layer of \texttt{DeepSeek-1.5B} at RR $=0.03$.
+Recurrence plots show when a trajectory returns to a hidden state it has visited before.
+At the first layer (Fig.~\ref{fig:rp_comparison_layers}a,c), recurrence is dominated by vertical and horizontal stripes, which correspond to repeated tokens. 
+%The state recurs mainly when the same token appears again, so the representation is still local and lexical. 
+In the last layers, a reasoning block can often be identified in the last-layer RP (b). % GGG
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures_pdf/RP/paper_selected/fig_first_last_2pairs.pdf}
-    \caption{First and last layer recurrence plots of \texttt{DeepSeek-1.5B} (cosine distance, RR $=0.03$, Theiler window $1$). The left column shows the first layer and the right column the last layer. (a,b) $N=1000$; (c,d) $N=1025$. Titles give DET, LAM and TT.}
+    \caption{First and last layer recurrence plots of \texttt{DeepSeek-1.5B} (cosine distance, RR $=0.03$, Theiler window $1$). Left: first layer. Right: column the last layer.}
     \label{fig:rp_comparison_layers}
 \end{figure}
 
-At the first layer (Fig.~\ref{fig:rp_comparison_layers}a,c), recurrence is dominated by vertical and horizontal stripes. The state recurs mainly when the same token appears again, so the representation is still local and lexical. At the last layer (Fig.~\ref{fig:rp_comparison_layers}b,d), the same trajectories develop diagonal segments and extended blocks. In (b), the block near steps $150$--$250$ coincides with an extended reasoning segment; no comparable block is visible in (a). The last-layer plot in (d) also develops diagonal segments and block structure. The recurrence quantification agrees: DET rises from $0.19$ to $0.34$ and from $0.24$ to $0.36$, and LAM from $0.05$ to $0.25$ and from $0.20$ to $0.23$. A higher DET means that the last-layer trajectory repeats extended sequences rather than individual tokens; a higher LAM means that it also remains in the same state for several consecutive steps. The other candidate is weaker but informative: the replay trajectory has DET $0.34\to0.38$ and diagonal segments in both layers.
-% GGG
-% CCC: exact sources: rp_selected_src/linguistics_syntax.npz (a,b) and pecs_interstellar_propulsion_review.npz (c,d); h_first/h_last; cosine distance; quantile threshold RR=0.03; Theiler w=1. Panel titles give DET/LAM/TT only; the caption deliberately omits prompt names. Exact values: (a) 0.191/0.049/2.06, (b) 0.338/0.250/2.40, (c) 0.239/0.195/2.11, (d) 0.363/0.233/2.41. Block in (b) checked against decoded text: tokens 150-250 are the repeated restatement. RQA generated by scripts/rp_paper_figures.py.
+At the last layer (Fig.~\ref{fig:rp_comparison_layers}b,d), the same trajectories have more diagonal segments and extended blocks, and DET and LAM increase. 
+We computed these quantities across models and generation modes. DET increases overall, but the increase is not uniform: it is strong in trained Transformers, absent or reversed in the \texttt{Mamba} and \texttt{randQwen} controls. The layer increase is therefore associated with training and with the Transformer architecture.
+% A higher DET means that the last-layer trajectory repeats extended sequences rather than individual tokens; a higher LAM means that it also remains in the same state for several consecutive steps.
 
-
-
-To test whether this layer difference is generic, we computed the same quantities for $674$ trajectories across models and generation modes. DET increases overall, but the increase is not uniform: it is strong in trained Transformers, absent or reversed in the \texttt{Mamba} and \texttt{randQwen} controls, and unchanged in the untrained \texttt{Pythia-410M} step-$0$ control (Table~\ref{tab:rp_groups}). The layer increase is therefore associated with training and with the Transformer architecture, not with any sequence of hidden states.
-% CCC: paragraph shortened per your note; full numbers and p-values are in tab_rp_groups.tex and in the CCC line below.
-% CCC: scripts/rp_broad_rqa.py + scripts/rp_make_tables.py; 674 paired trajectories, RR=0.03, cosine, Theiler=1. AR group = ar_greedy + free_run_ar + ar_pecs + ind (one reference trajectory per file; perturbed ensemble members are not counted separately). "Trained Transformer" = ds15, qwen25, qwen34, qwen35, phi, pythia410. Group sizes: trained 88, Mamba 19, randQwen 13. Wilcoxon p-values (DET): trained 1.5e-10, Mamba 0.10, randQwen 0.0034, Pythia step 0 0.22 (n=6; not shown in the table). LAM: trained +126.1% (p=1.6e-13), Mamba +85.0% (p=0.011), randQwen -27.4% (p=0.0024). TT: trained +33.0% (p=8.7e-11), Mamba +120.9% (p=0.0028), randQwen -22.8% (p=0.0017). PECs and independent sampling are AR variants and are merged into the AR group everywhere; CRN is a sampling control and is not used in these tables.
-
-\input{figures_pdf/RP/paper_selected/tab_rp_groups.tex}
-\input{figures_pdf/RP/paper_selected/tab_rp_groups_lam.tex}
-\input{figures_pdf/RP/paper_selected/tab_rp_groups_tt.tex}
 \input{figures_pdf/RP/paper_selected/tab_rp_groups_delta.tex}
 
 The layer increase also persists across generation modes (Table~\ref{tab:rp_modes}). Within trained Transformers, DET rises by $+26.2\%$ for autoregressive generation, $+18.7\%$ for teacher forcing, $+10.0\%$ for closed-loop generation, and $+13.8\%$ for replay. Teacher forcing and replay remove output feedback, so the layer difference is a property of the network representation at each depth rather than of the generation loop.
-% CCC: scripts/rp_make_tables.py; trained Transformers only; paired first/last within each mode. n: AR 88, teacher-forced 33, closed loop 263, replay 97. Wilcoxon p (DET): AR 1.5e-10, TF 5.1e-4, closed loop 4.6e-11, replay 1.6e-6. LAM/TT relative changes are in tab_rp_modes_delta.tex.
 
-\input{figures_pdf/RP/paper_selected/tab_rp_modes.tex}
 \input{figures_pdf/RP/paper_selected/tab_rp_modes_delta.tex}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures_pdf/RP/paper_selected/fig_last_layer_variety.pdf}
-    \caption{Last-layer recurrence plots at RR $=0.03$ for four trajectories. (a) \texttt{DeepSeek-1.5B} closed loop at $T=0.1$: DET $=0.38$, LAM $=0.22$, TT $=2.3$. (b) \texttt{Qwen3.5-2B} closed loop at $T=10^{-9}$: DET $=0.46$, LAM $=0.40$, TT $=2.5$. (c) \texttt{Mamba-130M} replay at $T=1.4$: DET $=0.97$, LAM $=0.96$, TT $=5.5$. (d) \texttt{randQwen} replay at $T=2.0$: DET $=1.00$, LAM $=0.99$, TT $=9.9$.}
+    \caption{Last-layer recurrence plots at RR $=0.03$ for four trajectories.}
     \label{fig:rp_interesting}
 \end{figure}
 
-Figure~\ref{fig:rp_interesting} shows the range of last-layer textures. In (a) and (b), a diagonal band is present but the block structure is weak to moderate, with LAM $0.22$ and $0.40$. In (c), extended blocks and long vertical runs appear; the high LAM and TT quantify the intervals in which the trajectory remains in the same state. In the \texttt{randQwen} control (d), the plot is essentially one thick diagonal band: successive states are similar, so DET and LAM are near one even though the trajectory does not return to distant states. High DET or LAM alone therefore does not indicate complex dynamics. We use recurrence plots as a descriptive diagnostic of temporal organization and repetition, not as standalone evidence of chaos; the perturbation experiments above provide the dynamical evidence.
-% CCC: exact sources: softloop_ds15_T0.1.npz (closed loop), softloop_qwen3_5__T1e-9.npz, softloop_mamba130__T1.4__replay.npz, softloop_randqwen__T2.0__replay.npz. RR=0.03, cosine, Theiler=1. NOTE: the user's note said RR=0.3; I used 0.03 because at 0.30 these loop examples saturate (DET>0.99, TT>40) and the plots become almost solid black. Alternate rr030 PDFs are in figures_pdf/RP/paper_selected/rr030/ if 0.30 was intended.
-% CCC: optional appendix table figures_pdf/RP/paper_selected/tab_rp_models_all.tex (AR-only, per model) is generated but not included in the main text, to keep the section short.
+Figure~\ref{fig:rp_interesting} shows the range of last-layer RPs. In (a) and (b), a diagonal band is present but the block structure is weak to moderate, with LAM $0.22$ and $0.40$. In (c), extended blocks and long vertical runs appear; the high LAM and TT quantify the intervals in which the trajectory remains in the same state. In the \texttt{randQwen} control (d), the plot is essentially one thick diagonal band: successive states are similar, so DET and LAM are near one even though the trajectory does not return to distant states. High DET or LAM alone therefore does not indicate complex dynamics. We use recurrence plots as a descriptive diagnostic of temporal organization and repetition, not as standalone evidence of chaos; the perturbation experiments above provide the dynamical evidence.
 
 \section{Conclusions and Discussion}
 \label{sec:conclusions}
