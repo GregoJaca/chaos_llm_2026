@@ -1,77 +1,91 @@
-# Simple loop-ratio fits (phase 2, `T=1`, last saved layer)
+# Exponential loop/replay fits (`T=1`, last saved layer)
 
-Quantity: \(L(t)=\log(a_{\rm closed}/a_{\rm replay})\), median over directions.
-One representative prompt per model. \(R^2\) is in log space. Fits have two
-parameters except the three genuinely sigmoidal curves (`DeepSeek-14B`,
-`Qwen3-14B`, `Phi-4`), which use the three-parameter Hill form.
-
-## Figures
-
-- `pack_loop_ratio_per_model_linlog.pdf` — raw medians, \(R^2\) bottom-right.
-- `pack_loop_ratio_per_model_linlog_smooth3.pdf` — 3-point moving average
-  (endpoints preserved), same forms refit to the smoothed median.
-- `pack_loop_ratio_per_model_linlog_savgol.pdf` — 5-point quadratic
-  Savitzky–Golay, same forms refit.
-- `pack_loop_loglog_ds15.pdf`, `pack_loop_loglog_randqwen.pdf` — 3000-token
-  runs; panel (b) legend enlarged.
-- `pack_loop_loglog_ds15_randqwen.pdf` — stacked combined figure; shared top
-  legend, no \(t\) label on the top row.
-- `pack_loop_ratio_universal_exp.pdf` — one 2-parameter law for all 12 models
-  (recommended single law).
-- `pack_loop_ratio_universal_hyperbolic.pdf` and
-  `pack_loop_ratio_universal_powsat.pdf` — the two runner-up single laws.
-
-## Per-model fits
-
-Numbers and parameters: `fit_table_simple.md`, `.tex`, `.csv`.
-
-Light smoothing helps the median curves. Mean per-model \(R^2\) over the 12
-models: raw \(0.864\), 3-point moving average \(0.915\), Savitzky–Golay
-\(0.897\). The moving average with preserved endpoints is the better simple
-choice; Savitzky–Golay is the standard alternative and is slightly worse here.
-
-## One law for everything
-
-The same 2-parameter exponential saturation is fitted to every model,
+Fitted quantity:
 
 \[
-L(t)=A\left(1-e^{-t/\tau}\right).
+L(t)=\ln\frac{a_{\rm closed}(t)}{a_{\rm replay}(t)},\qquad
+L(t)=L_\infty\left(1-e^{-t/\tau}\right).
 \]
 
-On the 3-point smoothed medians: mean \(R^2=0.848\) over all 12 models
-(median \(0.844\), worst \(0.758\)); excluding the four noisy curves
-(`Qwen2.5-3B`, `Qwen3.5-9B`, `Mamba-130m`, `Pythia-410m`), mean
-\(R^2=0.866\), median \(0.867\). This is the best aggregate 2-parameter law.
+Four PDFs, all with the same two-parameter law:
 
-The runner-up is the hyperbolic saturation
-\(L=A(t-1)/(\tau+t-1)\): mean \(0.845\), median \(0.830\) (clean: \(0.847\),
-\(0.803\)). It is statistically tied overall but fits `DeepSeek-1.5B` much
-better (\(0.950\) vs \(0.823\)). The saturating power law
-\(A(1-t^{-\beta})\) is the best special case for `DeepSeek-1.5B` (\(0.968\))
-but is poor on the sigmoidal 14B curves (mean \(0.695\) overall).
+- `pack_loop_ratio_universal_exp.pdf` — raw medians, fit to the raw median.
+- `pack_loop_ratio_universal_exp_smooth3.pdf` — endpoint-preserving
+  3-point moving average, fit to the smoothed median. This is the polished
+  version that matches the earlier approved look.
+- `pack_loop_loglog_ds15_randqwen.pdf` — 3000-token long-horizon runs, raw.
+- `pack_loop_loglog_ds15_randqwen_smooth3.pdf` — same, ratio curve smoothed
+  with the 3-point moving average before the fit. Panel (a) is unchanged.
 
-Use `fit_table_universal.md` / `.tex` / `.csv`. If the paper needs a single
-formula everywhere, use the exponential figure and the first universal table;
-if `DeepSeek-1.5B` must remain the showcase, the hyperbolic figure is the
-better compromise.
+Parameters and \(R^2\): `fit_table_exp.{md,tex,csv}`. The universal grid uses
+one representative prompt per model; `DeepSeek-1.5B` and `randQwen` use
+prompt 1, the same orbit as the long-horizon figure. All other prompts are
+unchanged.
 
-## Long-horizon fits (3000 tokens, 32 directions)
+## Fit quality
 
-- `DeepSeek-1.5B`: \(L=A(1-t^{-\beta})\) with \(A=6.01\) nats,
-  \(\beta=0.304\), \(R^2=0.77\) over 375 saved points. Replaces the old
-  exponential fit (\(A=5.3\), \(\tau=29\), \(R^2=0.60\)).
-- `randQwen`: \(L=A(1-e^{-t/\tau})\) with \(A=3.22\) nats,
-  \(\tau=1141\), \(R^2=0.99\).
+Universal grid (1600 tokens, 64 directions):
 
-Suggested caption change for the DeepSeek figure: replace
-\(\exp[L_\infty(1-e^{-t/\tau})]\) (\(L_\infty=5.3\), \(\tau=29\),
-\(R^2=0.60\)) by \(\exp[A(1-t^{-\beta})]\) (\(A=6.0\) nats,
-\(\beta=0.30\), \(R^2=0.77\)).
+- 3-point MA: mean \(R^2=0.852\), median \(0.867\), worst \(0.758\);
+  eight non-noisy models: mean \(0.872\), median \(0.873\).
+- Raw: mean \(R^2=0.784\).
+- `DeepSeek-1.5B` (prompt 1): \(L_\infty=5.41\), \(\tau=28.9\),
+  \(R^2=0.763\) raw; \(L_\infty=5.41\), \(\tau=30.6\), \(R^2=0.874\) MA3.
+- `randQwen` (prompt 1): \(L_\infty=2.74\), \(\tau=824\),
+  \(R^2=0.996\).
 
-## Files
+Long-horizon (3000 tokens, prompt 1, 32 matched directions):
 
-All PDFs and tables are in `analysis_loop_fit/out/`. The scripts are in
-`analysis_loop_fit/simple/` (`make_simple.py`, `make_universal.py`,
-`smoothing.py`); `python analysis_loop_fit/simple/make_simple.py` and
-`python analysis_loop_fit/simple/make_universal.py` reproduce the figures and
-tables.
+- `DeepSeek-1.5B`: raw \(L_\infty=5.30\), \(\tau=29.1\), \(R^2=0.600\);
+  MA3 \(L_\infty=5.30\), \(\tau=31.4\), \(R^2=0.768\).
+- `randQwen`: raw \(L_\infty=3.22\), \(\tau=1141\), \(R^2=0.992\);
+  MA3 essentially identical (\(R^2=0.992\)).
+
+## Why the old DeepSeek-1.5B panels looked different
+
+They used different data, not different arithmetic:
+
+- The old universal panel used **prompt 3**, the 1600-token phase-2 run
+  (64 directions), and plotted the **3-point moving average**.
+- The combined long-horizon panel used **prompt 1**, the 3000-token
+  `L3000` run (32 matched directions), and plotted the **raw** median.
+
+Prompt 3 has a much higher and faster ratio (about 560 at \(t=1593\) versus
+205 for prompt 1), so the curves genuinely differed. Both figures now use
+prompt 1 and the exponential law. On the overlap the medians agree closely
+(205 versus 206 at \(t=1593\)); the remaining mid-range difference is
+direction sampling (64 versus 32 directions) and the different run lengths.
+The MA3 fits are also consistent: \(L_\infty=5.41,\tau=30.6\) (universal)
+versus \(5.30,31.4\) (long horizon).
+
+One data inconsistency was also fixed in panel (a): the closed-loop median
+previously used all 64 loop directions while replay used only the 32
+directions that have matched replay pairs. Panel (a) now uses the same 32
+matched directions for both curves.
+
+## Caption for the combined figure
+
+Use this with `pack_loop_loglog_ds15_randqwen.pdf` (raw):
+
+```latex
+\caption{Closed loop vs.\ network-only replay at $T=1$ for
+\texttt{DeepSeek-1.5B} and \texttt{randQwen}. (a) Normalized response
+$\|\delta h_L(t)\|/\|\delta h_L(1)\|$ (median and IQR band).
+(b) Feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ with the
+exponential saturation fit $\exp[L_\infty(1-e^{-t/\tau})]$
+(DeepSeek-1.5B: $L_\infty = 5.3$ nats, $\tau = 29$ steps, $R^2 = 0.60$)
+(randQwen: $L_\infty = 3.2$ nats, $\tau = 1141$ steps, $R^2 = 0.99$).}
+```
+
+For `pack_loop_loglog_ds15_randqwen_smooth3.pdf`, change the DeepSeek-1.5B
+numbers to \(L_\infty=5.3\) nats, \(\tau=31\) steps, \(R^2=0.77\), and add
+``3-point moving average of the median ratio'' before the fit parameters.
+The randQwen numbers are unchanged. The raw DeepSeek numbers are the same as
+in the old caption because the old caption already described the exponential;
+the retired saturating power-law fit (\(A=6.0\), \(\beta=0.30\)) is gone.
+
+## Reproduce
+
+```bash
+python analysis_loop_fit/simple/make_final.py
+```

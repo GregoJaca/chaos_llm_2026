@@ -1,0 +1,25 @@
+\begin{table*}[t]
+\centering
+\footnotesize
+\caption{Exponential saturation law $L(t)=L_\infty(1-e^{-t/\tau})$ fitted to every model in log space. One representative prompt per model; parameters are from the endpoint-preserving 3-point moving average of the median loop/replay ratio. The last column gives the $R^2$ of the separate fit to the unsmoothed median.}
+\label{tab:loop-exp}
+\begin{tabular}{@{}l r r r r r@{}}
+\toprule
+model & prompt & $L_\infty$ & $\tau$ & $R^2_{\rm MA3}$ & $R^2_{\rm raw}$ \\
+\midrule
+DeepSeek-1.5B & 1 & 5.41 & 30.6 & 0.874 & 0.763 \\
+Qwen2.5-3B & 2 & 4.54 & 21.7 & 0.758 & 0.641 \\
+Qwen3-4B & 1 & 5.83 & 20.6 & 0.894 & 0.760 \\
+Qwen3.5-2B & 1 & 6.58 & 31.4 & 0.876 & 0.824 \\
+Phi-4-mini & 1 & 5.3 & 59.5 & 0.861 & 0.798 \\
+DeepSeek-14B & 1 & 5.95 & 199 & 0.802 & 0.778 \\
+Qwen3-14B & 5 & 5.61 & 168 & 0.872 & 0.850 \\
+Qwen3.5-9B & 5 & 4.39 & 106 & 0.878 & 0.810 \\
+Phi-4 & 1 & 5.87 & 172 & 0.799 & 0.760 \\
+Mamba-130m & 3 & 2.44 & 31.2 & 0.781 & 0.669 \\
+Pythia-410m & 3 & 9.93 & 2.27e+03 & 0.827 & 0.755 \\
+randQwen & 1 & 2.74 & 824 & 0.996 & 0.996 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
