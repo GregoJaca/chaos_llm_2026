@@ -83,6 +83,14 @@ FORMS = {
         lo=lambda t, y: [0, -1e5, 1e-2], hi=lambda t, y: [50, 1e5, 1e5],
         tex=r"A\,\frac{\sigma((t-t_0)/\tau)-\sigma((1-t_0)/\tau)}{1-\sigma((1-t_0)/\tau)}"),
 
+    # --- hyperbolic Hill with fixed exponent 1 (2 parameters)
+    "hill_fix1": dict(
+        names=["A", "tau"], n=2,
+        f=lambda p, t: p[0] * (t - 1) / (p[1] + (t - 1)),
+        p0=lambda t, y: [max(y[-1] * 1.1, .5), max(t[-1] / 5, 10)],
+        lo=lambda t, y: [0, 1e-3], hi=lambda t, y: [50, 1e6],
+        tex=r"A\,(t-1)/(\tau+t-1)"),
+
     # --- saturating power law (feedback gain decays as a power law)
     "powsat2": dict(
         names=["A", "beta"], n=2,

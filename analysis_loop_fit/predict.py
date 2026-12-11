@@ -38,7 +38,26 @@ def rise_decay(p, t):
     return p[0] + p[1] * (1 - np.exp(-t / p[2])) * np.exp(-t / p[3])
 
 
+def hill_fix1(p, t):
+    t = np.asarray(t, float)
+    return p[0] * (t - 1) / (p[1] + (t - 1))
+
+
+def power1(p, t):
+    t = np.asarray(t, float)
+    return p[0] * (t - 1) ** p[1]
+
+
+def exp0(p, t):
+    return p[0] * (1 - np.exp(-np.asarray(t, float) / p[1]))
+
+
+def log1(p, t):
+    return p[0] * np.log1p((np.asarray(t, float) - 1) / p[1])
+
+
 def pred(name, p, t):
     return {"powsat2": powsat2, "hill1": hill1, "hill_creep": hill_creep,
             "hill2": hill2, "hill2b": hill2b, "hill2_fix20": hill2_fix20,
-            "rise_decay": rise_decay}[name](p, t)
+            "rise_decay": rise_decay, "hill_fix1": hill_fix1,
+            "power1": power1, "exp0": exp0, "log1": log1}[name](p, t)

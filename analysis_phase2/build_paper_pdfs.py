@@ -329,7 +329,7 @@ def build_loop_loglog(D, tag, display, fname):
     ax.set_xlabel(r"$t$")
     ax.set_ylabel(r"$a_{\mathrm{closed}}(t) / a_{\mathrm{replay}}(t)$")
     ax.set_title("(b)", loc="left")
-    ax.legend(loc="lower right")
+    ax.legend(loc="lower right", fontsize=16.5)
     ax.grid(True, which="both", alpha=0.25)
     fig.tight_layout(w_pad=2.0)
     save_pub(fig, fname)
