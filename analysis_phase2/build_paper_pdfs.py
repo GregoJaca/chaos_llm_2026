@@ -793,8 +793,16 @@ def write_long_horizon_table(D):
         ar_p, ar_t = divmed("ar")
         lp_p, lp_t = divmed("loop")
         rp_p, _ = divmed("replay_ar")
-        tfA, _ = layer_curve(D, tag, "tf")
-        a1600 = float(tfA[-1, -1]) if tfA is not None else float("nan")
+        # Normalized TF end response a_L(1600)/a_L(1) from stored a_med
+        # bands (raw ||dh_L(1600)|| is not comparable across models: r spans
+        # 0.005--6; that mixed-unit column made Mamba (r=6) look like an
+        # outlier at 6.09 while its normalized response decays to 0.21).
+        _ms = [m for m in D.runs(model=tag, prompt=1, kind="tf", temp=1.0,
+                                 mult=1, long=0)
+               if D.arr(m, "a_med") is not None]
+        a1600 = (float(np.median([float(np.asarray(D.arr(m, "a_med"))[-1])
+                                  for m in _ms]))
+                 if _ms else float("nan"))
         rows.append((name, r, ar_p, ar_t, lp_p, lp_t, rp_p, a1600))
         print(f"{name:16s} r={r:g} AR {ar_p:.0f}%@{ar_t:.0f} LOOP {lp_p:.0f}%@{lp_t:.0f} "
               f"REPLAY {rp_p:.0f}% TFa={a1600:.2f}")
@@ -802,7 +810,7 @@ def write_long_horizon_table(D):
              r"\toprule",
              r" & & \multicolumn{2}{c}{independent AR} & \multicolumn{2}{c}{closed loop} & replay & teacher forced \\",
              r"\cmidrule(lr){3-4}\cmidrule(lr){5-6}",
-             r"model & $r$ & div.\ (\%) & median $t$ & div.\ (\%) & median $t$ & div.\ (\%) & $a(1600)$ \\",
+             r"model & $r$ & div.\ (\%) & median $t$ & div.\ (\%) & median $t$ & div.\ (\%) & $a(1600)/a(1)$ \\",
              r"\midrule"]
     for (name, r, ar_p, ar_t, lp_p, lp_t, rp_p, a1600) in rows:
         lines.append(f"{name} & {r:g} & {ar_p:.0f} & {ar_t:.0f} & {lp_p:.0f} & {lp_t:.0f} & {rp_p:.0f} & {a1600:.2f} \\\\")
