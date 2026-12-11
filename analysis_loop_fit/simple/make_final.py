@@ -214,7 +214,6 @@ def plot_combined(variant):
             ax.plot(tr, v["med"], color=st["color"],
                     ls="-" if key == "loop" else "--", lw=1.7)
         ax.axhline(1.0, color="k", ls=":", lw=0.9)
-        ax.set_xscale("log")
         ax.set_yscale("log")
         B.plain_log_y(ax)
         if bottom:
@@ -231,7 +230,6 @@ def plot_combined(variant):
         ax.plot(tt, np.exp(pred("exp0", np.asarray(r["p"]), tt)),
                 "k--", lw=1.5, label=rf"fit, $R^2={r['r2']:.2f}$")
         ax.axhline(1.0, color="k", ls=":", lw=0.9)
-        ax.set_xscale("log")
         ax.set_yscale("log")
         B.plain_log_y(ax)
         if bottom:
