@@ -116,7 +116,7 @@
 \date{\today}
 
 \begin{abstract}
-Large Language Models (LLMs) operate as high-dimensional nonlinear systems during inference, yet whether their internal dynamics exhibit genuine chaos or discrete threshold sensitivity remains unclear. In this work, we analyze perturbation propagation in LLMs across layers and generated tokens using tools from nonlinear dynamics and exact Jacobian measurements, comparing trained Transformers against a state-space model without attention (\texttt{Mamba-130m}) and a randomly initialized Transformer (\texttt{randQwen}). Under standard greedy autoregressive decoding, small perturbations to the prompt embedding stay small for many tokens before causing sudden trajectory divergence once a different token is selected. By isolating the network with teacher-forced controls, we show that the network itself does not amplify perturbations exponentially over time; instead, perturbations decay or plateau, and their lifetime under sliding-window attention follows an exact layer-by-layer formula. Greedy divergence is governed by a discrete decision-boundary crossing at small top-two logit margins, and a single teacher-forced pass predicts whether and at which token a greedy run will diverge. Across network depth, individual attention and feed-forward blocks have spectral norms exceeding unity, but consecutive amplification directions rotate by $78^\circ\text{--}87^\circ$ and hidden-state norms grow rapidly, keeping the relative perturbation bounded or decaying. Continuous perturbation amplification does appear when we close the feedback loop using probability-weighted expected embeddings instead of discrete tokens: perturbations grow by orders of magnitude before saturating once the trajectory enters high-margin repetitive regimes, whereas network-only replay and shared-token sampling controls remain stable. Finally, recurrence plots capture how hidden-state geometry organizes across depth and reveal structural transitions such as reasoning segments and repetition loops.
+Large Language Models (LLMs) operate as high-dimensional nonlinear systems during inference, yet whether their internal dynamics exhibit genuine chaos or discrete threshold sensitivity remains unclear. In this work, we analyze perturbation propagation in LLMs across layers and generated tokens using tools from nonlinear dynamics and exact Jacobian measurements, comparing trained Transformers against a state-space model without attention (\texttt{Mamba-130m}) and a randomly initialized Transformer (\texttt{randQwen}). Under standard greedy autoregressive decoding, small perturbations to the prompt embedding stay small for many tokens before causing sudden trajectory divergence once a different token is selected. By isolating the network with teacher-forced controls, we show that the network itself does not amplify perturbations exponentially over time; instead, perturbations decay or plateau, and their lifetime under sliding-window attention follows an exact layer-by-layer formula. Greedy divergence is governed by a discrete decision-boundary crossing at small top-two logit margins, and a single teacher-forced pass predicts whether and at which token a greedy run will diverge. Across network depth, individual attention and feed-forward blocks have spectral norms exceeding unity, but consecutive amplification directions typically rotate by large angles (median $78^\circ\text{--}87^\circ$) and hidden-state norms grow rapidly, keeping the relative perturbation bounded or decaying. Continuous perturbation amplification does appear when we close the feedback loop using probability-weighted expected embeddings instead of discrete tokens: perturbations grow by orders of magnitude before saturating once the trajectory enters high-margin repetitive regimes, whereas network-only replay and shared-token sampling controls remain stable. Finally, recurrence plots capture how hidden-state geometry organizes across depth and reveal structural transitions such as reasoning segments and repetition loops.
 \end{abstract}
 
 \maketitle
@@ -129,13 +129,15 @@ From the standpoint of nonlinear dynamics, an LLM forward pass defines a discret
 
 Because of these differences, observing that two nearby greedy trajectories diverge does not by itself prove deterministic chaos in the dynamical-systems sense. Divergence could arise from continuous exponential amplification inside the network, or simply from a small, non-amplifying perturbation crossing a discrete token-selection boundary. Similarly, finding that individual Transformer blocks have local Jacobian norms above unity does not guarantee that perturbations grow across the full depth or over long generation horizons.
 % GGG im not sure I love that it mentions the results already, I might edit later.
+% ZZZ optional: trim the paragraph above to mechanisms only (continuous amplification vs discrete threshold crossing); the findings are already listed in the contributions below.
 
 In this work, we test these mechanisms directly by separating network propagation, discrete token selection, and continuous feedback across ten trained Transformer LLMs, a state-space model without attention (\texttt{Mamba-130m}), and a randomly initialized Transformer (\texttt{randQwen}). Our main contributions are:
 \begin{enumerate}
-    \item \textbf{Single-block vs.\ multi-layer propagation:} Operator Jacobians show that self-attention and feed-forward blocks locally stretch perturbations while normalization removes the radial component. Consecutive singular directions rotate by $78^\circ\text{--}87^\circ$, more aligned than in a random control. The hidden-state norm grows substantially, so the relative perturbation generally remains controlled and decreases across layers. 
+    \item \textbf{Single-block vs.\ multi-layer propagation:} Operator Jacobians show that self-attention and feed-forward blocks locally stretch perturbations while normalization removes the radial component. Consecutive singular directions rotate by large angles (median $78^\circ\text{--}87^\circ$; Fig.~\ref{fig:rotation}), though somewhat more aligned than in a random control. The hidden-state norm grows substantially, so the relative perturbation generally remains controlled and decreases across layers. 
     \item \textbf{Autoregressive divergence vs.\ teacher forcing:} Using teacher forcing to eliminate discrete token sampling shows that the Transformer forward map does not amplify prompt perturbations exponentially over generated tokens. Under sliding-window attention, the step at which each layer stops attending to a prompt perturbation follows a deterministic formula.
     \item \textbf{Logit-margin thresholds:} In greedy decoding, divergence occurs when a linear perturbation crosses a small top-two logit margin ($m_t$). A signed local threshold measured from a single teacher-forced pass predicts whether and at which token a greedy run diverges.
-    \item \textbf{Closed-loop distributional feedback:} When the model feeds back its own probability-weighted expected embedding at temperature $T$ instead of discrete tokens, the resulting autonomous system amplifies perturbations by orders of magnitude before saturating in high-margin regimes, whereas matched network-only replay and shared-token sampling controls stay bounded. % GGG high-margin regimes is not clearly defined. delete?
+    \item \textbf{Closed-loop distributional feedback:} When the model feeds back its own probability-weighted expected embedding at temperature $T$ instead of discrete tokens, the resulting autonomous system amplifies perturbations by orders of magnitude before saturating once the margin is large ($m_t > T$), whereas matched network-only replay and shared-token sampling controls stay bounded. % GGG high-margin regimes is not clearly defined. delete?
+% ZZZ add a fifth item for recurrence plots: \item \textbf{Recurrence structure:} Recurrence plots show how hidden-state geometry is organized across depth, from token repetition in early layers to extended blocks and reasoning segments in later layers (Sec.~\ref{subsec:rp_results}).
 
     % GGG some comment about RP or others
 \end{enumerate}
@@ -153,7 +155,7 @@ Evolution Rule & Autoregressive forward pass (horizontal) or single Transformer 
 Autonomous vs.\ Non-autonomous & Closed loop feeding back expected embeddings (autonomous) vs.\ teacher forcing or greedy vocabulary lookup introducing unperturbed embeddings at each step (non-autonomous in prompt perturbations) \\
 Nonlinear Coupling & Self-attention mechanism across the context window \\
 Local Stretching & Attention and MLP layers ($\sigma_{\max} > 1$ locally) \\
-Confinement / Folding & RMSNorm radial projection, layer-to-layer singular-vector rotation, high-margin saturation ($m_t/T > 1$), and sliding-window truncation \\
+Confinement / Folding & Normalization radial projection, layer-to-layer singular-vector rotation, high-margin saturation ($m_t/T > 1$), and sliding-window truncation \\
 Decision Boundary & Top-two logit margin $m_t = z_t^{(1)} - z_t^{(2)}$ (top token changes when $m'_t \le 0$) \\
 Initial Condition & Input prompt embedding tensor $E \in \mathbb{R}^{P \times d}$ \\
 Measurement Uncertainty & Floating-point precision floor (FP32 / FP16) \\ \bottomrule
@@ -192,6 +194,7 @@ Dynamical systems tools have also been used to interpret neural computations. Su
 \paragraph{Scope of the Present Work.}
 While prior studies have identified individual dynamical signatures in Transformers and generative models, a unified chaos-theoretic analysis of LLMs remains limited. The present work complements existing approaches by systematically analyzing hidden-state trajectories using multiple diagnostics from nonlinear dynamics, enabling a cohesive characterization of perturbation propagation and feedback in large language models. \orange{Crucially, we connect the two traditions surveyed above explicitly: alongside trajectory-level diagnostics and controlled generation modes, we derive and numerically measure the exact Jacobians of each architectural sub-block, self-attention, the feed-forward network, normalization, and the residual connection, in trained autoregressive LLMs.}
 % GGG rewrite
+% ZZZ new_text for the Scope paragraph above: "Prior studies examine parts of this picture separately---single-block Jacobians, greedy flips at small logit margins, or recurrence structure. We study them in one controlled setup, measuring each block's Jacobian in trained LLMs (Sec.~\ref{subsec:computational_jacobian}) alongside trajectory diagnostics, so local stretching, discrete readout, and feedback are not conflated."
 
 \section{Preliminaries}
 \label{sec:preliminaries}
@@ -201,11 +204,11 @@ This section introduces the dynamical-systems concepts and Transformer notation 
 \subsection{Nonlinear Dynamics and Sensitivity}
 \label{subsec:nonlinear_dynamics}
 
-A \textbf{dynamical system} describes the evolution of a state vector $\mathbf{x}(t)$ in a \textbf{phase space} according to a deterministic rule. In discrete time, the evolution is given by an iterated map,
+A dynamical system describes the evolution of a state vector $\mathbf{x}(t)$ in a phase space according to a deterministic rule. In discrete time, the evolution is given by an iterated map,
 \begin{equation}
 \mathbf{x}_{t+1} = \mathbf{f}(\mathbf{x}_t).
 \end{equation}
-If the rule depends explicitly on the step index $t$ or on an external driving sequence, the system is \textbf{non-autonomous}, $\mathbf{x}_{t+1} = \mathbf{f}_t(\mathbf{x}_t)$.
+If the rule depends explicitly on the step index $t$ or on an external driving sequence, the system is non-autonomous, $\mathbf{x}_{t+1} = \mathbf{f}_t(\mathbf{x}_t)$.
 
 A standard diagnostic for sensitivity to initial conditions is the growth of the separation $\boldsymbol{\delta}(t)$ between two trajectories starting from nearby states $\mathbf{x}(0)$ and $\mathbf{x}(0) + \boldsymbol{\delta}(0)$. In a chaotic system, small perturbations grow exponentially in the pre-saturation regime,
 \begin{equation}
@@ -213,7 +216,7 @@ A standard diagnostic for sensitivity to initial conditions is the growth of the
 \end{equation}
 with a positive maximal Lyapunov exponent $\lambda > 0$. However, transient positive growth can also occur in non-chaotic systems (for instance, due to non-normal operators~\cite{trefethen2005pseudospectra} or discontinuous thresholds~\cite{politi2010stable_chaos}), so sustained amplification must be distinguished from finite-time or threshold-induced jumps.
 
-To examine geometric structure in a single trajectory $\{\mathbf{x}_t\}_{t \ge 1}$, we use \textbf{recurrence plots}~\cite{MARWAN2007237}, which display the pairs of time indices $(i, j)$ at which the trajectory revisits a neighborhood in phase space. As illustrated in Fig.~\ref{fig:rp_examples}, periodic motion produces long parallel diagonal lines, white noise produces isolated random points, Brownian motion shows broad patches, and chaotic systems such as the Lorenz attractor~\cite{DeterministicNonperiodicFlow} exhibit short diagonal segments mixed with more complex blocks.
+To examine geometric structure in a single trajectory $\{\mathbf{x}_t\}_{t \ge 1}$, we use recurrence plots~\cite{MARWAN2007237}, which display the pairs of time indices $(i, j)$ at which the trajectory revisits a neighborhood in phase space. As illustrated in Fig.~\ref{fig:rp_examples}, periodic motion produces long parallel diagonal lines, white noise produces isolated random points, Brownian motion shows broad patches, and chaotic systems such as the Lorenz attractor~\cite{DeterministicNonperiodicFlow} exhibit short diagonal segments mixed with more complex blocks.
 
 \begin{figure}[H]
     \centering
@@ -250,23 +253,23 @@ To examine geometric structure in a single trajectory $\{\mathbf{x}_t\}_{t \ge 1
 \subsection{Transformer Inference and Logit Margins}
 \label{subsec:llms_dynamics}
 
-Let $\mathcal{V} = \{1,\dots,V\}$ be the model vocabulary and $\Phi : \mathcal{V} \to \mathbb{R}^d$ be the learned token embedding map, where $d$ is the hidden dimension. Given a prompt of length $P$ with token indices $(v_1,\dots,v_P)$, the initial layer-0 embedding matrix is $E \in \mathbb{R}^{P \times d}$ with $p$-th row $\Phi(v_p)$. The model processes sequences through $L$ Transformer blocks indexed by $\ell = 1,\dots,L$ (with $\ell=0$ denoting the input embeddings). Each block applies pre-normalization (RMSNorm~\cite{zhang2019rmsnorm}), multi-head causal self-attention (possibly restricted to a sliding window of $W$ tokens~\cite{beltagy2020longformer,jiang2023mistral7b}), a feed-forward MLP block (SwiGLU~\cite{shazeer2020glu} in the Qwen/DeepSeek families), and residual connections. We write $h_\ell(t) \in \mathbb{R}^d$ for the hidden state of generated token step $t$ ($t = 1, 2, \dots$) at layer $\ell$.
+Let $\mathcal{V} = \{1,\dots,V\}$ be the model vocabulary and $\Phi : \mathcal{V} \to \mathbb{R}^d$ be the learned token embedding map, where $d$ is the hidden dimension. Given a prompt of length $P$ with token indices $(v_1,\dots,v_P)$, the initial layer-0 embedding matrix is $E \in \mathbb{R}^{P \times d}$ with $p$-th row $\Phi(v_p)$. The model processes sequences through $L$ Transformer blocks indexed by $\ell = 1,\dots,L$ (with $\ell=0$ denoting the input embeddings). Each block applies pre-normalization, multi-head causal self-attention (possibly restricted to a sliding window of $W$ tokens~\cite{beltagy2020longformer,jiang2023mistral7b}), a feed-forward MLP block (SwiGLU~\cite{shazeer2020glu} in the Qwen/DeepSeek families), and residual connections. We write $h_\ell(t) \in \mathbb{R}^d$ for the hidden state of generated token step $t$ ($t = 1, 2, \dots$) at layer $\ell$.
 
 Two trajectory views arise naturally:
 \begin{itemize}
-    \item A \textbf{horizontal trajectory} $\{h_\ell(t)\}_{t \ge 1}$ tracks the hidden state at a fixed layer $\ell$ across generated tokens $t$.
-    \item A \textbf{vertical trajectory} $\{h_\ell(t)\}_{\ell=0}^L$ tracks a single token's representation across layers $\ell$ within one forward pass. Because each layer has distinct weights, the vertical map is non-autonomous in $\ell$.
+    \item A horizontal trajectory $\{h_\ell(t)\}_{t \ge 1}$ tracks the hidden state at a fixed layer $\ell$ across generated tokens $t$.
+    \item A vertical trajectory $\{h_\ell(t)\}_{\ell=0}^L$ tracks a single token's representation across layers $\ell$ within one forward pass. Because each layer has distinct weights, the vertical map is non-autonomous in $\ell$.
 \end{itemize}
 
 At generated step $t$, the unembedding head $W_U \in \mathbb{R}^{V \times d}$ maps the last-layer hidden state to vocabulary logits,
 \begin{equation}
 z_t = W_U\,\mathrm{norm}(h_L(t)) \in \mathbb{R}^V.
 \end{equation}
-Let $z_t^{(1)} \ge z_t^{(2)}$ be the two largest logits at step $t$. Their difference is the \textbf{top-two logit margin},
+Let $z_t^{(1)} \ge z_t^{(2)}$ be the two largest logits at step $t$. Their difference is the top-two logit margin,
 \begin{equation}
 m_t = z_t^{(1)} - z_t^{(2)} \ge 0,
 \end{equation}
-measured in nats. Under greedy decoding ($T=0$), the model selects the argmax token $v_t = \arg\max_v z_t(v)$ and feeds its vocabulary vector $\Phi(v_t)$ back as the layer-0 input for step $t+1$. Under temperature-$T$ sampling, the next-token distribution is $p_t = \mathrm{softmax}(z_t / T)$.
+measured in nats (log-probability units). Under greedy decoding ($T=0$), the model selects the argmax token $v_t = \arg\max_v z_t(v)$ and feeds its vocabulary vector $\Phi(v_t)$ back as the layer-0 input for step $t+1$. Under temperature-$T$ sampling, the next-token distribution is $p_t = \mathrm{softmax}(z_t / T)$.
 % CCC: Intuition on logit margins (m_t):
 % Think of logits z_t as raw scores (in log-probability units, i.e., nats) assigned to every token in the vocabulary before softmax.
 % Under greedy decoding, the model simply picks the token with the highest score z_t^(1). The margin m_t = z_t^(1) - z_t^(2) is the gap between the winning token and the runner-up.
@@ -277,7 +280,7 @@ measured in nats. Under greedy decoding ($T=0$), the model selects the argmax to
 \label{subsec:init_conditions}
 
 % All vector and tensor norms $\|\cdot\|$ in this work are Euclidean ($L_2$) norms. GGG
-To probe sensitivity in a controlled way, we perturb the initial prompt embedding matrix $E \in \mathbb{R}^{P \times d}$ while keeping the model weights and decoding rule fixed:
+All norms below are Euclidean. To probe sensitivity in a controlled way, we perturb the initial prompt embedding matrix $E \in \mathbb{R}^{P \times d}$ while keeping the model weights and decoding rule fixed:
 \begin{equation}
 E^{(k)} = E + r\,u^{(k)}, \qquad \|u^{(k)}\|_2 = 1,
 \end{equation}
@@ -304,7 +307,7 @@ Our primary trajectory and Jacobian analyses focus on \texttt{DeepSeek-R1-Distil
 \end{itemize}
 % CCC: Core DeepSeek-1.5B, small-model A1/longloop/control runs, and Qwen3.5-9B A1 were run in FP32, whereas some large-model (14B) and older summary runs (e.g., Qwen3-4B/Phi-4-mini in pack_time_all_models, and the 14B/9B softloop runs) ran in fp16/bf16 due to GPU memory limits. In fp16/bf16, small perturbations hit a rounding floor around 1e-3, so absolute magnitudes at tiny r are floor-limited, whereas discrete token changes and large closed-loop amplification remain valid.
 
-To avoid cross-batch reduction noise, every experiment processes a batch of $1 + K$ parallel trajectories with identical weights and prompt: trajectory $0$ is the unperturbed reference ($r=0$), and trajectories $1,\dots,K$ receive independent perturbations of radius $r$. In the single-block Jacobian, finite-size layer scaling, and threshold experiments, $K$ directions are drawn either as orthogonal sparse-simplex unit vectors on the flattened prompt tensor $E \in \mathbb{R}^{P \times d}$ or as dense Gaussian unit vectors of total norm $r$, using fixed-length generation. %%% GGG simplify this a bit
+To avoid cross-batch reduction noise, every experiment processes a batch of $1 + K$ parallel trajectories with identical weights and prompt: trajectory $0$ is the unperturbed reference ($r=0$), and trajectories $1,\dots,K$ receive independent perturbations of radius $r$. Directions are unit vectors on the flattened prompt $E$: dense Gaussian vectors in most runs and orthogonal sparse-simplex vectors in the single-block Jacobian and threshold runs, with fixed generation length. %%% GGG simplify this a bit
 Unless a sliding-window experiment specifies a window size $W$, we use the full attention window.
 
 \subsection{Generation and Feedback Controls}
@@ -312,13 +315,13 @@ Unless a sliding-window experiment specifies a window size $W$, we use the full 
 
 To separate network propagation from discrete token sampling and feedback, we compare four main generation modes (plus a fifth sampling control) that differ solely in what layer-0 embedding is fed at each generated step $t$:
 \begin{enumerate}
-    \item \textbf{Greedy autoregressive (AR):} Each trajectory independently feeds the vocabulary embedding $\Phi(v_t^{(k)})$ of its own argmax token $v_t^{(k)} = \arg\max_v z_t^{(k)}(v)$. It is autoregressive generation with temperature 0.
+    \item \textbf{Greedy autoregressive (AR):} Each trajectory independently feeds the vocabulary embedding $\Phi(v_t^{(k)})$ of its own argmax token $v_t^{(k)} = \arg\max_v z_t^{(k)}(v)$.
     \item \textbf{Teacher-forced (TF):} Every trajectory receives the fixed token embeddings from the unperturbed greedy reference trajectory. Because all trajectories see the same input tokens, token divergence is eliminated, isolating how the network propagates the prompt perturbation across tokens and layers.
-    \item \textbf{Closed loop:} Each trajectory computes its next-token probability distribution $p_t^{(k)} = \mathrm{softmax}(z_t^{(k)} / T)$, with (temperature $T > 0$), and feeds back its own probability-weighted \textbf{expected embedding}~\cite{zhang2025soft_thinking,shao2025calm,jones2026chaosbifurcationscontinuouslanguagemodel},
+    \item \textbf{Closed loop:} Each trajectory computes its next-token probability distribution $p_t^{(k)} = \mathrm{softmax}(z_t^{(k)} / T)$, with temperature $T > 0$, and feeds back its own probability-weighted expected embedding~\cite{zhang2025soft_thinking,shao2025calm,jones2026chaosbifurcationscontinuouslanguagemodel},
     \begin{equation}
         e_t^{(k)} = \sum_{v=1}^V p_t^{(k)}(v)\,\Phi(v).
     \end{equation}
-    This removes discrete token sampling and makes the system continuous and autonomous in the feedback path; as $T \to 0$, $e_t^{(k)} \to \Phi(v_t^{(k)})$, recovering greedy decoding.
+    This removes discrete token sampling and makes the system continuous and autonomous in the feedback path; as $T \to 0$, $e_t^{(k)} \to \Phi(v_t^{(k)})$, recovering greedy decoding. All closed-loop runs below use $T=1$ unless stated otherwise.
     \item \textbf{Network-only replay (control):} Every perturbed trajectory feeds the pre-recorded expected embedding $e_t^{(0)}$ of the unperturbed reference trajectory from the matched closed-loop run. This preserves the exact sequence of expected embeddings seen by the reference trajectory while removing feedback of the perturbation.
 % we have nice controls our goal is to explain as clearly as possible 
     \item \textbf{Common random numbers (CRN, sampling control)~\cite{glasserman1992crn}:} One hard token $v_t^*$ is sampled from the reference distribution $p_t^{(0)}$ at temperature $T$, and its embedding $\Phi(v_t^*)$ is fed to every trajectory. This controls for stochastic token sampling while removing feedback.
@@ -334,7 +337,7 @@ To identify which architectural components stretch or contract perturbations, we
 
 \subsubsection{Local Token-Wise Operators}
 \label{sssec:methods_jacobian_local}
-For token-wise operators (the MLP and RMSNorm blocks), the local Jacobian $\mathbf{J}(\mathbf{x}) = \partial \mathbf{f}(\mathbf{x})/\partial \mathbf{x} \in \mathbb{R}^{d \times d}$ acts independently on each token and is computed exactly via vectorized reverse-mode automatic differentiation,
+For token-wise operators (the MLP and normalization blocks), the local Jacobian $\mathbf{J}(\mathbf{x}) = \partial \mathbf{f}(\mathbf{x})/\partial \mathbf{x} \in \mathbb{R}^{d \times d}$ acts independently on each token and is computed exactly via vectorized reverse-mode automatic differentiation,
 \begin{equation}
 \mathbf{J}_{\text{chunk}}(\mathbf{x}) = \texttt{vmap}(\texttt{jacrev}(f))(\mathbf{x}).
 \end{equation}
@@ -359,7 +362,7 @@ To test whether local expansion compounds across layers, we also evaluate the fu
 \subsection{Logit-Margin Thresholds}
 \label{subsec:methods_thresholds}
 
-Under greedy decoding, a perturbation changes the selected token at step $t$ when the perturbed top-two margin drops to zero or below. Let $\delta m_t(u) = m_t(u) - m_t$ denote the signed change in the margin between the baseline top-1 and top-2 logits induced by a teacher-forced prompt perturbation of norm $r$ along direction $u$. A token change requires $\delta m_t(u) \le -m_t$. In the linear-response regime, the smallest radius at which direction $u$ closes the margin at step $t$ is the \textbf{signed local threshold}
+Under greedy decoding, a perturbation changes the selected token at step $t$ when the perturbed top-two margin drops to zero or below. Let $\delta m_t(u) = m_t(u) - m_t$ denote the signed change in the margin between the baseline top-1 and top-2 logits induced by a teacher-forced prompt perturbation of norm $r$ along direction $u$. A token change requires $\delta m_t(u) \le -m_t$. In the linear-response regime, the smallest radius at which direction $u$ closes the margin at step $t$ is the signed local threshold
 \begin{equation}
 r_c^-(t, u) =
 \begin{cases}
@@ -384,7 +387,7 @@ T_{\mathrm{pred}}(r, u) = \min\{t : r \ge r_c^-(t, u)\}.
 \subsection{Amplification Metrics}
 \label{subsec:methods_amplifications}
 
-To summarize amplification over a trajectory of $N_{\mathrm{gen}}$ generated steps in closed-loop and control modes, we use the scalar metric \textbf{mean log amplification},
+To summarize amplification over a trajectory of $N_{\mathrm{gen}}$ generated steps in closed-loop and control modes, we use the scalar metric mean log amplification,
 \begin{equation}
 M = \langle \log a_t \rangle_t = \frac{1}{N_{\mathrm{gen}}}\sum_{t=1}^{N_{\mathrm{gen}}} \log a_t,\end{equation}
 where $M > 0$ indicates net amplification relative to $t=1$ and $M \le 0$ indicates boundedness or decay. Finite-scale Lyapunov exponent $\log S / t_S$~\cite{aurell1997predictability}, where $S > 1$ is an amplification threshold and $t_S = \min\{t : a_t \ge S\}$ is the first step at which the response reaches $S$ times its $t=1$ value. 
@@ -400,7 +403,7 @@ R_{i,j}(\epsilon) = \Theta\!\left(\epsilon - d_{\mathrm{cos}}\big(h_\ell(i), h_\
 \end{equation}
 where $d_{\mathrm{cos}}(\mathbf{x},\mathbf{y}) = 1 - (\mathbf{x}\cdot\mathbf{y})/(\|\mathbf{x}\|\|\mathbf{y}\|)$ and $\Theta$ is the Heaviside step function. A nonzero entry marks two generated steps with nearly parallel hidden states. Cosine distance is used because it is insensitive to the growth of the state norm with depth. A Theiler window of one step removes the main diagonal from all statistics.
 
-The threshold is chosen by fixing the recurrence rate (RR), rather than fixing $\epsilon$. At a fixed $\epsilon$, RR varies significantly between layers because the distance scale of the hidden states changes with depth; plots and metrics cannot be compared across layers.  From $R$ we compute three standard recurrence-quantification quantities \cite{MARWAN2007237}. Determinism (DET) is the fraction of recurrent points that lie on diagonal lines. Laminarity (LAM) is the fraction that lie on vertical lines. Trapping time (TT) is their mean length. Vertical lines mean that the trajectory remains in the same state for several steps, which is the signature of a repetition loop.
+The threshold is chosen by fixing the recurrence rate (RR), rather than fixing $\epsilon$. At a fixed $\epsilon$, RR varies significantly between layers because the distance scale of the hidden states changes with depth; plots and metrics cannot be compared across layers.  From $R$ we compute three standard recurrence-quantification quantities \cite{MARWAN2007237}: the recurrence rate $\mathrm{RR} = N^{-2}\sum_{i,j} R_{i,j}$ (fixed here), determinism DET (the fraction of recurrent points on diagonal lines), laminarity LAM (the fraction on vertical lines), and trapping time TT (the mean vertical-line length). Vertical lines mean that the trajectory remains in the same state for several steps, which is the signature of a repetition loop.
 % GGG add the math definition for each RR DET and LAM
 
 \section{Results}
@@ -457,7 +460,7 @@ Because $\mathbf{A}$ is row-stochastic, the linear mixing term is a convex avera
 \end{figure}
 
 \subsubsection{Normalization and Residual Connections}
-RMSNorm computes $\mathbf{y}=\mathbf{x}/\text{RMS}(\mathbf{x})$ with $\text{RMS}(\mathbf{x})=\|\mathbf{x}\|_2/\sqrt{d}$. Its Jacobian is
+Normalization rescales the state before each block. For RMSNorm~\cite{zhang2019rmsnorm}, $\mathbf{y}=\mathbf{x}/\text{RMS}(\mathbf{x})$ with $\text{RMS}(\mathbf{x})=\|\mathbf{x}\|_2/\sqrt{d}$, and its Jacobian is
 \begin{equation}
 \mathbf{J}_{\text{RMS}} = \frac{1}{\text{RMS}(\mathbf{x})}\left(\mathbf{I}-\frac{\mathbf{x}\mathbf{x}^T}{\|\mathbf{x}\|_2^2}\right),
 \end{equation}
@@ -478,7 +481,7 @@ To verify that the linearized Jacobian description applies to finite perturbatio
 
 Although single-block spectral norms exceed $1$, composing blocks across layers does not produce exponential blow-up. Two measurements explain why.
 
-First, we measure the principal angle between the top right singular vectors of consecutive Jacobians $J_\ell$ and $J_{\ell+1}$ at individual token positions. In \texttt{randQwen}, consecutive singular directions are nearly orthogonal (median $89.0^\circ$, interquartile range IQR $88.3^\circ\text{--}89.5^\circ$), as expected for random high-dimensional operators. In trained LLMs, consecutive directions are slightly more aligned than random, with medians of $83.6^\circ$ (\texttt{DeepSeek-1.5B}), $87.0^\circ$ (\texttt{DeepSeek-14B}), $84.6^\circ$ (\texttt{Qwen3-14B}), and $77.6^\circ$ (\texttt{Phi-4}), yet still rotate by roughly $78^\circ\text{--}87^\circ$ at every block. Consequently, the maximal amplification direction of one block does not align with the next, and the composed Jacobian product remains small.
+First, we measure the principal angle between the top right singular vectors of consecutive block Jacobians $J_\ell$ and $J_{\ell+1}$ at individual token positions (Fig.~\ref{fig:rotation}). In \texttt{randQwen}, consecutive directions are nearly orthogonal, as expected for random high-dimensional operators. In trained LLMs they are somewhat more aligned than random, but the rotation between blocks is still large---typically close to orthogonal, with a wide spread reaching down to about $40^\circ$. The maximal amplification direction of one block therefore does not align with the next, and the composed Jacobian product remains small.
 % is many orders of magnitude smaller than the naive product of per-block $\sigma_{\max}$ values.
 % GGG maybe shorten the text (the numerical yap)
 
@@ -493,31 +496,31 @@ First, we measure the principal angle between the top right singular vectors of 
 
 Second, measuring $\|\delta h_\ell\|$ alone can be misleading because the baseline hidden state norm $\|h_\ell\|$ itself grows substantially across layers~\cite{sun2025curse_of_depth,kim2025periln}. Because the final unembedding head normalizes before computing logits, a pure scaling of $\|h_\ell\|$ does not change the output distribution; only the relative perturbation $R_\ell = \|\delta h_\ell\| / \|h_\ell\|$ affects token probabilities. 
 % actually it is the orthogonal component of the perturbation (orthogonal wrt the unperturbed hidden state) that matters. but R_\ell bounds this. and in high dimensions it's almost the same
-The relative perturbation initially rises in shallow layers, then diverges by model scale: in the small Transformers (\texttt{DeepSeek-1.5B}, \texttt{Qwen2.5-3B}, \texttt{Qwen3-4B}, \texttt{Qwen3.5-2B}) it plateaus around $1.5\text{--}4\times$ (with an outlier, \texttt{Phi-4-mini}, reaching $\sim 43\times$), and in \texttt{Mamba-130m}, \texttt{Pythia-410m}, and \texttt{randQwen} it stays in the range $0.6\text{--}1.6\times$, whereas in all three $14\mathrm{B}$ models (\texttt{DeepSeek-14B}, \texttt{Qwen3-14B}, \texttt{Phi-4}) it decays below $1$ ($\sim 0.3\text{--}0.4\times$). In general, the hidden state grows faster than the perturbation, reducing its relative impact across layers (Fig.~\ref{fig:depth-relative-grid}).
+The relative perturbation first rises in shallow layers. In smaller Transformers it then plateaus (at a model-dependent level), in the $14\mathrm{B}$ models it falls below $1$, and in \texttt{Mamba-130m}, \texttt{Pythia-410m}, and \texttt{randQwen} it stays of order $1$ (Fig.~\ref{fig:depth-relative-grid}). In general, the hidden state grows faster than the perturbation, reducing its relative impact across layers.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_depth_relative_grid.pdf}
-    \caption{Relative perturbation $R_\ell / R_1$ normalized to the first saved layer vs.\ normalized depth $\ell/(L-1)$ at generated token $t=50$ ($r=0.1$, teacher-forced; shaded band = IQR over perturbation directions).}
+    \caption{Relative perturbation $R_\ell / R_1$ normalized to the first saved layer vs.\ normalized depth $\ell/(L-1)$ at generated token $t=50$ ($r=0.1$, teacher-forced; band = IQR, interquartile range).}
     \label{fig:depth-relative-grid}
 \end{figure}
 
 \subsection{Autoregressive vs.\ Teacher-Forced Generation, Logit Margins, and Window Propagation}
 \label{subsec:ar_vs_tf}
 
-We follow perturbations during generation. The dense-Gaussian radius $r$ is calibrated per model (600-token ladder; smallest $r$ with greedy divergence; Table~\ref{tab:long-horizon}). Divergence begins at the first token differing from the unperturbed greedy reference, provided at least $25$ tokens differ within some $50$-token window. Replay feeds the expected embeddings $e_{\mathrm{ref}}(t)$ recorded along the unperturbed closed-loop reference trajectory.
+We follow perturbations during generation, with the radius $r$ calibrated per model (Table~\ref{tab:long-horizon}). A run counts as diverged once at least $25$ tokens differ from the unperturbed greedy reference within some $50$-token window, starting at the first differing token.
 % GGG rewrite clear and concise.
 
 Figures~\ref{fig:long-horizon-ar-ds15} and~\ref{fig:long-horizon-ar-randqwen} plot $\|\delta h_\ell(t)\|$ for \texttt{DeepSeek-1.5B} and \texttt{randQwen} and show:
 (a) In greedy AR the perturbation stays small until the token differs from the reference, then jumps by two to three orders of magnitude at all layers and saturates.
 (b) Teacher forcing removes the jumps: the perturbation decays or plateaus.
 (c) Replay likewise stays bounded, with no divergence.
-(d) Closed loop at $T=1$ amplifies the perturbation, with continuous growth until saturation.
+(d) Closed loop amplifies the perturbation, with continuous growth until saturation.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_matchedreplay_ds15.pdf}
-    \caption{Response $\|\delta h_\ell(t)\|$ vs.\ generated token $t$ across four layers of \texttt{DeepSeek-1.5B} ($r=0.2$) in four modes: (a) independent greedy AR ($128$ directions, $T \to 0$), (b) teacher-forced ($128$ directions), (c) replay ($64$ directions, $T=1$), and (d) closed loop ($128$ directions, $T=1$).}
+    \caption{Response $\|\delta h_\ell(t)\|$ vs.\ generated token $t$ across four layers of \texttt{DeepSeek-1.5B} ($r=0.2$) in four modes: (a) independent greedy AR, (b) teacher-forced, (c) replay, and (d) closed loop.}
     \label{fig:long-horizon-ar-ds15}
 \end{figure}
 % GGG please verify that the number of directions is this. I thought it was more?
@@ -529,29 +532,28 @@ Figures~\ref{fig:long-horizon-ar-ds15} and~\ref{fig:long-horizon-ar-randqwen} pl
     \label{fig:long-horizon-ar-randqwen}
 \end{figure}
 
-Extending this to all models and controls in Appendix~\ref{app:long_horizon} and Table~\ref{tab:long-horizon}, we find: divergence is near-universal in the closed loop (except \texttt{Mamba-130m} at $80\%$ and \texttt{randQwen} at $37\%$), absent in replay ($0\%$), and frequent but model-dependent in independent AR ($68$--$100\%$, except \texttt{Qwen3-4B} at $20\%$).
+Extending this to all models (Appendix~\ref{app:long_horizon}, Table~\ref{tab:long-horizon}): divergence is near-universal in the closed loop (least in \texttt{randQwen} and \texttt{Mamba-130m}), absent in replay, and frequent but model-dependent in greedy AR.
 \begin{enumerate} % XXX potentially re-write this in more clear terms.
-    \item \textbf{All models diverge in greedy AR, triggered at discrete low-margin tokens:} Divergence reaches $20\text{--}100\%$ (median $80\%$)
+    \item \textbf{All models diverge in greedy AR, triggered at discrete low-margin tokens:} Because AR uses deterministic argmax feedback, divergence needs no sampling noise. Instead, it clusters at a handful of tokens where the unperturbed margin $m_t$ is far below its typical value~\cite{du2026greedy_precision}, and in most models one dominant token accounts for most first divergences. The perturbation need not have grown there: a small push simply flips the argmax (tested directly in Appendix~\ref{app:long_horizon}).
     %, with median first-divergence steps spanning $t=3\text{--}999$
-    . Because AR uses deterministic argmax feedback, divergence requires no sampling noise. Instead, divergence clusters tightly at a handful of low-margin tokens~\cite{du2026greedy_precision} where the unperturbed top-two margin $m_t$ drops one to three orders of magnitude below the trajectory median (below $0.15$ nats vs.\ $m_{\mathrm{all}}=0.12\text{--}9.2$ nats overall). In nine of twelve models, $41\text{--}97\%$ of all diverging directions diverge at a single dominant token
-    %, for example, $120/124$ at $t=999$ in \texttt{Qwen3-14B} and $64/87$ at $t=19$ in \texttt{Pythia-410m}
-    . 
+    %, for example, $120/124$ at $t=999$ in \texttt{Qwen3-14B} and $64/87$ at $t=19$ in \texttt{Pythia-410m} 
     %Note that for \texttt{Mamba-130m}, the first generated token on this prompt already has a narrow margin ($0.16$ nats), yielding $39/128$ first divergences at $t=0$ at $r=6$; probing lower radii removes $t=0$ divergences at $r=1.5$ ($5/32$ diverging, all at $t=3$) and eliminates divergence at $r=1.0$ ($0/32$).
-    \item \textbf{Replay isolates feedback from local network sensitivity:} Replay feeds the closed-loop reference sequence to every row, so there is no feedback. The perturbation then decays instead of growing: $0\%$ sustained divergence in every model, with the response back at the teacher-forced level. The network alone creates local sensitivity at near-ties, whereas output-to-input feedback converts a single differing token into sustained separation.
-    \item \textbf{Teacher forcing confirms no intrinsic exponential growth:} Without feedback, the perturbation decays or plateaus ($a_L(1600)/a_L(1) = 0.12\text{--}1.32$), remaining $7\text{--}404\times$ below the closed loop. Layer-resolved TF grids in Appendix~\ref{app:long_horizon} likewise show bounded decay across models; deeper layers retain more of the perturbation in trained Transformers and in \texttt{Mamba-130m} (where slow decay channels with $\exp(\Delta_t A) \approx 0.996$ preserve a decaying memory trace without expansion), whereas all layers decay uniformly in \texttt{randQwen}.
-    \item \textbf{Closed loop acts continuously across models:} At $T=1$, the closed loop diverges in $37\text{--}100\%$ of directions (median $100\%$, median first-divergence step $3\text{--}226$), diverging earlier than AR by $2.7\text{--}150\times$ in eight models and within $1.5\times$ in the remaining four because continuous expected-embedding feedback prevents the perturbation from decaying between near-ties. Only \texttt{randQwen} diverges slowly and partially ($37\%$), lacking a learned reference trajectory to amplify along.
+    \item \textbf{Replay isolates feedback from local network sensitivity:} Replay feeds the reference sequence to every row, so no output feeds back and the perturbation decays back to the teacher-forced level ($0\%$ divergence in every model, Table~\ref{tab:long-horizon}). The network alone creates local sensitivity at near-ties; output feedback is what turns one flipped token into sustained separation.
+    \item \textbf{Teacher forcing confirms no intrinsic exponential growth:} Without feedback, the perturbation decays or plateaus (final normalized response in Table~\ref{tab:long-horizon}), far below the closed loop. In the layer-resolved grids (Appendix~\ref{app:long_horizon}), deeper layers retain more of the perturbation in trained Transformers and in \texttt{Mamba-130m}, whereas all layers decay similarly in \texttt{randQwen}.
+    \item \textbf{Closed loop acts continuously across models:} The closed loop diverges earlier than AR because expected-embedding feedback acts at every step and the perturbation cannot decay between near-ties. Only \texttt{randQwen} diverges slowly and in a minority of runs, lacking a learned reference trajectory to amplify along.
 \end{enumerate}
 % GGG make more clear
 
 \begin{table*}[t]
     \centering
-    \caption{``div.'' is the percentage of directions with divergence; ``median $t$'' is the median first-divergence step among diverged directions; $a(1600)/a(1)$ is the median normalized final-layer teacher-forced response at $t=1600$ ($a(1)=1$ by construction; raw norms are not tabulated because $r$ differs across models).}
+    \caption{Long-generation divergence by model and mode. ``div.'' is the percentage of runs that diverge; ``median $t$'' is the median first-divergence step among diverged runs; the last column is the median teacher-forced response at $t=1600$, normalized to $1$ at $t=1$. The radius $r$ is calibrated per model, so raw response sizes are not compared across models.}
     \label{tab:long-horizon}
     \small
     \setlength{\tabcolsep}{4pt}
     \input{final_figures/long_horizon_table_matched.tex}
 \end{table*}
 % GGG revise utlity, may move to appendix, revise caption
+% ZZZ optional: move this table to Appendix~\ref{app:long_horizon} if the main text needs the space; the bullets above then carry the qualitative claims and the appendix grids carry the detail.
 
 \subsection{Closed-Loop Distributional Feedback and Saturation}
 \label{subsec:closed_loop}
@@ -562,17 +564,17 @@ Under teacher forcing or greedy decoding before a token change, every new token 
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_loglog_ds15_randqwen_smooth3.pdf}
     % \caption{Closed loop vs.\ network-only replay at $T=1$ for \texttt{DeepSeek-1.5B} ($32$ directions, last saved layer). Left: normalized response $\|\delta h_L(t)\|/\|\delta h_L(1)\|$ (median and IQR band). Right: matched per-direction feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ with saturating fit $\exp[L_\infty(1-e^{-t/\tau})]$ ($L_\infty = 5.3$ nats, $\tau = 29$ steps, $R^2 = 0.60$).}
-    \caption{Closed loop vs.\ network-only replay at $T=1$ for \texttt{DeepSeek-1.5B} and \texttt{randQwen}. (a) Normalized response $\|\delta h_L(t)\|/\|\delta h_L(1)\|$ (median and IQR band). (b) Feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ with the exponential saturation fit $\exp[L_\infty(1-e^{-t/\tau})]$ to the 3-point moving average of the median ratio (DeepSeek-1.5B: $L_\infty = 5.3$ nats, $\tau = 31$ steps, $R^2 = 0.77$) (randQwen: $L_\infty = 3.2$ nats, $\tau = 1141$ steps, $R^2 = 0.99$).}
+    \caption{Closed loop vs.\ network-only replay for \texttt{DeepSeek-1.5B} and \texttt{randQwen}. (a) Normalized response $\|\delta h_L(t)\|/\|\delta h_L(1)\|$ (median and IQR band). (b) Feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ with the exponential saturation fit $\exp[L_\infty(1-e^{-t/\tau})]$ to the 3-point moving average of the median ratio (DeepSeek-1.5B: $L_\infty = 5.3$ nats, $\tau = 31$ steps, $R^2 = 0.77$) (randQwen: $L_\infty = 3.2$ nats, $\tau = 1141$ steps, $R^2 = 0.99$).}
     \label{fig:loop-loglog-ds15}
 \end{figure}
 
-Figure~\ref{fig:loop-loglog-ds15} shows the resulting contrast for \texttt{DeepSeek-1.5B} at $T=1$. In the closed loop, the normalized final-layer response grows by roughly two orders of magnitude (median $\approx 59\times$ at the final step) before saturating around $t \approx 185$, while the matched network-only replay stays near or below $1$ (late-time median $\approx 0.2$). Per-model ratio curves and saturating fits are provided in Appendix~\ref{app:loop_metrics} (Fig.~\ref{fig:loop-sampling-modes-t600} and ~\ref{fig:loop-ratio-linlog}); in all trained models the loop amplifies relative to replay before plateauing, whereas \texttt{randQwen} grows steadily across the full window. % GGG mention randQwen too
+Figure~\ref{fig:loop-loglog-ds15} shows the resulting contrast for \texttt{DeepSeek-1.5B}. In the closed loop, the normalized final-layer response grows by roughly two orders of magnitude before saturating, while the matched network-only replay stays near or below $1$. Per-model ratio curves and saturating fits are provided in Appendix~\ref{app:loop_metrics} (Fig.~\ref{fig:loop-sampling-modes-t600} and ~\ref{fig:loop-ratio-linlog}); in all trained models the loop amplifies relative to replay before plateauing, whereas \texttt{randQwen} grows steadily across the full window. % GGG mention randQwen too
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_metric_M_error.pdf}
     % \caption{Mean log amplification $M = \langle \log a_t \rangle_t$ at $T=1$ comparing closed loop, CRN shared-token sampling, and matched network-only replay (CRN was not run for \texttt{Qwen3-4B}, \texttt{Phi-4-mini}, or \texttt{Pythia-410m}).}
-    \caption{Mean log amplification $M = \langle \log a_t \rangle_t$ at $T=1$ comparing closed loop, CRN shared-token sampling, and matched network-only replay.}
+    \caption{Mean log amplification $M = \langle \log a_t \rangle_t$ comparing closed loop, CRN shared-token sampling, and matched network-only replay.}
     \label{fig:loop-metric-M}
 \end{figure}
 
@@ -586,11 +588,11 @@ Closed-loop $M$ is positive in every model
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_finitetime_all12_pct.pdf}
-    \caption{Finite-time exponent $\Lambda(\tau) = \frac{1}{\tau}\langle \log(a_{t+\tau}/a_t)\rangle_t$ vs.\ lag $\tau$ for closed loop vs.\ replay at $T=1$.}
+    \caption{Finite-time exponent $\Lambda(\tau) = \frac{1}{\tau}\langle \log(a_{t+\tau}/a_t)\rangle_t$ vs.\ lag $\tau$ for closed loop vs.\ replay.}
     \label{fig:loop-finitetime}
 \end{figure}
 
-Fig.~\ref{fig:loop-finitetime} shows that in trained models, $\Lambda(\tau)$ is positive at short lags and decays toward zero at larger $\tau$. This is because trajectories saturate in high-margin regimes, most rapidly in \texttt{Qwen3.5-9B}, which saturates within tens of steps, confirming the absence of an asymptotic positive Lyapunov exponent, whereas \texttt{randQwen} maintains a nearly constant positive rate $\Lambda(\tau) \approx 0.0011$ across all lags.
+Fig.~\ref{fig:loop-finitetime} shows that in trained models, $\Lambda(\tau)$ is positive at short lags and decays toward zero at larger $\tau$. This is because trajectories saturate in high-margin regimes, most rapidly in \texttt{Qwen3.5-9B}, which saturates within tens of steps, confirming the absence of an asymptotic positive Lyapunov exponent, whereas \texttt{randQwen} maintains a nearly constant positive rate across all lags.
 %, reaches $S=4$ in nearly all directions but $S=8$ in only $3\%$. 
 % Hollow markers in Fig.~\ref{fig:loop-fsle} indicate thresholds crossed by fewer than $30\%$ of directions (as in \texttt{Mamba-130m} replay, where isolated rare spikes cross large $S$).
 
@@ -598,7 +600,7 @@ Fig.~\ref{fig:loop-finitetime} shows that in trained models, $\Lambda(\tau)$ is 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_selfreg_4models_2x2.pdf}
-    \caption{Closed-loop normalized response $a_t$ and reference logit margin $m_t/T$ vs.\ step $t$ at $T=1$. Dotted horizontal line marks $m_t/T = 1$; panel titles report the fraction of steps with $m_t/T < 1$.}
+    \caption{Closed-loop normalized response $a_t$ and reference logit margin $m_t/T$ vs.\ step $t$. Dotted horizontal line marks $m_t/T = 1$; panel titles report the fraction of steps with $m_t/T < 1$.}
     % the logit margin is calculated with a 21-step rolling median
     \label{fig:loop-selfreg}
 \end{figure}
@@ -614,7 +616,7 @@ Fig.~\ref{fig:loop-fsle} plots the finite-scale Lyapunov exponent $\log S / t_S$
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_fsle_all12_pct.pdf}
-    \caption{Finite-scale Lyapunov exponent $\log S / t_S$ vs.\ $\log S$ for amplification factors $S \in \{2,4,8,16,32,64\}$ at $T=1$, where $t_S$ is the first step reaching $S\times$ the $t=1$ response (median and IQR band across directions).}
+    \caption{Finite-scale Lyapunov exponent $\log S / t_S$ vs.\ $\log S$ for amplification factors $S \in \{2,4,8,16,32,64\}$, where $t_S$ is the first step reaching $S\times$ the $t=1$ response (median and IQR band).}
     \label{fig:loop-fsle}
 \end{figure}
 
@@ -625,6 +627,7 @@ Recurrence plots show when a trajectory returns to a hidden state it has visited
 At the first layer (Fig.~\ref{fig:rp_comparison_layers}a,c), recurrence is dominated by vertical and horizontal stripes, which correspond to repeated tokens. 
 %The state recurs mainly when the same token appears again, so the representation is still local and lexical. 
 In the last layers, a reasoning block can often be identified in the last-layer RP (b). % GGG
+% ZZZ replace the sentence above with: "In the last layers the RP shows extended blocks and diagonal segments (b), unlike the first layer (a)." Alternatively delete it---the paragraph after the figure already says this.
 
 \begin{figure}[H]
     \centering
@@ -639,7 +642,7 @@ We computed these quantities across models and generation modes. DET increases o
 
 \input{figures_pdf/RP/paper_selected/tab_rp_groups_delta.tex}
 
-The layer increase also persists across generation modes (Table~\ref{tab:rp_modes}). Within trained Transformers, DET rises by $+26.2\%$ for autoregressive generation, $+18.7\%$ for teacher forcing, $+10.0\%$ for closed-loop generation, and $+13.8\%$ for replay. Teacher forcing and replay remove output feedback, so the layer difference is a property of the network representation at each depth rather than of the generation loop.
+The layer increase also persists across generation modes (Table~\ref{tab:rp_modes}). Within trained Transformers, DET rises from the first to the last layer in every generation mode (Table~\ref{tab:rp_modes}). Teacher forcing and replay remove output feedback, so the layer difference is a property of the network representation at each depth rather than of the generation loop.
 
 \input{figures_pdf/RP/paper_selected/tab_rp_modes_delta.tex}
 
@@ -658,14 +661,15 @@ Figure~\ref{fig:rp_interesting} shows the range of last-layer RPs. In (a) and (b
 We analyzed how perturbations propagate through Large Language Models across network depth, generated tokens, and feedback modes, comparing trained Transformers against a non-attention state-space model (\texttt{Mamba-130m}) and a randomly initialized Transformer (\texttt{randQwen}). Our results resolve the apparent tension between local component instability and macroscopic trajectory behavior:
 
 \begin{enumerate}
-    \item \textbf{Local stretching does not imply depth blow-up:} Individual MLP and self-attention blocks have Jacobian spectral norms above $1$ and follow mean-field scaling, while RMSNorm removes the radial perturbation component. Across composed layers, however, consecutive amplification directions rotate by $78^\circ\text{--}87^\circ$ and the hidden state norm grows rapidly, keeping the relative perturbation $\|\delta h_\ell\|/\|h_\ell\|$ controlled in small models and contracting below $1$ in $14\mathrm{B}$ models.
-    \item \textbf{Greedy autoregressive divergence is threshold-driven, not continuous chaos:} Eliminating discrete token switching via teacher forcing or network-only replay removes all sustained divergence ($0\%$ across all $12$ models); perturbations decay or plateau smoothly over time, and under sliding-window attention the step at which they leave each layer's window follows 
+    \item \textbf{Local stretching does not imply depth blow-up:} Individual MLP and self-attention blocks have Jacobian spectral norms above $1$ and follow mean-field scaling, while normalization removes the radial perturbation component. Across composed layers, however, consecutive amplification directions rotate by large angles (median $78^\circ\text{--}87^\circ$) and the hidden state norm grows rapidly, keeping the relative perturbation $\|\delta h_\ell\|/\|h_\ell\|$ controlled in small models and contracting below $1$ in $14\mathrm{B}$ models.
+    \item \textbf{Greedy autoregressive divergence is threshold-driven, not continuous chaos:} Eliminating discrete token switching via teacher forcing or network-only replay removes all sustained divergence ($0\%$ across all $12$ models); perturbations decay or plateau smoothly over time, and under sliding-window attention the step at which they leave each layer's window is 
     $t^*_\ell = W - P + p_{\mathrm{last}} + (\ell - 1)(W - 1)$ % why this p_{\mathrm{last}}
-    with zero-token residual. In greedy generation, divergence ($20\text{--}100\%$) is concentrated at discrete low-margin tokens where a linear perturbation crosses $m_t$. A signed threshold measured from a single teacher-forced pass predicts greedy divergence with high accuracy ($318/320$ on \texttt{DeepSeek-1.5B}, $100\%$ at $r=0.1$ on \texttt{Qwen3.5-9B}, and $25/25$ on \texttt{Mamba-130m}), and diverged trajectories never re-synchronize. Because \texttt{Mamba-130m} reproduces the same divergence and replay behavior despite having a strictly contracting internal state, greedy divergence reflects discrete argmax readout coupled to output feedback rather than chaotic amplification inside the network.
+    , where $p_{\mathrm{last}}$ is the last perturbed prompt position, with zero error. In greedy generation, divergence ($20\text{--}100\%$) is concentrated at discrete low-margin tokens where a linear perturbation crosses $m_t$. A signed threshold measured from a single teacher-forced pass predicts greedy divergence with high accuracy ($318/320$ on \texttt{DeepSeek-1.5B}, $100\%$ at $r=0.1$ on \texttt{Qwen3.5-9B}, and $25/25$ on \texttt{Mamba-130m}), and diverged trajectories never re-synchronize. Because \texttt{Mamba-130m} reproduces the same divergence and replay behavior despite having a strictly contracting internal state, greedy divergence reflects discrete argmax readout coupled to output feedback rather than chaotic amplification inside the network.
     \item \textbf{Continuous instability requires closed-loop distributional feedback:} When the network feeds back its own expected embedding $e_t = \sum_v p_t(v)\Phi(v)$ at $T>0$, perturbations amplify by orders of magnitude, whereas matched replay and CRN controls do not. In trained models, this growth self-regulates and saturates once the trajectory enters high-margin regimes ($m_t > T$), whereas a random control \texttt{randQwen} stays in low-margin states and grows slowly without saturating.
+% ZZZ consider adding at the end of item 3: "The random control also keeps a roughly constant growth rate instead of decaying as trained models saturate (Fig.~\ref{fig:loop-finitetime})---as if training turns an initially amplifying random map into a more stable one, even though trained blocks align directions more than random. Across depth, \texttt{randQwen}'s relative perturbation also drifts up slowly, while small trained models saturate and $14\mathrm{B}$ models decay (Fig.~\ref{fig:depth-relative-grid})."
 \end{enumerate}
 
-Taken together, standard greedy LLM generation is best understood as a stable or weakly decaying non-autonomous system coupled to a sensitive discrete readout boundary~\cite{politi2010stable_chaos,du2026greedy_precision}, whereas continuous expected-embedding feedback turns the same architecture into an amplifying autonomous loop regulated by output confidence. % GGG confidence
+Taken together, standard greedy LLM generation is best understood as a stable or weakly decaying non-autonomous system coupled to a sensitive discrete readout boundary~\cite{politi2010stable_chaos,du2026greedy_precision}, whereas continuous expected-embedding feedback turns the same architecture into an amplifying autonomous loop regulated by the logit margin $m_t$. % GGG confidence
 This distinction clarifies why reproducibility in deterministic inference hinges on near-tie logit margins and floating-point precision floors~\cite{he2025nondeterminism,du2026greedy_precision}, while also showing that continuous-embedding generation methods~\cite{zhang2025soft_thinking,shao2025calm} must account for feedback-driven instability at low margins.
 
 \begin{acknowledgments}
@@ -738,17 +742,17 @@ CRN tracks matched replay near or below unity (Fig.~\ref{fig:loop-sampling-modes
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_sampling_modes_t600_loglog.pdf}
-    \caption{Normalized last-layer response $\|\delta h_L(t)\|/\|\delta h_L(1)\|$ over $t \le 600$ at $T=1$, comparing closed-loop feedback, CRN shared-token sampling, and matched replay (median and IQR band across directions).}
+    \caption{Normalized last-layer response $\|\delta h_L(t)\|/\|\delta h_L(1)\|$ over $t \le 600$, comparing closed-loop feedback, CRN shared-token sampling, and matched replay (median and IQR band).}
     \label{fig:loop-sampling-modes-t600}
 \end{figure}
 
 \paragraph{Per-model closed-to-replay feedback ratios.}
-The matched ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ ($64$ paired directions per model) jumps abruptly in several models when the closed loop diverges onto a distinct trajectory (so a smooth single exponential fits poorly in \texttt{Qwen3.5-9B}, $R^2_{\log} \approx 0.02$), whereas \texttt{randQwen} grows slowly without saturating ($R^2_{\log} = 1.00$) (Fig.~\ref{fig:loop-ratio-linlog}).
+The matched ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ jumps abruptly in several models when the closed loop diverges onto a distinct trajectory (so a smooth single exponential fits poorly in \texttt{Qwen3.5-9B}, $R^2_{\log} \approx 0.02$), whereas \texttt{randQwen} grows slowly without saturating ($R^2_{\log} = 1.00$) (Fig.~\ref{fig:loop-ratio-linlog}).
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_ratio_universal_exp_smooth3.pdf}
-    \caption{Per-model feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ at $T=1$, overlaid with the saturating fit $\exp[L_\infty(1 - e^{-t/\tau})]$ and $R^2_{\log}$ computed on $\log(a_{\mathrm{closed}}/a_{\mathrm{replay}})$.}
+    \caption{Per-model feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$, overlaid with the saturating fit $\exp[L_\infty(1 - e^{-t/\tau})]$ and $R^2_{\log}$ computed on $\log(a_{\mathrm{closed}}/a_{\mathrm{replay}})$.}
     \label{fig:loop-ratio-linlog}
 \end{figure}
 
@@ -766,10 +770,13 @@ Closed-loop $M$ exceeds matched replay at $T \le 1$ in all twelve models but wea
 % oth $14\mathrm{B}$ models remain near baseline until a delayed transition around $t \approx 200$, then jump and plateau with $m_t/T > 1$ on $72\text{--}79\%$ of steps (Fig.~\ref{fig:loop-selfreg-big}).
 % GGG rewrite text
 
+\paragraph{Margin regulation in $14\mathrm{B}$ models.}
+Both $14\mathrm{B}$ models stay near baseline for a long initial stretch, then jump and plateau once $m_t/T > 1$ on most steps (Fig.~\ref{fig:loop-selfreg-big}). % ZZZ percentages (72--79% of steps) available in the commented draft above if wanted.
+
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures//pack_loop_selfreg_2col.pdf}
-    \caption{Closed-loop normalized response $a_t$ and reference logit margin $m_t/T$ vs.\ step $t$ at $T=1$. Dotted horizontal line marks $m_t/T = 1$; panel titles report the fraction of steps with $m_t/T < 1$.}
+    \caption{Closed-loop normalized response $a_t$ and reference logit margin $m_t/T$ vs.\ step $t$. Dotted horizontal line marks $m_t/T = 1$; panel titles report the fraction of steps with $m_t/T < 1$.}
     \label{fig:loop-selfreg-big}
 \end{figure}
 
@@ -787,7 +794,7 @@ Radii are in Table~\ref{tab:long-horizon}. In greedy AR (Fig.~\ref{fig:long-hori
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_ind_grid.pdf}
-    \caption{Independent greedy autoregressive response $\|\delta h_\ell(t)\|$ ($T \to 0$) at calibrated radii.}
+    \caption{Independent greedy autoregressive response $\|\delta h_\ell(t)\|$ at calibrated radii.}
     \label{fig:long-horizon-ind-grid}
 \end{figure}
 
@@ -801,19 +808,21 @@ Radii are in Table~\ref{tab:long-horizon}. In greedy AR (Fig.~\ref{fig:long-hori
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_loop_grid.pdf}
-    \caption{Closed-loop response $\|\delta h_\ell(t)\|$ ($T=1$).}
+    \caption{Closed-loop response $\|\delta h_\ell(t)\|$.}
     \label{fig:long-horizon-loop-grid}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/long_horizon_replaymatched_grid.pdf}
-    \caption{Network-only replay response $\|\delta h_\ell(t)\|$ ($T=1$).}
+    \caption{Network-only replay response $\|\delta h_\ell(t)\|$.}
     \label{fig:long-horizon-replay-grid}
 \end{figure}
 
 \subsubsection{Greedy Divergence Is a Logit-Margin Threshold Crossing}
 Because the teacher-forced hidden-state response is linear in $r$ for $r \le 0.3$, the first differing token in greedy decoding is determined by the top-two logit margin $m_t$ along the unperturbed trajectory and the signed margin shift $\delta m_t(u)$. The first differing token occurs at the earliest step $t$ where $r \ge r_c^-(t,u)$ (Eq.~\eqref{eq:signed_rc}). Note that a small perturbation does not need to grow at the moment of divergence: it can stay latent in the context and trigger divergence many tokens later when the unperturbed generation encounters a near-tie ($m_t/T \ll 1$). For example, a single-token perturbation injected at step $s=16$ in \texttt{DeepSeek-1.5B} leaves all intermediate tokens unchanged and changes the token at $t=123$ ($107$ steps later, validated in greedy runs).
+
+Measuring $\delta m_t(u)$ in one teacher-forced pass and applying Eq.~\eqref{eq:t_pred} predicts $T_{\mathrm{pred}}(r,u)$---whether and where a greedy run first diverges. This rule is correct in $318/320$ runs on \texttt{DeepSeek-1.5B}, in all runs at $r=0.1$ on \texttt{Qwen3.5-9B} ($100\%$), and in $25/25$ diverging runs on \texttt{Mamba-130m}, with no false alarms when the sign of $\delta m_t$ is kept (ignoring the sign predicts flips where the margin widens). Diverged greedy runs never re-synchronize with the reference.
 
 % Measuring $\delta m_t(u)$ at the target radius $r$ via a single teacher-forced pass predicts whether and at which token a greedy run diverges:
 % \begin{itemize}
@@ -840,12 +849,12 @@ the step at which the perturbation vanishes from layer $\ell$ is
 t^*_\ell = W - P + p_{\mathrm{last}} + (\ell - 1)(W - 1).
 \label{eq:window_law}
 \end{equation}
-It is very accurate. % GGG show accuracy concisely.
+The formula holds exactly in every test: $163/163$ measurable layer departures match with zero-token error over $106$ window sizes in \texttt{DeepSeek-1.5B}, and $9/9$ each in \texttt{Qwen3-4B} and \texttt{Phi-4-mini}$. % GGG show accuracy concisely.
 % When $W$ is larger than $P$ and we perturb the full prompt ($p_{\mathrm{last}} = P - 1$), the first departure from an unwindowed control occurs at $t = W - P$ (e.g., $t = 35, 85, 135, 235$ for $P=65$ and $W=100, 150, 200, 300$). Testing Eq.~\eqref{eq:window_law} directly with an explicit uniform causal band mask across $106$ window sizes $W \in [60, 265]$ in \texttt{DeepSeek-1.5B} ($P=65, p_{\mathrm{last}}=43$, probing layers $\ell = 1,2,3$) matches all $163/163$ measurable layer departures with zero-token residual ($\max |t^*_{\ell,\mathrm{meas}} - t^*_{\ell,\mathrm{pred}}| = 0$). Replicating the check on \texttt{Qwen3-4B} and \texttt{Phi-4-mini} ($W \in \{60, 100, 200\}$, $P=64, p_{\mathrm{last}}=55$, probing $\ell = 1,2,3$) likewise gives zero-token error across all $9/9$ measurable departures per model. Over a $4000$-token run at $W=100$ in \texttt{DeepSeek-1.5B}, successive saved layer groups ($\ell = 7, 14, 21, 27$) drop exactly when the perturbation leaves their window, at $t = 669, 1362, 2055, 2649$ (Appendix Fig.~\ref{fig:long-horizon-4k}), which is why our long runs use $W=4096$. (By contrast, \texttt{Mamba-130m} has no attention window, so $W$ has no effect on its response.)
 % GGG shorten this. we want to show the result we find, and then concisely say how accurate it is generally.
 
 \paragraph{Layer-by-layer window propagation.}
-Figure~\ref{fig:long-horizon-4k} shows the staggered drops at $t=669, 1362, 2055, 2649$ predicted by Eq.~\eqref{eq:window_law} as the prompt perturbation leaves successive layers' windows (values below $10^{-12}$ are floored for log plotting).
+Figure~\ref{fig:long-horizon-4k} shows the staggered drops predicted by Eq.~\eqref{eq:window_law} as the prompt perturbation leaves successive layers' windows (values below $10^{-12}$ are floored for log plotting).
 
 \begin{figure}[H]
     \centering
