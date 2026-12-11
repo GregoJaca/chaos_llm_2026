@@ -482,7 +482,7 @@ First, we measure the principal angle between the top right singular vectors of 
 % is many orders of magnitude smaller than the naive product of per-block $\sigma_{\max}$ values.
 % GGG maybe shorten the text (the numerical yap)
 
-% CCC: Rotation data now complete except Mamba (results/nonnorm/<tag>_w4096/, angles vs every layer; the three 14B models use every 4th layer). New medians (IQR): Qwen2.5-3B 80.8 (73.4, 85.7), Qwen3-4B 77.7 (70.3, 83.7), Qwen3.5-2B 83.4 (79.7, 87.4), Phi-4-mini 78.9 (66.8, 86.1), Qwen3.5-9B 83.4 (78.4, 87.1), Pythia-410m 77.9 (64.8, 87.0); trained range stays 77.6--87.0 deg, randQwen 89.0. Three stored 180 deg values (Qwen2.5-3B x2, Qwen3.5-9B x1) dropped as sign artifacts. Mamba-130m has no angles (SSM scan Jacobian impractically slow); say ``Transformers only'' if you cite this. New figure figures/pack_rotation_all.pdf (11 horizontal violins, panel-(a) style) is built but not wired in; pack_rotation_controls.pdf stays frozen at the original 5 models + ECDF.
+% CCC: Rotation data now complete except Mamba (results/nonnorm/<tag>_w4096/, angles vs every layer; the three 14B models use every 4th layer). New medians (IQR): Qwen2.5-3B 80.8 (73.4, 85.7), Qwen3-4B 77.7 (70.3, 83.7), Qwen3.5-2B 83.4 (79.7, 87.4), Phi-4-mini 78.9 (66.8, 86.1), Qwen3.5-9B 83.4 (78.4, 87.1), Pythia-410m 77.9 (64.8, 87.0); trained range stays 77.6--87.0 deg, randQwen 89.0. Three stored 180 deg values (Qwen2.5-3B x2, Qwen3.5-9B x1) dropped as sign artifacts. Mamba-130m has no angles (SSM scan Jacobian impractically slow); say ``Transformers only'' if you cite this. Figure figures/pack_rotation_all.pdf (11 horizontal violins, panel-(a) style) is wired in below; pack_rotation_controls.pdf stays frozen at the original 5 models + ECDF.
 
 \begin{figure}[H]
     \centering
@@ -538,7 +538,7 @@ Extending this to all models and controls in Appendix~\ref{app:long_horizon} and
     . 
     %Note that for \texttt{Mamba-130m}, the first generated token on this prompt already has a narrow margin ($0.16$ nats), yielding $39/128$ first divergences at $t=0$ at $r=6$; probing lower radii removes $t=0$ divergences at $r=1.5$ ($5/32$ diverging, all at $t=3$) and eliminates divergence at $r=1.0$ ($0/32$).
     \item \textbf{Replay isolates feedback from local network sensitivity:} Replay feeds the closed-loop reference sequence to every row, so there is no feedback. The perturbation then decays instead of growing: $0\%$ sustained divergence in every model, with the response back at the teacher-forced level. The network alone creates local sensitivity at near-ties, whereas output-to-input feedback converts a single differing token into sustained separation.
-    \item \textbf{Teacher forcing confirms no intrinsic exponential growth:} Without feedback, the perturbation decays or plateaus ($0.06\text{--}6.09$ at $t=1600$), remaining $13\text{--}873\times$ below the closed loop. Layer-resolved TF grids in Appendix~\ref{app:long_horizon} likewise show bounded decay across models; deeper layers retain more of the perturbation in trained Transformers and in \texttt{Mamba-130m} (where slow decay channels with $\exp(\Delta_t A) \approx 0.996$ preserve a decaying memory trace without expansion), whereas all layers decay uniformly in \texttt{randQwen}.
+    \item \textbf{Teacher forcing confirms no intrinsic exponential growth:} Without feedback, the perturbation decays or plateaus ($a_L(1600)/a_L(1) = 0.12\text{--}1.32$), remaining $7\text{--}404\times$ below the closed loop. Layer-resolved TF grids in Appendix~\ref{app:long_horizon} likewise show bounded decay across models; deeper layers retain more of the perturbation in trained Transformers and in \texttt{Mamba-130m} (where slow decay channels with $\exp(\Delta_t A) \approx 0.996$ preserve a decaying memory trace without expansion), whereas all layers decay uniformly in \texttt{randQwen}.
     \item \textbf{Closed loop acts continuously across models:} At $T=1$, the closed loop diverges in $37\text{--}100\%$ of directions (median $100\%$, median first-divergence step $3\text{--}226$), diverging earlier than AR by $2.7\text{--}150\times$ in eight models and within $1.5\times$ in the remaining four because continuous expected-embedding feedback prevents the perturbation from decaying between near-ties. Only \texttt{randQwen} diverges slowly and partially ($37\%$), lacking a learned reference trajectory to amplify along.
 \end{enumerate}
 % GGG make more clear
@@ -614,7 +614,7 @@ Fig.~\ref{fig:loop-fsle} plots the finite-scale Lyapunov exponent $\log S / t_S$
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{figures/pack_loop_fsle_all12_pct.pdf}
-    \caption{Finite-scale Lyapunov exponent $\log S / t_S$ vs.\ $\log S$ for amplification factors $S \in \{2,4,8,16,32,64\}$ at $T=1$, where $t_S$ is the first step reaching $S\times$ the $t=1$ response (hollow markers indicate $<30\%$ of directions reached $S$).}
+    \caption{Finite-scale Lyapunov exponent $\log S / t_S$ vs.\ $\log S$ for amplification factors $S \in \{2,4,8,16,32,64\}$ at $T=1$, where $t_S$ is the first step reaching $S\times$ the $t=1$ response (median and IQR band across directions).}
     \label{fig:loop-fsle}
 \end{figure}
 
@@ -733,7 +733,7 @@ Both assumptions hold reasonably well across the network, with the largest devia
 This appendix provides the underlying time series, per-model ratio curves, temperature sweeps, growth-rate diagnostics, and $14\mathrm{B}$ margin-regulation checks supporting Sec.~\ref{subsec:closed_loop}.
 
 \paragraph{Time series across sampling and replay modes.}
-CRN tracks matched replay near or below unity where available (Fig.~\ref{fig:loop-sampling-modes-t600}), isolating continuous distributional feedback as the driver of amplification; CRN was not run for \texttt{Qwen3-4B}, \texttt{Phi-4-mini}, or \texttt{Pythia-410m}.
+CRN tracks matched replay near or below unity (Fig.~\ref{fig:loop-sampling-modes-t600}), isolating continuous distributional feedback as the driver of amplification.
 
 \begin{figure}[H]
     \centering
@@ -753,7 +753,7 @@ The matched ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ ($64$ paired d
 \end{figure}
 
 \paragraph{Temperature dependence.}
-Closed-loop $M$ exceeds matched replay at $T \le 1$ in all eight models with a temperature sweep but weakens at $T=2$ ($M \le 0$ in \texttt{Mamba-130m} and \texttt{Qwen3.5-9B}), while replay $M$ remains near or below zero at most temperatures (Fig.~\ref{fig:loop-metric-T}).
+Closed-loop $M$ exceeds matched replay at $T \le 1$ in all twelve models but weakens at $T=2$ ($M \le 0$ in \texttt{Mamba-130m}, \texttt{Qwen3.5-2B} and \texttt{Qwen3.5-9B}), while replay $M$ remains near or below zero at most temperatures (Fig.~\ref{fig:loop-metric-T}).
 
 \begin{figure}[H]
     \centering
