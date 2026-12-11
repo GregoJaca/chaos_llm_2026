@@ -55,9 +55,18 @@ print("\nPOOLED")
 for k, v in pooled.items():
     print(f"  {k}: {v}")
 
+MODE_GROUP = {
+    "ar_greedy": "AR", "free_run_ar": "AR", "ar_pecs": "AR", "ind": "AR",
+    "teacher_forced": "Teacher-forced",
+    "loop": "Closed loop", "soft_loop": "Closed loop",
+    "replay": "Replay",
+}
 by_mode = {}
 for a, b in pairs:
-    by_mode.setdefault(a["mode"], []).append((a, b))
+    label = MODE_GROUP.get(a["mode"])
+    if label is None:
+        continue
+    by_mode.setdefault(label, []).append((a, b))
 mode_rows = [summarize(v, k) for k, v in sorted(by_mode.items()) if len(v) >= 5]
 mode_rows = [r for r in mode_rows if r]
 print("\nBY MODE")
@@ -66,8 +75,11 @@ for r in mode_rows:
           f"(+{r['det_pct']:.0f}%, up {100*r['det_up_frac']:.0f}%, p={r['det_p']:.1e}) "
           f"LAM {r['lam_first']:.3f}->{r['lam_last']:.3f} TT {r['tt_first']:.2f}->{r['tt_last']:.2f}")
 
+AR_SET = {"ar_greedy", "free_run_ar", "ar_pecs", "ind"}
 by_model = {}
 for a, b in pairs:
+    if a["mode"] not in AR_SET:
+        continue
     by_model.setdefault(a["model"], []).append((a, b))
 model_rows = [summarize(v, k) for k, v in sorted(by_model.items()) if len(v) >= 5]
 model_rows = [r for r in model_rows if r]

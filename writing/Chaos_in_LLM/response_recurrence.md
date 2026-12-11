@@ -38,11 +38,12 @@ artefact of the diagonal band.
 **New quantitative results.** We added RQA for 674 paired trajectories across
 models and generation modes. DET increases from 0.600 at the first layer to
 0.640 at the last layer (+6.7%, 62% of trajectories, Wilcoxon p = 2.5e-14).
-For autoregressive trajectories, trained Transformers increase by +22.8% (78%
-of trajectories, p = 9.3e-8), whereas Mamba decreases by 5.4% and randQwen by
-29.4%; the untrained Pythia-410M step-0 control is unchanged (+0.8%, p = 0.22).
+For autoregressive trajectories, trained Transformers increase by +26.2% (80%
+of trajectories, p = 1.5e-10), whereas Mamba changes by -4.1% (not significant)
+and randQwen by -28.0%; the untrained Pythia-410M step-0 control is unchanged
+(+0.8%, not significant).
 The increase persists across AR, teacher-forced, closed-loop, replay and PEC
-modes (+10% to +24%). This confirms that the recurrence analysis measures a
+modes (+10% to +26%). This confirms that the recurrence analysis measures a
 property of the network's depth rather than of a particular generation loop.
 
 We have added the new first/last-layer figure, the model-variety figure, and

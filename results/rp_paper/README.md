@@ -32,16 +32,18 @@ See `writing/Chaos_in_LLM/figures_pdf/RP/paper_selected/README.txt`.
 - `scripts/rp_aggregate_tables.py` — pooled/by-mode/by-model summaries.
 - `scripts/rp_paper_figures.py` — individual selected panels + selected RQA.
 - `scripts/rp_paper_combined.py` — the two combined paper figures.
-- `scripts/rp_make_tables.py` — the three main LaTeX tables.
-- `scripts/rp_make_supp_table.py` — optional per-model appendix table.
+- `scripts/rp_make_tables.py` - the six main LaTeX tables and the optional
+  per-model appendix table.
 
 ## Key numbers
 
 - Pooled over 674 trajectories: DET 0.600 → 0.640 (+6.7%, 62% up,
   Wilcoxon p = 2.5e-14).
-- Autoregressive, trained Transformers (n = 68): DET 0.441 → 0.541
-  (+22.8%, 78% up, p = 9.3e-8).
-- Autoregressive controls: Mamba −5.4% (n = 17), randQwen −29.4% (n = 12),
-  Pythia-410M step 0 +0.8% (n = 6, n.s.).
+- Autoregressive, trained Transformers (n = 88): DET 0.410 → 0.517
+  (+26.2%, 80% up, p = 1.5e-10).
+- Autoregressive controls: Mamba −4.1% (n = 19, n.s.), randQwen −28.0%
+  (n = 13), Pythia-410M step 0 +0.8% (n = 6, n.s.).
 - Within trained Transformers the layer increase persists across AR,
-  teacher-forced, closed-loop, replay and PEC modes (+10% to +24%).
+  teacher-forced, closed-loop and replay modes (+10% to +26%).
+- PECs and independent sampling are AR variants and are merged into AR;
+  CRN is a sampling control and is excluded from these tables.

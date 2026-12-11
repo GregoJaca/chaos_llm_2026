@@ -1,17 +1,15 @@
 \begin{table}[H]
 \centering
-\caption{First-to-last-layer change at RR $=0.03$ for trained Transformer models, split by generation mode. The layer effect persists across all modes.}
+\caption{First-to-last-layer change of DET at RR $=0.03$ for trained Transformer models, split by generation mode. $\Delta$DET is the relative change of the mean; ``up'' is the fraction of trajectories with a positive change.}
 \label{tab:rp_modes}
-\begin{tabular}{lrrrrrr}
+\begin{tabular}{lrrrr}
 \toprule
-Mode & $n$ & DET$_1$ & DET$_L$ & $\Delta$DET & up & $p$ \\
+Mode & DET$_1$ & DET$_L$ & $\Delta$DET & up \\
 \midrule
-AR & 68 & 0.441 & 0.541 & +22.8\% & 78\% & $9.3\times10^{-8}$ \\
-Teacher-forced & 33 & 0.466 & 0.553 & +18.7\% & 76\% & $5.1\times10^{-4}$ \\
-Closed loop & 263 & 0.571 & 0.629 & +10.0\% & 68\% & $4.6\times10^{-11}$ \\
-Replay & 97 & 0.527 & 0.599 & +13.8\% & 71\% & $1.6\times10^{-6}$ \\
-PECs & 12 & 0.395 & 0.488 & +23.7\% & 83\% & $9.3\times10^{-3}$ \\
-CRN+IND & 16 & 0.191 & 0.373 & +94.8\% & 88\% & $9.3\times10^{-4}$ \\
+AR & 0.410 & 0.517 & +26.2\% & 80\% \\
+Teacher-forced & 0.466 & 0.553 & +18.7\% & 76\% \\
+Closed loop & 0.571 & 0.629 & +10.0\% & 68\% \\
+Replay & 0.527 & 0.599 & +13.8\% & 71\% \\
 \bottomrule
 \end{tabular}
 \end{table}
