@@ -100,18 +100,18 @@
 
 \title[Chaos in LLMs?]{Chaos in LLMs?}
 
+
 \author{Gregorio Jaca}
 \affiliation{Department of Theoretical Physics, Institute of Physics, Budapest University of Technology and Economics, Muegyetem rkp. 3, Budapest, H-1111, Hungary}
 
-\author{J�nos T�r�k}
+\author{János Török}
 \affiliation{Department of Theoretical Physics, Institute of Physics, Budapest University of Technology and Economics, Muegyetem rkp. 3, Budapest, H-1111, Hungary}
 \affiliation{HUN-REN-BME Morphodynamics Research Group, Muegyetem rkp. 3, Budapest, 1111, Hungary}
 \email{torok.janos@ttk.bme.hu}
 
-
-\author{Krist�f Benedek}
+\author{Kristóf Benedek}
 \affiliation{Department of Theoretical Physics, Institute of Physics, Budapest University of Technology and Economics, Muegyetem rkp. 3, Budapest, H-1111, Hungary}
-\affiliation{Institute of Technical Physics and Materials Science, HUN-REN Centre for Energy Research, Konkoly-Thege Mikl�s �t 29-33, P.O. Box 49, Budapest, H-1525, Hungary}%
+\affiliation{Institute of Technical Physics and Materials Science, HUN-REN Centre for Energy Research, Konkoly-Thege Miklós út 29-33, P.O. Box 49, Budapest, H-1525, Hungary}%
 % \email{kristof.benedek@edu.bme.hu}
 \date{\today}
 
@@ -130,7 +130,7 @@ From the standpoint of nonlinear dynamics, an LLM forward pass defines a discret
 Because of these differences, observing that two nearby greedy trajectories diverge does not by itself prove deterministic chaos in the dynamical-systems sense. Divergence could arise from continuous exponential amplification inside the network, or simply from a small, non-amplifying perturbation crossing a discrete token-selection boundary. Similarly, finding that individual Transformer blocks have local Jacobian norms above unity does not guarantee that perturbations grow across the full depth or over long generation horizons.
 % GGG im not sure I love that it mentions the results already, I might edit later.
 
-In this work, we test these mechanisms directly by separating network propagation, discrete token selection, and continuous feedback across nine trained Transformer LLMs, a state-space model without attention (\texttt{Mamba-130m}), and a randomly initialized Transformer (\texttt{randQwen}). Our main contributions are:
+In this work, we test these mechanisms directly by separating network propagation, discrete token selection, and continuous feedback across ten trained Transformer LLMs, a state-space model without attention (\texttt{Mamba-130m}), and a randomly initialized Transformer (\texttt{randQwen}). Our main contributions are:
 \begin{enumerate}
     \item \textbf{Single-block vs.\ multi-layer propagation:} Operator Jacobians show that self-attention and feed-forward blocks locally stretch perturbations while normalization removes the radial component. Consecutive singular directions rotate by $78^\circ\text{--}87^\circ$, more aligned than in a random control. The hidden-state norm grows substantially, so the relative perturbation generally remains controlled and decreases across layers. 
     \item \textbf{Autoregressive divergence vs.\ teacher forcing:} Using teacher forcing to eliminate discrete token sampling shows that the Transformer forward map does not amplify prompt perturbations exponentially over generated tokens. Under sliding-window attention, the step at which each layer stops attending to a prompt perturbation follows a deterministic formula.
@@ -514,13 +514,7 @@ The relative perturbation initially rises in shallow layers, then diverges by mo
 We follow perturbations during generation. The dense-Gaussian radius $r$ is calibrated per model (600-token ladder; smallest $r$ with greedy divergence; Table~\ref{tab:long-horizon}). Divergence begins at the first token differing from the unperturbed greedy reference, provided at least $25$ tokens differ within some $50$-token window. Replay feeds the expected embeddings $e_{\mathrm{ref}}(t)$ recorded along the unperturbed AR reference trajectory.
 % GGG rewrite clear and concise.
 
-% Figures~\ref{fig:long-horizon-ar-ds15} and~\ref{fig:long-horizon-ar-randqwen} show $\|\delta h_\ell(t)\|$ for \texttt{DeepSeek-1.5B} and \texttt{randQwen}:
-% (a) In greedy AR the perturbation stays small until the token differs from the reference ($73\%$ of directions in \texttt{DeepSeek-1.5B} at median $t=44$; $100\%$ in \texttt{randQwen} at median $t=50$), then jumps by two to three orders of magnitude at all layers.
-% (b) Teacher forcing removes the jumps: the perturbation decays or plateaus.
-% (c) AR-reference replay likewise stays bounded, with no divergence.
-% (d) Closed loop at $T=1$ amplifies the perturbation from early times ($100\%$ divergence at median $t=9$ in \texttt{DeepSeek-1.5B}; $37\%$ at median $t=38$ in \texttt{randQwen}, with slow growth). 
-
-Figures~\ref{fig:long-horizon-ar-ds15} and~\ref{fig:long-horizon-ar-randqwen} show $\|\delta h_\ell(t)\|$ for \texttt{DeepSeek-1.5B} and \texttt{randQwen}:
+Figures~\ref{fig:long-horizon-ar-ds15} and~\ref{fig:long-horizon-ar-randqwen} plot $\|\delta h_\ell(t)\|$ for \texttt{DeepSeek-1.5B} and \texttt{randQwen} and show:
 (a) In greedy AR the perturbation stays small until the token differs from the reference, then jumps by two to three orders of magnitude at all layers and saturates.
 (b) Teacher forcing removes the jumps: the perturbation decays or plateaus.
 (c) AR-reference replay likewise stays bounded, with no divergence.
@@ -572,10 +566,9 @@ Under teacher forcing or greedy decoding before a token change, every new token 
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\linewidth]{figures/pack_loop_loglog_ds15.pdf}
-    \includegraphics[width=\linewidth]{figures/pack_loop_loglog_randqwen.pdf}
+    \includegraphics[width=\linewidth]{figures/pack_loop_loglog_ds15_randqwen_smooth3.pdf}
     % \caption{Closed loop vs.\ network-only replay at $T=1$ for \texttt{DeepSeek-1.5B} ($32$ directions, last saved layer). Left: normalized response $\|\delta h_L(t)\|/\|\delta h_L(1)\|$ (median and IQR band). Right: matched per-direction feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ with saturating fit $\exp[L_\infty(1-e^{-t/\tau})]$ ($L_\infty = 5.3$ nats, $\tau = 29$ steps, $R^2 = 0.60$).}
-    \caption{Closed loop vs.\ network-only replay at $T=1$ for \texttt{DeepSeek-1.5B} and \texttt{randQwen}. (a) normalized response $\|\delta h_L(t)\|/\|\delta h_L(1)\|$ (median and IQR band). (b) feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ with saturating fit $\exp[L_\infty(1-e^{-t/\tau})]$ (Deepseek: $L_\infty = 5.3$ nats, $\tau = 29$ steps, $R^2 = 0.60$) (randQwen: $L_\infty = 3.2$ nats, $\tau = 1141$ steps, $R^2 = 0.99$).}
+    \caption{Closed loop vs.\ network-only replay at $T=1$ for \texttt{DeepSeek-1.5B} and \texttt{randQwen}. (a) Normalized response $\|\delta h_L(t)\|/\|\delta h_L(1)\|$ (median and IQR band). (b) Feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ with the exponential saturation fit $\exp[L_\infty(1-e^{-t/\tau})]$ to the 3-point moving average of the median ratio (DeepSeek-1.5B: $L_\infty = 5.3$ nats, $\tau = 31$ steps, $R^2 = 0.77$) (randQwen: $L_\infty = 3.2$ nats, $\tau = 1141$ steps, $R^2 = 0.99$).}
     \label{fig:loop-loglog-ds15}
 \end{figure}
 
@@ -646,11 +639,13 @@ Recurrence plots show when a trajectory returns to a hidden state it has visited
 \end{figure}
 
 At the first layer (Fig.~\ref{fig:rp_comparison_layers}a,c), recurrence is dominated by vertical and horizontal stripes. The state recurs mainly when the same token appears again, so the representation is still local and lexical. At the last layer (Fig.~\ref{fig:rp_comparison_layers}b,d), the same trajectories develop diagonal segments and extended blocks. In (b), the block near steps $150$--$250$ coincides with an extended reasoning segment; no comparable block is visible in (a). The last-layer plot in (d) also develops diagonal segments and block structure. The recurrence quantification agrees: DET rises from $0.19$ to $0.34$ and from $0.24$ to $0.36$, and LAM from $0.05$ to $0.25$ and from $0.20$ to $0.23$. A higher DET means that the last-layer trajectory repeats extended sequences rather than individual tokens; a higher LAM means that it also remains in the same state for several consecutive steps. The other candidate is weaker but informative: the replay trajectory has DET $0.34\to0.38$ and diagonal segments in both layers.
+% GGG
 % CCC: exact sources: rp_selected_src/linguistics_syntax.npz (a,b) and pecs_interstellar_propulsion_review.npz (c,d); h_first/h_last; cosine distance; quantile threshold RR=0.03; Theiler w=1. Panel titles give DET/LAM/TT only; the caption deliberately omits prompt names. Exact values: (a) 0.191/0.049/2.06, (b) 0.338/0.250/2.40, (c) 0.239/0.195/2.11, (d) 0.363/0.233/2.41. Block in (b) checked against decoded text: tokens 150-250 are the repeated restatement. RQA generated by scripts/rp_paper_figures.py.
 
 
 
-To test whether this layer difference is generic, we computed the same quantities for $674$ trajectories across all models and generation modes. Pooled over all modes, DET increases from $0.600$ to $0.640$ ($+6.7\%$; $62\%$ of trajectories increase; Wilcoxon signed-rank $p=2.5\times10^{-14}$). The increase is not uniform across network types. For autoregressive trajectories, trained Transformers increase by $+26.2\%$ ($80\%$ of trajectories; $p=1.5\times10^{-10}$), whereas \texttt{Mamba} changes by $-4.1\%$ (not significant) and \texttt{randQwen} by $-28.0\%$. The untrained \texttt{Pythia-410M} step-$0$ control is unchanged ($+0.8\%$). Thus the first-to-last layer increase is associated with training and with the Transformer architecture; it is not a generic property of any sequence of hidden states. Table~\ref{tab:rp_groups} gives the group statistics.
+To test whether this layer difference is generic, we computed the same quantities for $674$ trajectories across models and generation modes. DET increases overall, but the increase is not uniform: it is strong in trained Transformers, absent or reversed in the \texttt{Mamba} and \texttt{randQwen} controls, and unchanged in the untrained \texttt{Pythia-410M} step-$0$ control (Table~\ref{tab:rp_groups}). The layer increase is therefore associated with training and with the Transformer architecture, not with any sequence of hidden states.
+% CCC: paragraph shortened per your note; full numbers and p-values are in tab_rp_groups.tex and in the CCC line below.
 % CCC: scripts/rp_broad_rqa.py + scripts/rp_make_tables.py; 674 paired trajectories, RR=0.03, cosine, Theiler=1. AR group = ar_greedy + free_run_ar + ar_pecs + ind (one reference trajectory per file; perturbed ensemble members are not counted separately). "Trained Transformer" = ds15, qwen25, qwen34, qwen35, phi, pythia410. Group sizes: trained 88, Mamba 19, randQwen 13. Wilcoxon p-values (DET): trained 1.5e-10, Mamba 0.10, randQwen 0.0034, Pythia step 0 0.22 (n=6; not shown in the table). LAM: trained +126.1% (p=1.6e-13), Mamba +85.0% (p=0.011), randQwen -27.4% (p=0.0024). TT: trained +33.0% (p=8.7e-11), Mamba +120.9% (p=0.0028), randQwen -22.8% (p=0.0017). PECs and independent sampling are AR variants and are merged into the AR group everywhere; CRN is a sampling control and is not used in these tables.
 
 \input{figures_pdf/RP/paper_selected/tab_rp_groups.tex}
@@ -693,7 +688,7 @@ This distinction clarifies why reproducibility in deterministic inference hinges
 
 \begin{acknowledgments}
 Support from the Hungarian National Research, Development and Innovation Office NKFIH (149429, TKP2021-NVA-02 and TKP2021-EGA-02) is acknowledged.
-Krist�f Benedek acknowledges the support from the Doctoral Excellence Fellowship Programme (DCEP), founded by the National Research Development and Innovation Fund of the Ministry of Culture and Innovation and the Budapest University of Technology and Economics. 
+Kristóf Benedek acknowledges the support from the Doctoral Excellence Fellowship Programme (DCEP), founded by the National Research Development and Innovation Fund of the Ministry of Culture and Innovation and the Budapest University of Technology and Economics. 
 Results were obtained by using the HPC cluster of the Budapest University of Technology and Economics, Department of Theoretical Physics.
 \end{acknowledgments}
 
@@ -770,7 +765,7 @@ The matched ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ ($64$ paired d
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\linewidth]{figures/pack_loop_ratio_per_model_linlog.pdf}
+    \includegraphics[width=\linewidth]{figures/pack_loop_ratio_universal_exp_smooth3.pdf}
     \caption{Per-model feedback ratio $a_{\mathrm{closed}}(t)/a_{\mathrm{replay}}(t)$ at $T=1$, overlaid with the saturating fit $\exp[L_\infty(1 - e^{-t/\tau})]$ and $R^2_{\log}$ computed on $\log(a_{\mathrm{closed}}/a_{\mathrm{replay}})$.}
     \label{fig:loop-ratio-linlog}
 \end{figure}
