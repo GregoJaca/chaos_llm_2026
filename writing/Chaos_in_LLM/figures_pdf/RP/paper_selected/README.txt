@@ -2,13 +2,11 @@ Recurrence-plot figures for the paper (RR = 0.03)
 =================================================
 
 PRIMARY FIGURES
-  fig_first_last_2pairs.pdf   four panels of DeepSeek-1.5B; left column is
-                              the first layer, right column the last layer.
-                              Each panel title gives DET/LAM/TT only.
-                              Row 1: linguistics/syntax, row 2: PEC trajectory.
   fig_first_last_2pairs_layer0_layerlast.pdf
-                              same two trajectories, but left column is layer 0
-                              (input embedding) and right column is the last layer.
+                              PAPER FIGURE: same two trajectories of DeepSeek-1.5B,
+                              left column layer 0 (input embedding), right column
+                              the last layer. Each panel title gives DET/LAM/TT.
+  fig_first_last_2pairs.pdf   older layer-1 version of the same layout (not used).
   fig_last_layer_variety.pdf  four last-layer panels, each titled with the model:
                               (a) DeepSeek-1.5B closed loop T=0.1,
                               (b) Qwen3.5-2B closed loop T=1e-9,
@@ -27,7 +25,6 @@ TABLES
   tab_rp_modes.tex         DET, by generation mode (no n, no p).
   tab_rp_modes_delta.tex   relative Delta DET / Delta LAM / Delta TT, by mode.
   tab_rp_models_all.tex    optional appendix table, AR only, per model.
-  tab_rp_selected.tex      older four-candidate table; NOT included in the paper.
 
 PARAMETERS
   distance        cosine, 1 - cos(x,y)

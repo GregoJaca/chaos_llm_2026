@@ -1,8 +1,4 @@
-"""Emit the revised paper tables from the RR=0.03 RQA table.
-
-AR includes ar_greedy, free_run_ar, ar_pecs and ind. CRN is a sampling
-control and is not used in these tables.
-"""
+"""Emit the revised paper tables for layer 0 -> last layer at RR=0.03."""
 from __future__ import annotations
 
 import csv
@@ -31,14 +27,14 @@ NAME = {
 
 
 def load():
-    rows = list(csv.DictReader(open(ROOT / "results/rp_paper/rqa_all_rr003.csv", encoding="utf-8")))
+    rows = list(csv.DictReader(open(ROOT / "results/rp_paper/rqa_layer0_last_rr003.csv", encoding="utf-8")))
     for r in rows:
         for k in ("det", "lam", "tt"):
             r[k] = float(r[k])
     by = {}
     for r in rows:
         by.setdefault(r["relpath"], {})[r["layer"]] = r
-    return [(v["first"], v["last"]) for v in by.values() if "first" in v and "last" in v]
+    return [(v["layer0"], v["last"]) for v in by.values() if "layer0" in v and "last" in v]
 
 
 def summary(ps, label):
@@ -46,7 +42,7 @@ def summary(ps, label):
     for k in ("det", "lam", "tt"):
         a = np.array([p[0][k] for p in ps])
         b = np.array([p[1][k] for p in ps])
-        out[k + "1"] = a.mean()
+        out[k + "0"] = a.mean()
         out[k + "L"] = b.mean()
         out[k + "pct"] = 100 * (b.mean() / a.mean() - 1) if a.mean() != 0 else np.nan
         out[k + "up"] = 100 * np.mean(b > a)
@@ -74,41 +70,28 @@ def group_table(name, metric, title, caption):
         r"\begin{table}[H]", r"\centering", rf"\caption{{{caption}}}",
         rf"\label{{{title}}}",
         r"\begin{tabular}{lrrrrr}", r"\toprule",
-        rf"Group & $n$ & {metric}$_1$ & {metric}$_L$ & $\Delta${metric} & up \\", r"\midrule",
+        rf"Group & $n$ & {metric}$_0$ & {metric}$_L$ & $\Delta${metric} & up \\", r"\midrule",
     ]
     for r in g:
-        lines.append(
-            f"{r['label']} & {r['n']} & {r[metric.lower()+'1']:.3f} & {r[metric.lower()+'L']:.3f} & "
-            f"{r[metric.lower()+'pct']:+.1f}\\% & {r[metric.lower()+'up']:.0f}\\% \\\\"
-        )
+        m = metric.lower()
+        lines.append(f"{r['label']} & {r['n']} & {r[m+'0']:.3f} & {r[m+'L']:.3f} & "
+                     f"{r[m+'pct']:+.1f}\\% & {r[m+'up']:.0f}\\% \\\\")
     lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
     write(name, lines)
 
 
-group_table(
-    "tab_rp_groups.tex", "DET",
-    "tab:rp_groups",
-    r"First-to-last-layer change of DET for autoregressive trajectories at RR $=0.03$, "
-    r"grouped by network type. $\Delta$DET is the relative change of the mean; ``up'' is the "
-    r"fraction of trajectories with a positive change. AR includes all autoregressive trajectories used in the main analysis.",
-)
-group_table(
-    "tab_rp_groups_lam.tex", "LAM",
-    "tab:rp_groups_lam",
-    r"First-to-last-layer change of LAM for the same groups and trajectories as "
-    r"Table~\ref{tab:rp_groups}.",
-)
-group_table(
-    "tab_rp_groups_tt.tex", "TT",
-    "tab:rp_groups_tt",
-    r"First-to-last-layer change of TT for the same groups and trajectories as "
-    r"Table~\ref{tab:rp_groups}.",
-)
+group_table("tab_rp_groups.tex", "DET", "tab:rp_groups",
+            r"Layer-0-to-last-layer change of DET for autoregressive trajectories at RR $=0.03$, "
+            r"grouped by network type. $\Delta$DET is the relative change of the mean; ``up'' is "
+            r"the fraction of trajectories with a positive change.")
+group_table("tab_rp_groups_lam.tex", "LAM", "tab:rp_groups_lam",
+            r"Layer-0-to-last-layer change of LAM for the same groups and trajectories.")
+group_table("tab_rp_groups_tt.tex", "TT", "tab:rp_groups_tt",
+            r"Layer-0-to-last-layer change of TT for the same groups and trajectories.")
 
 lines = [
     r"\begin{table}[H]", r"\centering",
-    r"\caption{Relative first-to-last-layer changes of DET, LAM and TT for the groups of "
-    r"Table~\ref{tab:rp_groups}.}",
+    r"\caption{Relative layer-0-to-last-layer changes of DET, LAM and TT for the groups listed in the table.}",
     r"\label{tab:rp_groups_delta}",
     r"\begin{tabular}{lrrr}", r"\toprule",
     r"Group & $\Delta$DET & $\Delta$LAM & $\Delta$TT \\", r"\midrule",
@@ -118,26 +101,25 @@ for r in g:
 lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
 write("tab_rp_groups_delta.tex", lines)
 
-# mode tables (trained Transformers only)
 tr = [p for p in pairs if p[0]["model"] in TR]
 m = [summary([p for p in tr if p[0]["mode"] in ms], lab) for ms, lab in MODES]
 lines = [
     r"\begin{table}[H]", r"\centering",
-    r"\caption{First-to-last-layer change of DET at RR $=0.03$ for trained Transformer models, "
+    r"\caption{Layer-0-to-last-layer change of DET at RR $=0.03$ for trained Transformer models, "
     r"split by generation mode. $\Delta$DET is the relative change of the mean; ``up'' is the "
     r"fraction of trajectories with a positive change.}",
     r"\label{tab:rp_modes}",
     r"\begin{tabular}{lrrrr}", r"\toprule",
-    r"Mode & DET$_1$ & DET$_L$ & $\Delta$DET & up \\", r"\midrule",
+    r"Mode & DET$_0$ & DET$_L$ & $\Delta$DET & up \\", r"\midrule",
 ]
 for r in m:
-    lines.append(f"{r['label']} & {r['det1']:.3f} & {r['detL']:.3f} & {r['detpct']:+.1f}\\% & {r['detup']:.0f}\\% \\\\")
+    lines.append(f"{r['label']} & {r['det0']:.3f} & {r['detL']:.3f} & {r['detpct']:+.1f}\\% & {r['detup']:.0f}\\% \\\\")
 lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
 write("tab_rp_modes.tex", lines)
 
 lines = [
     r"\begin{table}[H]", r"\centering",
-    r"\caption{Relative first-to-last-layer changes of DET, LAM and TT by generation mode for "
+    r"\caption{Relative layer-0-to-last-layer changes of DET, LAM and TT by generation mode for "
     r"trained Transformer models.}",
     r"\label{tab:rp_modes_delta}",
     r"\begin{tabular}{lrrr}", r"\toprule",
@@ -148,15 +130,14 @@ for r in m:
 lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
 write("tab_rp_modes_delta.tex", lines)
 
-# optional per-model table, merged AR
 lines = [
     r"\begin{table}[H]", r"\centering",
-    r"\caption{Autoregressive trajectories only: first-to-last-layer change of DET at "
+    r"\caption{Autoregressive trajectories only: layer-0-to-last-layer change of DET at "
     r"RR $=0.03$ for each model. $\Delta$DET is the relative change of the mean. Models with "
     r"$n<3$ are omitted.}",
     r"\label{tab:rp_models_all}",
     r"\begin{tabular}{lrrrr}", r"\toprule",
-    r"Model & $n$ & DET$_1$ & DET$_L$ & $\Delta$DET \\", r"\midrule",
+    r"Model & $n$ & DET$_0$ & DET$_L$ & $\Delta$DET \\", r"\midrule",
 ]
 order = ["ds15", "qwen25", "qwen34", "qwen35", "phi", "pythia410",
          "mamba130", "mamba370", "mamba790",
@@ -166,6 +147,6 @@ for key in order:
     if len(ps) < 3:
         continue
     r = summary(ps, NAME.get(key, key))
-    lines.append(f"{r['label']} & {r['n']} & {r['det1']:.3f} & {r['detL']:.3f} & {r['detpct']:+.1f}\\% \\\\")
+    lines.append(f"{r['label']} & {r['n']} & {r['det0']:.3f} & {r['detL']:.3f} & {r['detpct']:+.1f}\\% \\\\")
 lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
 write("tab_rp_models_all.tex", lines)

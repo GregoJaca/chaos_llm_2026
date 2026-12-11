@@ -403,8 +403,17 @@ R_{i,j}(\epsilon) = \Theta\!\left(\epsilon - d_{\mathrm{cos}}\big(h_\ell(i), h_\
 \end{equation}
 where $d_{\mathrm{cos}}(\mathbf{x},\mathbf{y}) = 1 - (\mathbf{x}\cdot\mathbf{y})/(\|\mathbf{x}\|\|\mathbf{y}\|)$ and $\Theta$ is the Heaviside step function. A nonzero entry marks two generated steps with nearly parallel hidden states. Cosine distance is used because it is insensitive to the growth of the state norm with depth. A Theiler window of one step removes the main diagonal from all statistics.
 
-The threshold is chosen by fixing the recurrence rate (RR), rather than fixing $\epsilon$. At a fixed $\epsilon$, RR varies significantly between layers because the distance scale of the hidden states changes with depth; plots and metrics cannot be compared across layers.  From $R$ we compute three standard recurrence-quantification quantities \cite{MARWAN2007237}. Determinism (DET) is the fraction of recurrent points that lie on diagonal lines. Laminarity (LAM) is the fraction that lie on vertical lines. Trapping time (TT) is their mean length. Vertical lines mean that the trajectory remains in the same state for several steps, which is the signature of a repetition loop.
-% GGG add the math definition for each RR DET and LAM
+The threshold is chosen by fixing the recurrence rate
+\begin{equation}
+\mathrm{RR} = \frac{1}{N^2}\sum_{i,j=1}^{N} R_{i,j},
+\end{equation}
+rather than fixing $\epsilon$. At a fixed $\epsilon$, RR varies significantly between layers because the distance scale of the hidden states changes with depth; plots and metrics cannot be compared across layers. From $R$ we compute three standard recurrence-quantification quantities \cite{MARWAN2007237}. Determinism and laminarity are
+\begin{equation}
+\mathrm{DET}=\frac{\sum_{l\ge 2} l\,P(l)}{\sum_{l\ge 1} l\,P(l)},
+\qquad
+\mathrm{LAM}=\frac{\sum_{v\ge 2} v\,P(v)}{\sum_{v\ge 1} v\,P(v)},
+\end{equation}
+where $P(l)$ and $P(v)$ are the numbers of diagonal and vertical lines of length $l$ and $v$. Trapping time (TT) is the mean vertical-line length. Vertical lines mean that the trajectory remains in the same state for several steps, which is the signature of a repetition loop.
 
 \section{Results}
 \label{sec:results}
@@ -625,24 +634,24 @@ Fig.~\ref{fig:loop-fsle} plots the finite-scale Lyapunov exponent $\log S / t_S$
 \label{subsec:rp_results}
 
 Recurrence plots show when a trajectory returns to a hidden state it has visited before.
-At the first layer (Fig.~\ref{fig:rp_comparison_layers}a,c), recurrence is dominated by vertical and horizontal stripes, which correspond to repeated tokens. 
+At layer 0 (Fig.~\ref{fig:rp_comparison_layers}a,c), recurrence is dominated by vertical and horizontal stripes, which correspond to repeated tokens. 
 %The state recurs mainly when the same token appears again, so the representation is still local and lexical. 
 In the last layers, a reasoning block can often be identified in the last-layer RP (b). % GGG
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\linewidth]{figures_pdf/RP/paper_selected/fig_first_last_2pairs.pdf}
-    \caption{First and last layer recurrence plots of \texttt{DeepSeek-1.5B} (cosine distance, RR $=0.03$, Theiler window $1$). Left: first layer. Right: column the last layer.}
+    \includegraphics[width=\linewidth]{figures_pdf/RP/paper_selected/fig_first_last_2pairs_layer0_layerlast.pdf}
+    \caption{Layer 0 and last layer recurrence plots of \texttt{DeepSeek-1.5B} (cosine distance, RR $=0.03$, Theiler window $1$). Left: layer 0. Right: last layer.}
     \label{fig:rp_comparison_layers}
 \end{figure}
 
 At the last layer (Fig.~\ref{fig:rp_comparison_layers}b,d), the same trajectories have more diagonal segments and extended blocks, and DET and LAM increase. 
-We computed these quantities across models and generation modes. DET increases overall, but the increase is not uniform: it is strong in trained Transformers, absent or reversed in the \texttt{Mamba} and \texttt{randQwen} controls. The layer increase is therefore associated with training and with the Transformer architecture.
+We computed these quantities across models and generation modes. DET increases from layer 0 to the last layer in every group, but the accompanying changes in LAM and TT differ (Table~\ref{tab:rp_groups_delta}). The growth of diagonal structure with depth is therefore generic, while the balance between diagonal and vertical recurrence is model-dependent.
 % A higher DET means that the last-layer trajectory repeats extended sequences rather than individual tokens; a higher LAM means that it also remains in the same state for several consecutive steps.
 
 \input{figures_pdf/RP/paper_selected/tab_rp_groups_delta.tex}
 
-The layer increase also persists across generation modes (Table~\ref{tab:rp_modes}). Within trained Transformers, DET rises by $+26.2\%$ for autoregressive generation, $+18.7\%$ for teacher forcing, $+10.0\%$ for closed-loop generation, and $+13.8\%$ for replay. Teacher forcing and replay remove output feedback, so the layer difference is a property of the network representation at each depth rather than of the generation loop.
+The layer increase also persists across generation modes (Table~\ref{tab:rp_modes_delta}). Within trained Transformers, DET rises by $+52.0\%$ for autoregressive generation, $+29.6\%$ for teacher forcing, $+37.4\%$ for closed-loop generation, and $+41.2\%$ for replay. Teacher forcing and replay remove output feedback, so the layer difference is a property of the network representation at each depth rather than of the generation loop.
 
 \input{figures_pdf/RP/paper_selected/tab_rp_modes_delta.tex}
 

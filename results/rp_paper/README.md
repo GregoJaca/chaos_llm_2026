@@ -39,11 +39,12 @@ See `writing/Chaos_in_LLM/figures_pdf/RP/paper_selected/README.txt`.
 
 - Pooled over 674 trajectories: DET 0.600 → 0.640 (+6.7%, 62% up,
   Wilcoxon p = 2.5e-14).
-- Autoregressive, trained Transformers (n = 88): DET 0.410 → 0.517
-  (+26.2%, 80% up, p = 1.5e-10).
-- Autoregressive controls: Mamba −4.1% (n = 19, n.s.), randQwen −28.0%
-  (n = 13), Pythia-410M step 0 +0.8% (n = 6, n.s.).
-- Within trained Transformers the layer increase persists across AR,
-  teacher-forced, closed-loop and replay modes (+10% to +26%).
+- Autoregressive, trained Transformers (n = 88), layer 0 to last: DET
+  0.340 → 0.517 (+52.0%, 92% up, p = 3.3e-13).
+- Autoregressive controls, layer 0 to last: Mamba +17.4% (n = 19), randQwen
+  +110.8% (n = 13); the sign of the LAM change differs (Mamba -33.1%,
+  randQwen +116.2%).
+- Within trained Transformers DET increases in all modes: AR +52.0%,
+  teacher-forced +29.6%, closed loop +37.4%, replay +41.2%.
 - PECs and independent sampling are AR variants and are merged into AR;
   CRN is a sampling control and is excluded from these tables.

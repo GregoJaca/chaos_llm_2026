@@ -1,14 +1,14 @@
 \begin{table}[H]
 \centering
-\caption{First-to-last-layer change of TT for the same groups and trajectories as Table~\ref{tab:rp_groups}.}
+\caption{Layer-0-to-last-layer change of TT for the same groups and trajectories.}
 \label{tab:rp_groups_tt}
 \begin{tabular}{lrrrrr}
 \toprule
-Group & $n$ & TT$_1$ & TT$_L$ & $\Delta$TT & up \\
+Group & $n$ & TT$_0$ & TT$_L$ & $\Delta$TT & up \\
 \midrule
-Trained Transformer & 88 & 1.460 & 1.942 & +33.0\% & 81\% \\
-Mamba (130/370/790M) & 19 & 0.633 & 1.399 & +120.9\% & 58\% \\
-randQwen (g=0.35/1/4) & 13 & 8.589 & 6.634 & -22.8\% & 8\% \\
+Trained Transformer & 88 & 3.553 & 1.942 & -45.3\% & 70\% \\
+Mamba (130/370/790M) & 19 & 1.695 & 1.399 & -17.4\% & 26\% \\
+randQwen (g=0.35/1/4) & 13 & 51.245 & 6.634 & -87.1\% & 77\% \\
 \bottomrule
 \end{tabular}
 \end{table}
