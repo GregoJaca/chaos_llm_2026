@@ -33,6 +33,9 @@ PARAMETERS
   RQA             DET, LAM, TT from src/chaos_llm/rp/metrics.py
   plot style      black/white, no colour, no added guide lines;
                   axes labelled "Step i" and "Step j"; titles as above
+  PDF quality     individual panels embed the RP at 2064 px per axis;
+                  combined panels at >=1579 px per axis (no downsampling of
+                  the 1025-step matrices)
 
 SOURCE TRAJECTORIES
   A  ar_existing/ds15/ar_long_traj4/linguistics_syntax.npz   (N=1000)

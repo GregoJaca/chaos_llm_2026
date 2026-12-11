@@ -63,7 +63,7 @@ def main():
             title = f"DET {m['det']:.2f} | LAM {m['lam']:.2f} | TT {m['tt']:.1f}"
             draw(axes[r, c], R, title, next(letters))
     fig.subplots_adjust(left=0.09, right=0.98, bottom=0.07, top=0.95, hspace=0.34, wspace=0.26)
-    fig.savefig(OUT / "fig_first_last_2pairs.pdf", format="pdf", bbox_inches="tight")
+    fig.savefig(OUT / "fig_first_last_2pairs.pdf", format="pdf", bbox_inches="tight", dpi=600)
     fig.savefig(OUT / "fig_first_last_2pairs.png", dpi=180)
     plt.close(fig)
 
@@ -74,7 +74,7 @@ def main():
         R, _ = rp(fn, "last")
         draw(ax, R, model, next(letters), title_size=12.5)
     fig.subplots_adjust(left=0.09, right=0.98, bottom=0.08, top=0.95, hspace=0.30, wspace=0.26)
-    fig.savefig(OUT / "fig_last_layer_variety.pdf", format="pdf", bbox_inches="tight")
+    fig.savefig(OUT / "fig_last_layer_variety.pdf", format="pdf", bbox_inches="tight", dpi=600)
     fig.savefig(OUT / "fig_last_layer_variety.png", dpi=180)
     plt.close(fig)
     print("wrote combined figures to", OUT)

@@ -66,7 +66,7 @@ def save_single(R, path, title):
     fig, ax = plt.subplots(figsize=(3.5, 3.5))
     _style(ax, R, title)
     fig.tight_layout(pad=0.3)
-    fig.savefig(path, format="pdf", bbox_inches="tight")
+    fig.savefig(path, format="pdf", bbox_inches="tight", dpi=800)
     plt.close(fig)
 
 
