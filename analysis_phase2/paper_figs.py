@@ -94,7 +94,7 @@ def build_long_horizon(D):
         for idx, (ax, (kind, lbl)) in enumerate(zip(axes.flat, SLOTS)):
             horizon_panel(ax, D, tag, kind, lbl, mark_div=True,
                           show_legend=(idx == 0))
-        fig.supxlabel(r"generated token $t$", y=0.01)
+        fig.supxlabel(r"$t$", y=0.01)
         fig.supylabel(r"$a(t,\ell)=\|\delta h_t\|/\|\delta h_1\|$", x=0.01)
         fig.tight_layout(rect=(0.025, 0.03, 1.0, 1.0))
         save(fig, f"long_horizon_ar_{tag}.png")
@@ -113,7 +113,7 @@ def build_long_horizon(D):
                   r"$\ell \approx 3L/4$", r"$\ell \approx L$"]
         fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 1.01),
                    ncol=4, frameon=False)
-        fig.supxlabel(r"generated token $t$", y=0.01)
+        fig.supxlabel(r"$t$", y=0.01)
         fig.supylabel(r"$a(t,\ell)$", x=0.01)
         fig.tight_layout(rect=(0.025, 0.03, 1.0, 0.96))
         save(fig, fname)
@@ -142,7 +142,7 @@ def build_long_horizon(D):
                                               "replay_loop")]
     fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 1.01),
                ncol=4, frameon=False)
-    fig.supxlabel(r"first divergence step $t$", y=0.01)
+    fig.supxlabel(r"$t$", y=0.01)
     fig.supylabel("diverged fraction", x=0.01)
     fig.tight_layout(rect=(0.025, 0.03, 1.0, 0.96))
     save(fig, "long_horizon_divergence_ecdf.png")
@@ -270,7 +270,7 @@ def build_loop_ratios(D):
     ax.set_xscale("log")
     ax.set_yscale("log")
     ax.axhline(1.0, color="k", ls=":", lw=0.9)
-    ax.set_xlabel("step $t$")
+    ax.set_xlabel(r"$t$")
     ax.set_ylabel(r"$a_\mathrm{closed}/a_\mathrm{replay}$")
     ax.set_title("DeepSeek-1.5B: closed loop vs matched replay (log--log)", loc="left")
     ax.legend(fontsize=9)

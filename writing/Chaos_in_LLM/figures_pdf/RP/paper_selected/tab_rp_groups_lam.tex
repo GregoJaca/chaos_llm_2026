@@ -1,0 +1,14 @@
+\begin{table}[H]
+\centering
+\caption{Layer-0-to-last-layer change of LAM for the same groups and trajectories.}
+\label{tab:rp_groups_lam}
+\begin{tabular}{lrrrrr}
+\toprule
+Group & $n$ & LAM$_0$ & LAM$_L$ & $\Delta$LAM & up \\
+\midrule
+Trained Transformer & 88 & 0.104 & 0.176 & +69.2\% & 70\% \\
+Mamba (130/370/790M) & 19 & 0.099 & 0.066 & -33.1\% & 21\% \\
+randQwen (g=0.35/1/4) & 13 & 0.273 & 0.589 & +116.2\% & 92\% \\
+\bottomrule
+\end{tabular}
+\end{table}

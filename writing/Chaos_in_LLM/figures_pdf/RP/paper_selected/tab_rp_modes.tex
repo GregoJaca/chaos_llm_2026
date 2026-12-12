@@ -1,0 +1,15 @@
+\begin{table}[H]
+\centering
+\caption{Layer-0-to-last-layer change of DET at RR $=0.03$ for trained Transformer models, split by generation mode. $\Delta$DET is the relative change of the mean; ``up'' is the fraction of trajectories with a positive change.}
+\label{tab:rp_modes}
+\begin{tabular}{lrrrr}
+\toprule
+Mode & DET$_0$ & DET$_L$ & $\Delta$DET & up \\
+\midrule
+AR & 0.340 & 0.517 & +52.0\% & 92\% \\
+Teacher-forced & 0.427 & 0.553 & +29.6\% & 82\% \\
+Closed loop & 0.457 & 0.629 & +37.4\% & 86\% \\
+Replay & 0.424 & 0.599 & +41.2\% & 87\% \\
+\bottomrule
+\end{tabular}
+\end{table}

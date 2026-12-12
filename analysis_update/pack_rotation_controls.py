@@ -10,11 +10,21 @@ FILES = {
     "Qwen3-14B": "results_big_small/results_big/qwen314/nonnorm_w0/nonnorm.npz",
     "Phi-4": "results_big_small/results_big/phi4/nonnorm_w0/nonnorm.npz",
     "randQwen": "results/update/nonnorm_randqwen3/nonnorm.npz",
+    # Phase-2 rotation campaigns; included automatically once synced.
+    "Qwen3.5-9B": "results/nonnorm/qwen35_9b_w4096/nonnorm.npz",
+    "Qwen2.5-3B": "results/nonnorm/qwen25_w4096/nonnorm.npz",
+    "Qwen3-4B": "results/nonnorm/qwen34_w4096/nonnorm.npz",
+    "Qwen3.5-2B": "results/nonnorm/qwen35_w4096/nonnorm.npz",
+    "Phi-4-mini": "results/nonnorm/phi_w4096/nonnorm.npz",
+    "Mamba-130m": "results/nonnorm/mamba_w4096/nonnorm.npz",
+    "Pythia-410m": "results/nonnorm/pythia_w4096/nonnorm.npz",
 }
 fig, axes = plt.subplots(1, 2, figsize=(13.2, 4.9))
 ax = axes[0]
 labels, data = [], []
 for n, p in FILES.items():
+    if not os.path.exists(os.path.join(HERE, p)):
+        continue
     z = np.load(os.path.join(HERE, p), allow_pickle=True)
     a = z["angles"].astype(float); a = a[np.isfinite(a)]
     labels.append(n); data.append(a)

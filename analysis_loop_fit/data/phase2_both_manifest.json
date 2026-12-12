@@ -1,0 +1,231 @@
+{
+ "DeepSeek-1.5B__L1600": {
+  "model": "DeepSeek-1.5B",
+  "campaign": "L1600",
+  "n_dirs": 256,
+  "n_pairs": 4,
+  "prompts": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "tmax": 1593,
+  "med_end": 5.803447094639266
+ },
+ "DeepSeek-1.5B__L3000": {
+  "model": "DeepSeek-1.5B",
+  "campaign": "L3000",
+  "n_dirs": 32,
+  "n_pairs": 2,
+  "prompts": [
+   1
+  ],
+  "tmax": 2993,
+  "med_end": 5.595103216741843
+ },
+ "Qwen2.5-3B__L1600": {
+  "model": "Qwen2.5-3B",
+  "campaign": "L1600",
+  "n_dirs": 256,
+  "n_pairs": 4,
+  "prompts": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "tmax": 1593,
+  "med_end": 4.209418869512783
+ },
+ "Qwen3-4B__L1600": {
+  "model": "Qwen3-4B",
+  "campaign": "L1600",
+  "n_dirs": 64,
+  "n_pairs": 4,
+  "prompts": [
+   1
+  ],
+  "tmax": 1593,
+  "med_end": 5.461257567146487
+ },
+ "Qwen3.5-2B__L1600": {
+  "model": "Qwen3.5-2B",
+  "campaign": "L1600",
+  "n_dirs": 256,
+  "n_pairs": 4,
+  "prompts": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "tmax": 1593,
+  "med_end": 7.157054365983552
+ },
+ "Qwen3.5-9B__L1600": {
+  "model": "Qwen3.5-9B",
+  "campaign": "L1600",
+  "n_dirs": 448,
+  "n_pairs": 7,
+  "prompts": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "tmax": 1593,
+  "med_end": 3.5826559100066224
+ },
+ "Qwen3.5-9B__L3000": {
+  "model": "Qwen3.5-9B",
+  "campaign": "L3000",
+  "n_dirs": 64,
+  "n_pairs": 1,
+  "prompts": [
+   1
+  ],
+  "tmax": 2993,
+  "med_end": 3.000803633821914
+ },
+ "Phi-4-mini__L1600": {
+  "model": "Phi-4-mini",
+  "campaign": "L1600",
+  "n_dirs": 64,
+  "n_pairs": 4,
+  "prompts": [
+   1
+  ],
+  "tmax": 1593,
+  "med_end": 5.399354332390336
+ },
+ "DeepSeek-14B__L1600": {
+  "model": "DeepSeek-14B",
+  "campaign": "L1600",
+  "n_dirs": 448,
+  "n_pairs": 7,
+  "prompts": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "tmax": 1593,
+  "med_end": 5.528841252402019
+ },
+ "DeepSeek-14B__L3000": {
+  "model": "DeepSeek-14B",
+  "campaign": "L3000",
+  "n_dirs": 64,
+  "n_pairs": 2,
+  "prompts": [
+   1
+  ],
+  "tmax": 2993,
+  "med_end": 5.8479406553568225
+ },
+ "Qwen3-14B__L1600": {
+  "model": "Qwen3-14B",
+  "campaign": "L1600",
+  "n_dirs": 448,
+  "n_pairs": 7,
+  "prompts": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "tmax": 1593,
+  "med_end": 5.949706500296285
+ },
+ "Qwen3-14B__L3000": {
+  "model": "Qwen3-14B",
+  "campaign": "L3000",
+  "n_dirs": 64,
+  "n_pairs": 1,
+  "prompts": [
+   1
+  ],
+  "tmax": 2993,
+  "med_end": 5.272134748408842
+ },
+ "Phi-4__L1600": {
+  "model": "Phi-4",
+  "campaign": "L1600",
+  "n_dirs": 448,
+  "n_pairs": 7,
+  "prompts": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "tmax": 1593,
+  "med_end": 4.738670174025655
+ },
+ "Mamba-130m__L1600": {
+  "model": "Mamba-130m",
+  "campaign": "L1600",
+  "n_dirs": 256,
+  "n_pairs": 4,
+  "prompts": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "tmax": 1593,
+  "med_end": 2.273299394477645
+ },
+ "Pythia-410m__L1600": {
+  "model": "Pythia-410m",
+  "campaign": "L1600",
+  "n_dirs": 256,
+  "n_pairs": 16,
+  "prompts": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "tmax": 1593,
+  "med_end": 4.566557361456906
+ },
+ "randQwen__L1600": {
+  "model": "randQwen",
+  "campaign": "L1600",
+  "n_dirs": 256,
+  "n_pairs": 4,
+  "prompts": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "tmax": 1593,
+  "med_end": 2.4591395175945983
+ },
+ "randQwen__L3000": {
+  "model": "randQwen",
+  "campaign": "L3000",
+  "n_dirs": 32,
+  "n_pairs": 2,
+  "prompts": [
+   1
+  ],
+  "tmax": 2993,
+  "med_end": 3.0763779143860868
+ }
+}

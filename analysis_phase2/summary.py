@@ -35,6 +35,14 @@ MODE_LS = {"ar": "-", "loop": "-", "replay_loop": "--", "replay_ar": ":",
            "crn": "-.", "tf": "-"}
 
 
+def _run_sig(m):
+    """Identity of a run independent of which host it was extracted on."""
+    p = str(m.get("path", "")).replace("\\", "/")
+    if "results/" in p:
+        p = p[p.index("results/"):]
+    return p or m.get("key", "")
+
+
 class Summary:
     def __init__(self, root=SUMMARY_DIR):
         self.metas = {}
@@ -97,9 +105,10 @@ class Summary:
             a = self.arr(m, field)
             if a is None:
                 continue
-            # a run can be present on both hosts; keep the first (hosts sorted)
-            sig = (m.get("model"), m.get("prompt"), m.get("kind"), m.get("temp"),
-                   m.get("mult"), m.get("long"), m.get("chunk"))
+            # a run can be present on both hosts; dedupe by its repo-relative
+            # path.  Chunk index alone is not unique: different campaigns
+            # (rsweep, long2, phase2) reuse k1, k2, ... for distinct runs.
+            sig = _run_sig(m)
             if sig in seen:
                 continue
             seen.add(sig)
@@ -122,8 +131,7 @@ class Summary:
             a = self.arr(m, field)
             if a is None:
                 continue
-            sig = (m.get("model"), m.get("prompt"), m.get("kind"), m.get("temp"),
-                   m.get("mult"), m.get("long"), m.get("chunk"))
+            sig = _run_sig(m)
             if sig in seen:
                 continue
             seen.add(sig)
@@ -233,7 +241,7 @@ def resolve(D, pair_meta, rid):
     return None
 
 
-FIGDIR = os.path.join(HERE, "figures_phase2")
+FIGDIR = os.path.join(HERE, "_tmp", "phase2_figs")
 
 
 def save(fig, name, dpi=170):
@@ -243,3 +251,4 @@ def save(fig, name, dpi=170):
     plt.close(fig)
     print("wrote", name)
     return p
+

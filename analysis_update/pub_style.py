@@ -66,13 +66,13 @@ def apply_pub_style():
         "font.family": "serif",
         "font.serif": ["DejaVu Serif", "Times New Roman", "Times"],
         "mathtext.fontset": "dejavuserif",
-        "font.size": 13.0,
-        "axes.titlesize": 14.0,
+        "font.size": 15.0,
+        "axes.titlesize": 16.5,
         "axes.titlepad": 6.0,
-        "axes.labelsize": 13.5,
-        "xtick.labelsize": 11.5,
-        "ytick.labelsize": 11.5,
-        "legend.fontsize": 11.5,
+        "axes.labelsize": 20.0,
+        "xtick.labelsize": 14.5,
+        "ytick.labelsize": 14.5,
+        "legend.fontsize": 14.5,
         "legend.frameon": False,
         "legend.handlelength": 1.8,
         "legend.borderaxespad": 0.3,
@@ -89,6 +89,20 @@ def apply_pub_style():
         "lines.linewidth": 1.7,
         "pdf.fonttype": 42,
         "ps.fonttype": 42,
+    })
+
+
+def apply_grid_style():
+    """Larger typography for multi-panel grids, matching the loglog reference
+    figure's effective font sizes at print width. Call apply_pub_style()
+    afterwards to restore the reference sizes (loglog, self-regulation)."""
+    plt.rcParams.update({
+        "font.size": 16.5,
+        "axes.titlesize": 19.0,
+        "axes.labelsize": 23.0,
+        "xtick.labelsize": 16.5,
+        "ytick.labelsize": 16.5,
+        "legend.fontsize": 16.5,
     })
 
 

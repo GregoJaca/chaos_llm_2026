@@ -1,0 +1,23 @@
+\begin{table}[H]
+\centering
+\caption{Autoregressive trajectories only: layer-0-to-last-layer change of DET at RR $=0.03$ for each model. $\Delta$DET is the relative change of the mean. Models with $n<3$ are omitted.}
+\label{tab:rp_models_all}
+\begin{tabular}{lrrrr}
+\toprule
+Model & $n$ & DET$_0$ & DET$_L$ & $\Delta$DET \\
+\midrule
+DeepSeek-1.5B & 53 & 0.336 & 0.523 & +55.5\% \\
+Qwen2.5-3B & 9 & 0.407 & 0.504 & +23.6\% \\
+Qwen3-4B & 10 & 0.162 & 0.299 & +84.3\% \\
+Qwen3.5-2B & 4 & 0.386 & 0.613 & +58.9\% \\
+Phi-4-mini & 4 & 0.404 & 0.481 & +19.1\% \\
+Pythia-410M & 8 & 0.462 & 0.744 & +61.0\% \\
+Mamba-130M & 11 & 0.595 & 0.682 & +14.6\% \\
+Mamba-370M & 4 & 0.559 & 0.656 & +17.3\% \\
+Mamba-790M & 4 & 0.478 & 0.609 & +27.3\% \\
+randQwen (g=0.35) & 3 & 0.963 & 0.994 & +3.2\% \\
+randQwen (g=1.0) & 7 & 0.060 & 0.575 & +860.9\% \\
+randQwen (g=4.0) & 3 & 0.059 & 0.114 & +92.8\% \\
+\bottomrule
+\end{tabular}
+\end{table}

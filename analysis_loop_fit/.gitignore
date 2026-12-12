@@ -1,0 +1,8 @@
+# generated data (large npz/json intermediates)
+data/
+
+# preview PNGs; PDFs are the paper deliverables
+out/*.png
+
+# QC scratch images
+qc_*.png
