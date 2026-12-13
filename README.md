@@ -126,3 +126,18 @@ python -m unittest tests.test_agreement
 
 If you use VS Code, the repo includes a .env file that sets PYTHONPATH=src.
 The wrapper scripts above also handle PYTHONPATH automatically.
+
+## Data
+
+Large experiment outputs are intentionally not committed. `results/`, `results_big/`,
+`_tmp/` and the generated notebook/plot folders are git-ignored and can be recreated
+with the scripts in `scripts/` and `analysis_*/`.
+
+To reclaim disk space on a laptop without touching the code or tracked figures:
+
+```
+git clean -fdX -- results results_big results_big_small _tmp analysis_loop_fit
+```
+
+`rp_selected_src/` is derived source data for the RP figures (also ignored); re-export
+it from the run outputs with the `scripts/rp_*` scripts before regenerating those figures.

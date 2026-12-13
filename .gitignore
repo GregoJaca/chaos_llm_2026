@@ -61,3 +61,6 @@ writing/Chaos_in_LLM/figures/
 writing/Chaos_in_LLM/figures_pdf/
 writing/Chaos_in_LLM/plots/
 writing/Chaos_in_LLM/plots_new/
+
+# derived source data for the RP paper figures (re-export from the run outputs)
+rp_selected_src/
