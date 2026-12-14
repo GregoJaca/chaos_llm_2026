@@ -1,3 +1,5 @@
+studying LLMs with the tools on non-linear dynamics and chaos theory.
+
 # Chaos LLM Experiment
 
 This project generates equidistant perturbations in prompt embedding space, runs greedy decoding with optional adaptive early stop, and saves token-id outputs for downstream analysis.
