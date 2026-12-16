@@ -114,40 +114,12 @@ def exit_pdf_from_gates(gates_list):
 
 
 @torch.inference_mode()
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--model", required=True)
-    ap.add_argument("--family", default="auto")
-    ap.add_argument("--dtype", default="bfloat16", choices=["float32", "float16", "bfloat16"])
-    ap.add_argument("--R", type=int, default=None, help="override loop count / recurrence steps")
-    ap.add_argument("--random-init", action="store_true")
-    ap.add_argument("--prompt", required=True)
-    ap.add_argument("--prompt-index", type=int, default=0)
-    ap.add_argument("--steps", type=int, default=600)
-    ap.add_argument("--dirs", type=int, default=16)
-    ap.add_argument("--r", type=float, default=0.1)
-    ap.add_argument("--seed", type=int, default=7101)
-    ap.add_argument("--direction-mode", default="dense", choices=["dense", "simplex"])
-    ap.add_argument("--mode", default="loop", choices=["ar", "loop", "replay", "crn", "tf"])
-    ap.add_argument("--temp", type=float, default=1.0)
-    ap.add_argument("--ref-file", default="")
-    ap.add_argument("--sample-seed", type=int, default=7)
-    ap.add_argument("--n-probe", type=int, default=5)
-    ap.add_argument("--save-layers", default="", help="comma-separated layer indices")
-    ap.add_argument("--no-lp", action="store_true", help="skip per-pass layer responses")
-    ap.add_argument("--init-scale", type=float, default=0.0,
-                    help="huginn init state scale (0=zero deterministic state)")
-    ap.add_argument("--save-states", action="store_true",
-                    help="save reference-row hidden states for recurrence analysis")
-    ap.add_argument("--save-all-rows", action="store_true",
-                    help="with --save-states, also save readout states of all rows")
-    ap.add_argument("--out", required=True)
-    args = ap.parse_args()
-
+def run_job(ad, family, args):
     os.makedirs(args.out, exist_ok=True)
     t0 = time.time()
     device = "cuda"
-    ad, family = load_adapter(args.model, args.family, args.dtype, args.R, args.random_init)
+    if args.R is not None:
+        ad.set_R(args.R)
     R = ad.get_R()
     rep = ad.R if hasattr(ad, "R") else R
     D = ad.hidden_size
@@ -494,6 +466,43 @@ def main():
     with open(os.path.join(args.out, "meta.json"), "w") as f:
         json.dump(meta, f, indent=2)
     print(f"saved {args.out} wall={wall:.1f}s", flush=True)
+
+
+def build_argparser():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", required=True)
+    ap.add_argument("--family", default="auto")
+    ap.add_argument("--dtype", default="bfloat16", choices=["float32", "float16", "bfloat16"])
+    ap.add_argument("--R", type=int, default=None, help="override loop count / recurrence steps")
+    ap.add_argument("--random-init", action="store_true")
+    ap.add_argument("--prompt", required=True)
+    ap.add_argument("--prompt-index", type=int, default=0)
+    ap.add_argument("--steps", type=int, default=600)
+    ap.add_argument("--dirs", type=int, default=16)
+    ap.add_argument("--r", type=float, default=0.1)
+    ap.add_argument("--seed", type=int, default=7101)
+    ap.add_argument("--direction-mode", default="dense", choices=["dense", "simplex"])
+    ap.add_argument("--mode", default="loop", choices=["ar", "loop", "replay", "crn", "tf"])
+    ap.add_argument("--temp", type=float, default=1.0)
+    ap.add_argument("--ref-file", default="")
+    ap.add_argument("--sample-seed", type=int, default=7)
+    ap.add_argument("--n-probe", type=int, default=5)
+    ap.add_argument("--save-layers", default="", help="comma-separated layer indices")
+    ap.add_argument("--no-lp", action="store_true", help="skip per-pass layer responses")
+    ap.add_argument("--init-scale", type=float, default=0.0,
+                    help="huginn init state scale (0=zero deterministic state)")
+    ap.add_argument("--save-states", action="store_true",
+                    help="save reference-row hidden states for recurrence analysis")
+    ap.add_argument("--save-all-rows", action="store_true",
+                    help="with --save-states, also save readout states of all rows")
+    ap.add_argument("--out", required=True)
+    return ap
+
+
+def main():
+    args = build_argparser().parse_args()
+    ad, family = load_adapter(args.model, args.family, args.dtype, args.R, args.random_init)
+    run_job(ad, family, args)
 
 
 if __name__ == "__main__":

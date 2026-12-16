@@ -218,7 +218,31 @@ class SenseNovaAdapter(BaseAdapter):
         self._hooks = []
         self._cap = None
         self._hook_outs = {}
+        self._patch_visit_cache()
         self._apply_R()
+
+    def _patch_visit_cache(self):
+        """Compatibility shim for remote modeling code vs newer transformers cache API."""
+        # Newer transformers removed the model-specific output alias used by remote code.
+        try:
+            import transformers.models.qwen3_5.modeling_qwen3_5 as qmod
+            if not hasattr(qmod, "Qwen3_5ModelOutputWithPast"):
+                from transformers.modeling_outputs import BaseModelOutputWithPast
+                qmod.Qwen3_5ModelOutputWithPast = BaseModelOutputWithPast
+        except Exception:
+            pass
+        mod = sys.modules.get(type(self.text).__module__)
+        VC = getattr(mod, "_VisitCache", None) if mod is not None else None
+        if VC is None:
+            return
+        if not hasattr(VC, "get_recurrent_states_to_keep"):
+            def _grsk(self, layer_idx=None):
+                return self.cache.get_recurrent_states_to_keep(self.virtual)
+            VC.get_recurrent_states_to_keep = _grsk
+        if not hasattr(VC, "increase_count"):
+            def _inc(self, layer_idx=None, state_idx=0):
+                return self.cache.increase_count(self.virtual, state_idx)
+            VC.increase_count = _inc
 
     def _apply_R(self):
         R = int(self.R)
