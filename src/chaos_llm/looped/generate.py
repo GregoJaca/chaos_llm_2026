@@ -71,7 +71,7 @@ def load_adapter(model_path, family="auto", dtype="bfloat16", R=None, random_ini
 
 def read_prompt(spec, index=0):
     if spec.startswith("@"):
-        lines = open(spec, encoding="utf-8").read().splitlines()
+        lines = open(spec[1:], encoding="utf-8").read().splitlines()
         line = lines[int(index)]
         return line.split("\t", 1)[1] if "\t" in line else line
     return spec
@@ -156,6 +156,17 @@ def main():
     # hook keys for adapters that use (block, idx). Ouro hooks take plain layer ids.
     if family == "ouro":
         capture = {"layers": probe_set}
+    elif family == "huginn":
+        n_pre, n_core = ad.n_pre, ad.n_core
+        keymap = {}
+        for l in probe_set:
+            if l < n_pre:
+                keymap[("prelude", l)] = l
+            elif l < n_pre + n_core:
+                keymap[("core_block", l - n_pre)] = l
+            else:
+                keymap[("coda", l - n_pre - n_core)] = l
+        capture = {"core_last": True, "layers_map": keymap}
     else:
         capture = {}
 
@@ -186,7 +197,7 @@ def main():
     if args.mode == "tf":
         assert args.ref_file, "--mode tf requires --ref-file (AR run npz)"
         d = np.load(args.ref_file, allow_pickle=True)
-        ref_ids = np.asarray(d["top1_ref"], dtype=np.int64) if "top1_ref" in d else np.asarray(d["fed_ids"][0], dtype=np.int64)
+        ref_ids = np.asarray(d["top1_ref"], dtype=np.int64) if "top1_ref" in d.files else np.asarray(d["fed_ids"][0], dtype=np.int64)
         assert len(ref_ids) >= steps, f"ref ids len {len(ref_ids)} < steps {steps}"
     if args.mode == "replay":
         assert args.ref_file, "--mode replay requires --ref-file (loop run npz)"
@@ -366,12 +377,30 @@ def main():
                     dh_lp[:, li, :, t] = dl.cpu().numpy()
                     hn_lp[li, :, t] = st[0].norm(dim=-1).cpu().numpy()
         elif family == "huginn":
-            ho = out.get("hook_outs", {})
-            if not args.no_lp and "core_last" in ho:
-                st = torch.stack([x[:, -1, :].float() for x in ho["core_last"]], dim=1)  # [B,R,D]
-                for li, l in enumerate(layers):
-                    # huginn: map layer probe to nearest core iteration only (use final core state)
-                    pass
+            ho = out.get("hook_outs", {}) or {}
+            if not args.no_lp:
+                # map tuple hooks -> physical layer ids
+                for key, li in keymap.items():
+                    lst = ho.get(key, [])
+                    if len(lst) == 0:
+                        continue
+                    if key[0] == "core_block":
+                        # core layer: fires once per recurrent pass
+                        st = torch.stack([x[:, -1, :].float() for x in lst], dim=1)  # [B,R,D]
+                        dl = (st[1:] - st[0:1]).norm(dim=-1)  # [K,R]
+                        dh_lp[:, li, :, t] = dl.cpu().numpy()
+                        hn_lp[li, :, t] = st[0].norm(dim=-1).cpu().numpy()
+                    else:
+                        # prelude/coda layer: once per token; record at pass 0, NaN elsewhere
+                        st1 = torch.stack([x[:, -1, :].float() for x in lst], dim=0)  # [n,B,D]
+                        ref = st1[0:1]
+                        dl = (st1[1:] - ref).norm(dim=-1)  # [K]
+                        dh_lp[:, li, 0, t] = dl.cpu().numpy()
+                        if R > 1:
+                            dh_lp[:, li, 1:, t] = np.nan
+                        hn_lp[li, 0, t] = ref[0].norm().item()
+                        if R > 1:
+                            hn_lp[li, 1:, t] = np.nan
 
         logits = ad.logits_from_readout(readout)
 

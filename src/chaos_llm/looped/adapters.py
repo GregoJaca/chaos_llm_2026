@@ -207,10 +207,13 @@ class HuginnAdapter(BaseAdapter):
         self.n_core = int(cfg.n_layers_in_recurrent_block)
         self.n_coda = int(cfg.n_layers_in_coda)
         self.ln_f = model.transformer.ln_f
+        try:
+            self.emb_scale = float(model.emb_scale)
+        except Exception:
+            self.emb_scale = 1.0
         self._hooks = []
         self._cap = None
         self._hook_outs = {}
-        # (layer probes not hooked at first; we hook core last layer via dedicated list)
 
     def get_R(self):
         return self.R
@@ -219,12 +222,13 @@ class HuginnAdapter(BaseAdapter):
         self.R = int(R)
 
     def embed_ids(self, ids):
-        return self.model.transformer.wte(ids)
+        """Layer-0 input embedding: raw wte lookup times configured emb_scale."""
+        return self.model.transformer.wte(ids) * self.emb_scale
 
     def expected_embedding(self, probs, dtype=None):
         W = self.model.transformer.wte.weight
         dt = self.embed_dtype if dtype is None else dtype
-        return (probs.to(dt) @ W).to(dt)
+        return ((probs.to(dt) @ W) * self.emb_scale).to(dt)
 
     def logits_from_readout(self, readout):
         return self.lm_head(readout).float()
@@ -289,7 +293,7 @@ class HuginnAdapter(BaseAdapter):
         # Huginn forward requires input_ids (used for shape and compile_mask); pass dummy ids
         B, L = embeds.shape[0], embeds.shape[1]
         ids = torch.zeros((B, L), dtype=torch.long, device=embeds.device)
-        kw = dict(input_ids=ids, input_embeds=embeds, use_cache=True, num_steps=self.R,
+        kw = dict(input_ids=ids, input_embeds=embeds / self.emb_scale, use_cache=True, num_steps=self.R,
                   output_details={"return_logits": True, "return_latents": True,
                                   "return_head": True, "return_stats": False})
         if init_states is not None:
@@ -301,7 +305,7 @@ class HuginnAdapter(BaseAdapter):
     def step(self, embed1, cache, pos, capture=None, init_states=None):
         B = embed1.shape[0]
         ids = torch.zeros((B, 1), dtype=torch.long, device=embed1.device)
-        kw = dict(input_ids=ids, input_embeds=embed1, past_key_values=cache, use_cache=True,
+        kw = dict(input_ids=ids, input_embeds=embed1 / self.emb_scale, past_key_values=cache, use_cache=True,
                   num_steps=self.R, position_ids=torch.tensor([[int(pos)]], dtype=torch.long,
                                                                device=embed1.device),
                   output_details={"return_logits": True, "return_latents": True,
