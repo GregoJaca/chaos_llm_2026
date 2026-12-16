@@ -32,7 +32,7 @@ if _REPO not in sys.path and os.path.isdir(os.path.join(_REPO, "src")):
     sys.path.insert(0, os.path.join(_REPO, "src"))
 
 from chaos_llm.looped.adapters import (BaseAdapter, OuroAdapter, HuginnAdapter,  # noqa: E402
-                                       detect_family, _pick_layers)
+                                       SenseNovaAdapter, detect_family, _pick_layers)
 from transformers import AutoTokenizer, AutoModelForCausalLM, AutoConfig  # noqa: E402
 
 
@@ -61,6 +61,8 @@ def load_adapter(model_path, family="auto", dtype="bfloat16", R=None, random_ini
         ad = OuroAdapter(model, tok, path)
     elif family == "huginn":
         ad = HuginnAdapter(model, tok, path)
+    elif family == "sensenova":
+        ad = SenseNovaAdapter(model, tok, path)
     else:
         raise NotImplementedError(f"family {family} not yet supported in adapter")
     if R is not None:
@@ -135,6 +137,10 @@ def main():
     ap.add_argument("--no-lp", action="store_true", help="skip per-pass layer responses")
     ap.add_argument("--init-scale", type=float, default=0.0,
                     help="huginn init state scale (0=zero deterministic state)")
+    ap.add_argument("--save-states", action="store_true",
+                    help="save reference-row hidden states for recurrence analysis")
+    ap.add_argument("--save-all-rows", action="store_true",
+                    help="with --save-states, also save readout states of all rows")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
@@ -159,14 +165,21 @@ def main():
     elif family == "huginn":
         n_pre, n_core = ad.n_pre, ad.n_core
         keymap = {}
+        l2key = {}
         for l in probe_set:
             if l < n_pre:
-                keymap[("prelude", l)] = l
+                key = ("prelude", l)
             elif l < n_pre + n_core:
-                keymap[("core_block", l - n_pre)] = l
+                key = ("core_block", l - n_pre)
             else:
-                keymap[("coda", l - n_pre - n_core)] = l
+                key = ("coda", l - n_pre - n_core)
+            keymap[key] = l
+            l2key[l] = key
         capture = {"core_last": True, "layers_map": keymap}
+    elif family == "sensenova":
+        keymap = {("layer", int(l)): int(l) for l in probe_set}
+        l2key = {int(l): ("layer", int(l)) for l in probe_set}
+        capture = {"layers_map": keymap}
     else:
         capture = {}
 
@@ -259,6 +272,11 @@ def main():
     fed_ids = np.zeros((B, steps), np.int64) - 1
     exit_pdf_rows = np.zeros((B, R, steps), np.float32)
     exit_exp_rows = np.zeros((B, steps), np.float32)
+    if args.save_states:
+        h_ref_read = np.zeros((steps, D), np.float16)
+        h_ref_pass = np.zeros((R, steps, D), np.float16)
+        h_ref_layers = np.zeros((nl, steps, D), np.float16)
+        h_rows_read = np.zeros((B, steps, D), np.float16) if args.save_all_rows else None
 
     sgen = None
     if args.mode == "crn":
@@ -341,14 +359,28 @@ def main():
             exit_exp_rows[:, t] = (pdf * ks).sum(-1).cpu().numpy()
         elif family == "huginn":
             readout = out["readout"][:, -1, :]
-            # pass states = last core block outputs per iteration
-            ho = out.get("hook_outs", {})
+            # pass states = last core block outputs per iteration, passed through ln_f
+            ho = out.get("hook_outs", {}) or {}
             cl = ho.get("core_last", [])
             if len(cl) == 0:
                 pass_normed = readout[:, None, :].expand(B, R, D)
             else:
-                pass_normed = torch.stack([h[:, -1, :] for h in cl], dim=1)
+                pass_normed = torch.stack([ad.ln_f(h[:, -1, :]).float() for h in cl], dim=1)
             # exit pdf placeholder: uniform (no gates)
+            pdf = torch.full((B, R), 1.0 / R, device=device)
+            exit_pdf_rows[:, :, t] = 1.0 / R
+            exit_exp_rows[:, t] = (R - 1) / 2.0
+        elif family == "sensenova":
+            readout = out["readout"][:, -1, :]
+            # loop-pass boundary states from per-execution hidden_states, passed through final norm
+            hs = out["hidden_states"]
+            span = ad.loop_end - ad.loop_start
+            bidx = [ad.loop_start + (k + 1) * span for k in range(R)]
+            pstates = []
+            for idx in bidx:
+                x = hs[idx][:, -1, :]
+                pstates.append(ad.text.norm(x.unsqueeze(1)).squeeze(1).float())
+            pass_normed = torch.stack(pstates, dim=1)  # [B,R,D]
             pdf = torch.full((B, R), 1.0 / R, device=device)
             exit_pdf_rows[:, :, t] = 1.0 / R
             exit_exp_rows[:, t] = (R - 1) / 2.0
@@ -364,6 +396,11 @@ def main():
         dp = (pass_normed[1:].float() - pass_normed[0:1].float()).norm(dim=-1)  # [K,R]
         dh_pass[:, :, t] = dp.cpu().numpy()
         hn_pass[:, t] = pass_normed[0].float().norm(dim=-1).cpu().numpy()
+        if args.save_states:
+            h_ref_read[t] = readout[0].detach().float().cpu().numpy().astype(np.float16)
+            h_ref_pass[:, t, :] = pass_normed[0].detach().float().cpu().numpy().astype(np.float16)
+            if h_rows_read is not None:
+                h_rows_read[:, t, :] = readout.detach().float().cpu().numpy().astype(np.float16)
 
         # raw per-layer per-pass states from hooks
         if family == "ouro":
@@ -376,23 +413,25 @@ def main():
                     dl = (st[1:] - st[0:1]).norm(dim=-1)  # [K,R]
                     dh_lp[:, li, :, t] = dl.cpu().numpy()
                     hn_lp[li, :, t] = st[0].norm(dim=-1).cpu().numpy()
-        elif family == "huginn":
+        elif family in ("huginn", "sensenova"):
             ho = out.get("hook_outs", {}) or {}
             if not args.no_lp:
-                # map tuple hooks -> physical layer ids
-                for key, li in keymap.items():
+                # record probed layers in dh_lp column order (layers list)
+                for li, l in enumerate(layers):
+                    key = l2key[l]
                     lst = ho.get(key, [])
                     if len(lst) == 0:
                         continue
-                    if key[0] == "core_block":
-                        # core layer: fires once per recurrent pass
+                    if key[0] == "core_block" or (key[0] == "layer" and
+                                                  ad.loop_start <= l < ad.loop_end):
+                        # core/loop layer: fires once per recurrent pass
                         st = torch.stack([x[:, -1, :].float() for x in lst], dim=1)  # [B,R,D]
                         dl = (st[1:] - st[0:1]).norm(dim=-1)  # [K,R]
                         dh_lp[:, li, :, t] = dl.cpu().numpy()
                         hn_lp[li, :, t] = st[0].norm(dim=-1).cpu().numpy()
                     else:
-                        # prelude/coda layer: once per token; record at pass 0, NaN elsewhere
-                        st1 = torch.stack([x[:, -1, :].float() for x in lst], dim=0)  # [n,B,D]
+                        # prelude/coda/trailing layer: once per token; record at pass 0, NaN elsewhere
+                        st1 = lst[0][:, -1, :].float()  # [B,D]
                         ref = st1[0:1]
                         dl = (st1[1:] - ref).norm(dim=-1)  # [K]
                         dh_lp[:, li, 0, t] = dl.cpu().numpy()
@@ -401,6 +440,20 @@ def main():
                         hn_lp[li, 0, t] = ref[0].norm().item()
                         if R > 1:
                             hn_lp[li, 1:, t] = np.nan
+
+        if args.save_states:
+            if family == "ouro":
+                lo = out.get("layers", {})
+                for li, l in enumerate(layers):
+                    lst = lo.get(l, [])
+                    if lst:
+                        h_ref_layers[li, t] = lst[-1][0, -1, :].float().cpu().numpy().astype(np.float16)
+            elif family in ("huginn", "sensenova"):
+                ho = out.get("hook_outs", {}) or {}
+                for li, l in enumerate(layers):
+                    lst = ho.get(l2key[l], [])
+                    if lst:
+                        h_ref_layers[li, t] = lst[-1][0, -1, :].float().cpu().numpy().astype(np.float16)
 
         logits = ad.logits_from_readout(readout)
 
@@ -422,6 +475,12 @@ def main():
         R=np.asarray(R), r=np.asarray(args.r, np.float32), dirs=np.asarray(K),
         steps=np.asarray(steps),
     )
+    if args.save_states:
+        npz["h_ref_read"] = h_ref_read
+        npz["h_ref_pass"] = h_ref_pass
+        npz["h_ref_layers"] = h_ref_layers
+        if h_rows_read is not None:
+            npz["h_rows_read"] = h_rows_read
     np.savez(os.path.join(args.out, "softloop.npz"), **npz)
     meta = dict(
         model=os.path.expanduser(args.model), family=family, random_init=bool(args.random_init),

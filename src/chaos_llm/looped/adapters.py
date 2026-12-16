@@ -189,6 +189,124 @@ class OuroAdapter(BaseAdapter):
 
 
 # ==========================================================================
+# SenseNova-Loop (sensenova/SenseNova-Loop-9B): physical layers with a repeated
+# middle range (start..end) executed R times and mHC residual streams.
+# ==========================================================================
+class SenseNovaAdapter(BaseAdapter):
+    family = "sensenova"
+
+    def __init__(self, model, tok, path):
+        super().__init__(model, tok, path)
+        cfg = model.config
+        tcfg = cfg.text_config if hasattr(cfg, "text_config") else cfg
+        if isinstance(tcfg, dict):
+            tcfg = types.SimpleNamespace(**tcfg)
+        self.n_layers = int(tcfg.num_hidden_layers)
+        self.hidden_size = int(tcfg.hidden_size)
+        ls = cfg.loop_settings if hasattr(cfg, "loop_settings") else None
+        if isinstance(ls, dict):
+            self.loop_start = int(ls["start"])
+            self.loop_end = int(ls["end"])
+            self.default_R = int(ls.get("eval_count", 1))
+        else:
+            self.loop_start, self.loop_end, self.default_R = 0, self.n_layers, 1
+        self.R = self.default_R
+        self.text = model.model.language_model
+        self.embed_tokens = self.text.embed_tokens
+        self.lm_head = model.lm_head
+        self.embed_dtype = self.embed_tokens.weight.dtype
+        self._hooks = []
+        self._cap = None
+        self._hook_outs = {}
+        self._apply_R()
+
+    def _apply_R(self):
+        R = int(self.R)
+        s, e, n = self.loop_start, self.loop_end, self.n_layers
+        plan = tuple(range(s)) + tuple(range(s, e)) * R + tuple(range(e, n))
+        self.text._loop_plan = plan
+        lcc = self.text._loop_cache_config
+        lcc.num_hidden_layers = len(plan)
+        lcc.layer_types = [self.text.config.layer_types[i] for i in plan]
+        try:
+            ls = self.model.config.loop_settings
+            if isinstance(ls, dict):
+                ls["eval_count"] = R
+                ls["counts"] = [R]
+        except Exception:
+            pass
+
+    def set_R(self, R):
+        self.R = int(R)
+        self._apply_R()
+
+    def embed_ids(self, ids):
+        return self.embed_tokens(ids)
+
+    def expected_embedding(self, probs, dtype=None):
+        W = self.embed_tokens.weight
+        dt = self.embed_dtype if dtype is None else dtype
+        return (probs.to(dt) @ W).to(dt)
+
+    def logits_from_readout(self, readout):
+        return self.lm_head(readout).float()
+
+    def _remove_hooks(self):
+        for h in self._hooks:
+            h.remove()
+        self._hooks = []
+
+    def _install_hooks(self, capture):
+        self._remove_hooks()
+        self._hook_outs = {}
+        layers_map = capture.get("layers_map", {}) if capture else {}
+        for key in layers_map:
+            # key = ("layer", physical_layer)
+            l = key[1]
+            layer = self.text.layers[l]
+
+            def hook(mod, inp, out, key=key):
+                if self._cap is not None:
+                    self._hook_outs.setdefault(key, []).append(out)
+
+            self._hooks.append(layer.register_forward_hook(hook))
+
+    def _call(self, embeds, capture=None, attention_mask=None, cache=None):
+        if capture is not None and capture.get("layers_map"):
+            self._remove_hooks()
+            self._hook_outs = {}
+            self._cap = capture
+            self._install_hooks(capture)
+        else:
+            self._cap = None
+        kw = dict(inputs_embeds=embeds, attention_mask=attention_mask,
+                  past_key_values=cache, use_cache=True,
+                  output_hidden_states=True)
+        try:
+            o = self.text(**kw)
+        finally:
+            self._cap = None
+            if capture is not None and capture.get("layers_map"):
+                self._remove_hooks()
+        out = {
+            "readout": o.last_hidden_state,
+            "cache": o.past_key_values,
+            "hidden_states": o.hidden_states,
+        }
+        if capture is not None and capture.get("layers_map"):
+            out["hook_outs"] = self._hook_outs
+        return out
+
+    def prefill(self, embeds, attention_mask=None, capture=None):
+        return self._call(embeds, capture=capture, attention_mask=attention_mask, cache=None)
+
+    def step(self, embed1, cache, pos, capture=None):
+        B = embed1.shape[0]
+        am = torch.ones((B, int(pos) + 1), dtype=torch.long, device=embed1.device)
+        return self._call(embed1, capture=capture, attention_mask=am, cache=cache)
+
+
+# ==========================================================================
 # Huginn (tomg-group-umd/huginn-0125): prelude -> recurrent core R times -> coda
 # ==========================================================================
 class HuginnAdapter(BaseAdapter):
