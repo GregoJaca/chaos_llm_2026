@@ -1,0 +1,412 @@
+"""Token-axis four-mode protocol for looped language models.
+
+Modes (--mode):
+  ar      greedy autoregressive feedback (each row feeds its own argmax token)
+  loop    closed loop: softmax expected embedding feedback at temperature T
+  replay  matched replay: every row feeds the reference row's recorded e_ref
+  crn     common-random-numbers token sampling: one token sampled from the
+          reference distribution is fed to every row
+  tf      teacher forcing: every row feeds the reference greedy token stream
+          (requires --ref-file pointing to an ar run's softloop.npz)
+
+Rows per run: 1 unperturbed reference (r=0) + K perturbed directions of norm r
+on the flattened prompt input-embedding matrix (repo convention).
+
+Records the same core quantities as src/chaos_llm/run_softloop.py plus
+within-token loop-axis hidden states (per pass and per layer in every pass).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+
+import numpy as np
+import torch
+
+# allow running from repo root without install
+_REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+if _REPO not in sys.path and os.path.isdir(os.path.join(_REPO, "src")):
+    sys.path.insert(0, os.path.join(_REPO, "src"))
+
+from chaos_llm.looped.adapters import (BaseAdapter, OuroAdapter, HuginnAdapter,  # noqa: E402
+                                       detect_family, _pick_layers)
+from transformers import AutoTokenizer, AutoModelForCausalLM, AutoConfig  # noqa: E402
+
+
+def load_adapter(model_path, family="auto", dtype="bfloat16", R=None, random_init=False,
+                 attn="sdpa"):
+    path = os.path.expanduser(model_path)
+    if family in (None, "", "auto"):
+        family = detect_family(path)
+    tok = AutoTokenizer.from_pretrained(path, trust_remote_code=True, local_files_only=True)
+    td = {"float32": torch.float32, "float16": torch.float16, "bfloat16": torch.bfloat16}[dtype]
+    if random_init:
+        cfg = AutoConfig.from_pretrained(path, trust_remote_code=True, local_files_only=True)
+        try:
+            model = AutoModelForCausalLM.from_config(cfg, trust_remote_code=True, dtype=td)
+        except TypeError:
+            model = AutoModelForCausalLM.from_config(cfg, trust_remote_code=True, torch_dtype=td)
+        model = model.to("cuda").eval()
+    else:
+        kw = dict(trust_remote_code=True, local_files_only=True, low_cpu_mem_usage=True)
+        try:
+            model = AutoModelForCausalLM.from_pretrained(path, dtype=td, device_map="cuda", **kw)
+        except TypeError:
+            model = AutoModelForCausalLM.from_pretrained(path, torch_dtype=td, device_map="cuda", **kw)
+        model = model.eval()
+    if family == "ouro":
+        ad = OuroAdapter(model, tok, path)
+    elif family == "huginn":
+        ad = HuginnAdapter(model, tok, path)
+    else:
+        raise NotImplementedError(f"family {family} not yet supported in adapter")
+    if R is not None:
+        ad.set_R(R)
+    ad.random_init = random_init
+    return ad, family
+
+
+def read_prompt(spec, index=0):
+    if spec.startswith("@"):
+        lines = open(spec, encoding="utf-8").read().splitlines()
+        line = lines[int(index)]
+        return line.split("\t", 1)[1] if "\t" in line else line
+    return spec
+
+
+def make_directions(K, P, D, r, seed, mode="dense"):
+    rng = np.random.default_rng(seed + 20250000)
+    if mode == "dense":
+        U = rng.standard_normal((K, P * D), dtype=np.float32)
+        U /= np.linalg.norm(U, axis=1, keepdims=True)
+        U *= r
+        return U.reshape(K, P, D), None, None
+    elif mode == "simplex":
+        total = P * D
+        idx = rng.choice(total, size=K, replace=False)
+        eye = np.eye(K, dtype=np.float32)
+        v = eye - np.ones((K, K), dtype=np.float32) / K
+        v /= np.linalg.norm(v, axis=1, keepdims=True)
+        v *= r
+        return None, idx, v
+    raise ValueError(mode)
+
+
+def exit_pdf_from_gates(gates_list):
+    """Ouro-style cumulative hazard: p_k = sigmoid(g_k) prod_{j<k}(1-sigmoid(g_j))."""
+    g = torch.stack([x.reshape(x.shape[0], -1)[:, 0] for x in gates_list], dim=1).float()
+    lam = torch.sigmoid(g)
+    B, R = lam.shape
+    pdf = torch.zeros(B, R, device=lam.device)
+    rem = torch.ones(B, device=lam.device)
+    for k in range(R):
+        if k < R - 1:
+            pdf[:, k] = lam[:, k] * rem
+            rem = rem * (1.0 - lam[:, k])
+        else:
+            pdf[:, k] = rem
+    return pdf
+
+
+@torch.inference_mode()
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", required=True)
+    ap.add_argument("--family", default="auto")
+    ap.add_argument("--dtype", default="bfloat16", choices=["float32", "float16", "bfloat16"])
+    ap.add_argument("--R", type=int, default=None, help="override loop count / recurrence steps")
+    ap.add_argument("--random-init", action="store_true")
+    ap.add_argument("--prompt", required=True)
+    ap.add_argument("--prompt-index", type=int, default=0)
+    ap.add_argument("--steps", type=int, default=600)
+    ap.add_argument("--dirs", type=int, default=16)
+    ap.add_argument("--r", type=float, default=0.1)
+    ap.add_argument("--seed", type=int, default=7101)
+    ap.add_argument("--direction-mode", default="dense", choices=["dense", "simplex"])
+    ap.add_argument("--mode", default="loop", choices=["ar", "loop", "replay", "crn", "tf"])
+    ap.add_argument("--temp", type=float, default=1.0)
+    ap.add_argument("--ref-file", default="")
+    ap.add_argument("--sample-seed", type=int, default=7)
+    ap.add_argument("--n-probe", type=int, default=5)
+    ap.add_argument("--save-layers", default="", help="comma-separated layer indices")
+    ap.add_argument("--no-lp", action="store_true", help="skip per-pass layer responses")
+    ap.add_argument("--init-scale", type=float, default=0.0,
+                    help="huginn init state scale (0=zero deterministic state)")
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args()
+
+    os.makedirs(args.out, exist_ok=True)
+    t0 = time.time()
+    device = "cuda"
+    ad, family = load_adapter(args.model, args.family, args.dtype, args.R, args.random_init)
+    R = ad.get_R()
+    rep = ad.R if hasattr(ad, "R") else R
+    D = ad.hidden_size
+    n_layers = ad.n_layers
+    if args.save_layers:
+        layers = [int(x) for x in args.save_layers.split(",")]
+    else:
+        layers = _pick_layers(n_layers, args.n_probe)
+    nl = len(layers)
+    last_layer = n_layers - 1
+    probe_set = sorted(set(layers + [last_layer]))
+    # hook keys for adapters that use (block, idx). Ouro hooks take plain layer ids.
+    if family == "ouro":
+        capture = {"layers": probe_set}
+    else:
+        capture = {}
+
+    text = read_prompt(args.prompt, args.prompt_index)
+    pids = ad.tok(text, return_tensors="pt").input_ids.to(device)
+    P = int(pids.shape[1])
+    K = int(args.dirs)
+    B = 1 + K
+    steps = int(args.steps)
+
+    # Prompt embeddings & perturbation
+    E0 = ad.embed_ids(pids)[0].float()  # [P, D] float32
+    Eb = E0[None].expand(B, -1, -1).clone()
+    U, idx, srows = make_directions(K, P, D, args.r, args.seed, args.direction_mode)
+    if U is not None:
+        Eb[1:] += torch.as_tensor(U, device=device, dtype=torch.float32)
+    else:
+        flat = Eb[1:].reshape(K, -1)
+        idx_t = torch.as_tensor(idx, device=device, dtype=torch.long)
+        sr_t = torch.as_tensor(srows, device=device, dtype=torch.float32)
+        for k in range(K):
+            flat[k, idx_t] += sr_t[k]
+    Eb = Eb.to(ad.embed_dtype)
+
+    # external reference streams
+    ref_ids = None
+    e_file = None
+    if args.mode == "tf":
+        assert args.ref_file, "--mode tf requires --ref-file (AR run npz)"
+        d = np.load(args.ref_file, allow_pickle=True)
+        ref_ids = np.asarray(d["top1_ref"], dtype=np.int64) if "top1_ref" in d else np.asarray(d["fed_ids"][0], dtype=np.int64)
+        assert len(ref_ids) >= steps, f"ref ids len {len(ref_ids)} < steps {steps}"
+    if args.mode == "replay":
+        assert args.ref_file, "--mode replay requires --ref-file (loop run npz)"
+        d = np.load(args.ref_file, allow_pickle=True)
+        e_file = np.asarray(d["e_ref"], dtype=np.float32)
+        assert e_file.shape[0] >= steps
+
+    # init states for Huginn (common across rows; per-call fixed stream)
+    init_prompt = None
+    huginn_gen = None
+    if family == "huginn":
+        if args.init_scale > 0:
+            g = torch.Generator(device=device).manual_seed(12345)
+            std = 0.0
+            try:
+                std = float(ad.model.config.init_values["std"])
+            except Exception:
+                std = 0.02
+            if std <= 0:
+                std = 0.02
+            init_prompt = torch.randn((1, P, D), generator=g, device=device, dtype=ad.embed_dtype) * (std * args.init_scale)
+            init_prompt = init_prompt.expand(B, -1, -1).contiguous()
+            huginn_gen = torch.Generator(device=device).manual_seed(54321)
+        else:
+            init_prompt = torch.zeros((B, P, D), device=device, dtype=ad.embed_dtype)
+
+    # ---- prefill ----
+    mask = torch.ones((B, P), dtype=torch.long, device=device)
+    if family == "huginn":
+        out = ad.prefill(Eb, attention_mask=mask, init_states=init_prompt)
+    else:
+        out = ad.prefill(Eb, attention_mask=mask)
+    cache = out["cache"]
+    # readout hidden -> logits
+    if family == "ouro":
+        readout = out["readout"][:, -1, :]
+    elif family == "huginn":
+        readout = out["readout"][:, -1, :]
+    else:
+        readout = out["readout"][:, -1, :]
+    logits = ad.logits_from_readout(readout)
+
+    # arrays
+    dh_lp = np.zeros((K, nl, R, steps), np.float32) if not args.no_lp else None
+    hn_lp = np.zeros((nl, R, steps), np.float32) if not args.no_lp else None
+    dh_read = np.zeros((K, steps), np.float32)
+    hn_read = np.zeros(steps, np.float32)
+    dh_pass = np.zeros((K, R, steps), np.float32)
+    hn_pass = np.zeros((R, steps), np.float32)
+    m_ref = np.zeros(steps, np.float32)
+    ent_ref = np.zeros(steps, np.float32)
+    top1_ref = np.zeros(steps, np.int64)
+    top2_ref = np.zeros(steps, np.int64)
+    top1_rows = np.zeros((B, steps), np.int64)
+    m_rows = np.zeros((B, steps), np.float32)
+    ent_rows = np.zeros((B, steps), np.float32)
+    flips = np.zeros((K, steps), np.int8)
+    e_ref = np.zeros((steps, D), np.float32)
+    fed_ids = np.zeros((B, steps), np.int64) - 1
+    exit_pdf_rows = np.zeros((B, R, steps), np.float32)
+    exit_exp_rows = np.zeros((B, steps), np.float32)
+
+    sgen = None
+    if args.mode == "crn":
+        sgen = torch.Generator(device=device).manual_seed(args.sample_seed)
+
+    t_start = time.time()
+    for t in range(steps):
+        # ---------- stats from logits ----------
+        logp = torch.log_softmax(logits, dim=-1)
+        m_rows_t = torch.topk(logits, 2, dim=-1)
+        am = torch.argmax(logits, dim=-1)
+        margin = m_rows_t.values[:, 0] - m_rows_t.values[:, 1]
+        ent = -(logp.exp() * logp).sum(-1)
+        top1_ref[t] = int(am[0].item())
+        top2 = torch.topk(logits[0], 2)
+        top2_ref[t] = int(top2.indices[1].item() if int(top2.indices[0].item()) == top1_ref[t]
+                          else top2.indices[0].item())
+        m_ref[t] = float(margin[0].item())
+        ent_ref[t] = float(ent[0].item())
+        top1_rows[:, t] = am.cpu().numpy()
+        m_rows[:, t] = margin.cpu().numpy()
+        ent_rows[:, t] = ent.cpu().numpy()
+        flips[:, t] = (top1_rows[1:, t] != top1_rows[0, t]).astype(np.int8)
+
+        # ---------- decide next input embedding ----------
+        if args.mode == "ar":
+            ids = am
+            e_next = ad.embed_ids(ids[:, None])  # [B,1,D]
+            fed_ids[:, t] = ids.cpu().numpy()
+            e_ref[t] = e_next[0, 0].float().cpu().numpy()
+        elif args.mode == "tf":
+            ids = torch.full((B,), int(ref_ids[t]), dtype=torch.long, device=device)
+            e_next = ad.embed_ids(ids[:, None])
+            fed_ids[:, t] = ids.cpu().numpy()
+            e_ref[t] = e_next[0, 0].float().cpu().numpy()
+        elif args.mode == "replay":
+            en = torch.as_tensor(e_file[t], device=device, dtype=ad.embed_dtype)
+            e_next = en[None, None, :].expand(B, 1, -1).contiguous()
+            e_ref[t] = e_file[t]
+        elif args.mode == "loop":
+            pt = torch.softmax(logits / args.temp, dim=-1)
+            e_next = ad.expected_embedding(pt)[:, None, :]
+            e_ref[t] = e_next[0, 0].float().cpu().numpy()
+        elif args.mode == "crn":
+            p_ref = torch.softmax(logits[0] / args.temp, dim=-1)
+            tok = int(torch.multinomial(p_ref, 1, generator=sgen).item())
+            ids = torch.full((B,), tok, dtype=torch.long, device=device)
+            e_next = ad.embed_ids(ids[:, None])
+            fed_ids[:, t] = ids.cpu().numpy()
+            e_ref[t] = e_next[0, 0].float().cpu().numpy()
+
+        # ---------- forward one token at absolute position P + t ----------
+        pos = P + t
+        if family == "huginn":
+            if args.init_scale > 0:
+                s0 = torch.randn((1, 1, D), generator=huginn_gen, device=device, dtype=ad.embed_dtype)
+                try:
+                    std = float(ad.model.config.init_values["std"])
+                except Exception:
+                    std = 0.02
+                if std <= 0:
+                    std = 0.02
+                s0 = (s0 * (std * args.init_scale)).expand(B, -1, -1).contiguous()
+            else:
+                s0 = torch.zeros((B, 1, D), device=device, dtype=ad.embed_dtype)
+            out = ad.step(e_next, cache, pos, capture=capture if capture else None, init_states=s0)
+        else:
+            out = ad.step(e_next, cache, pos, capture=capture)
+        cache = out["cache"]
+
+        # readout state & per-pass post-norm states (last token position)
+        if family == "ouro":
+            hlist = [h[:, -1, :] for h in out["pass_states"]]  # list R of [B,D]
+            pass_normed = torch.stack(hlist, dim=1)             # [B,R,D]
+            readout = pass_normed[:, -1, :]                     # [B,D]
+            gates = out["gates"]
+            pdf = exit_pdf_from_gates(gates)                    # [B,R]
+            exit_pdf_rows[:, :, t] = pdf.cpu().numpy()
+            ks = torch.arange(R, device=device, dtype=torch.float32)
+            exit_exp_rows[:, t] = (pdf * ks).sum(-1).cpu().numpy()
+        elif family == "huginn":
+            readout = out["readout"][:, -1, :]
+            # pass states = last core block outputs per iteration
+            ho = out.get("hook_outs", {})
+            cl = ho.get("core_last", [])
+            if len(cl) == 0:
+                pass_normed = readout[:, None, :].expand(B, R, D)
+            else:
+                pass_normed = torch.stack([h[:, -1, :] for h in cl], dim=1)
+            # exit pdf placeholder: uniform (no gates)
+            pdf = torch.full((B, R), 1.0 / R, device=device)
+            exit_pdf_rows[:, :, t] = 1.0 / R
+            exit_exp_rows[:, t] = (R - 1) / 2.0
+        else:
+            raise NotImplementedError(family)
+
+        # response norms (float32)
+        ref_r = readout[0].float()
+        dr = (readout[1:].float() - ref_r).norm(dim=-1)
+        dh_read[:, t] = dr.cpu().numpy()
+        hn_read[t] = float(ref_r.norm().item())
+        # post-norm pass states
+        dp = (pass_normed[1:].float() - pass_normed[0:1].float()).norm(dim=-1)  # [K,R]
+        dh_pass[:, :, t] = dp.cpu().numpy()
+        hn_pass[:, t] = pass_normed[0].float().norm(dim=-1).cpu().numpy()
+
+        # raw per-layer per-pass states from hooks
+        if family == "ouro":
+            lo = out.get("layers", {})
+            if not args.no_lp:
+                for li, l in enumerate(layers):
+                    lst = lo[l]
+                    # list len R of [B,1,D]
+                    st = torch.stack([x[:, -1, :].float() for x in lst], dim=1)  # [B,R,D]
+                    dl = (st[1:] - st[0:1]).norm(dim=-1)  # [K,R]
+                    dh_lp[:, li, :, t] = dl.cpu().numpy()
+                    hn_lp[li, :, t] = st[0].norm(dim=-1).cpu().numpy()
+        elif family == "huginn":
+            ho = out.get("hook_outs", {})
+            if not args.no_lp and "core_last" in ho:
+                st = torch.stack([x[:, -1, :].float() for x in ho["core_last"]], dim=1)  # [B,R,D]
+                for li, l in enumerate(layers):
+                    # huginn: map layer probe to nearest core iteration only (use final core state)
+                    pass
+
+        logits = ad.logits_from_readout(readout)
+
+        if t % 50 == 0:
+            print(f"step {t}/{steps} m={m_ref[t]:.3f} H={ent_ref[t]:.2f} "
+                  f"dh={dh_read[:, t].max():.4g} dhpass_last={dh_pass[:, -1, t].max():.4g} "
+                  f"({time.time()-t_start:.0f}s)", flush=True)
+
+    wall = time.time() - t0
+    npz = dict(
+        dh_lp=dh_lp if dh_lp is not None else np.zeros((0,), np.float32),
+        hn_lp=hn_lp if hn_lp is not None else np.zeros((0,), np.float32),
+        dh_read=dh_read, hn_read=hn_read, dh_pass=dh_pass, hn_pass=hn_pass,
+        m_ref=m_ref, ent_ref=ent_ref, top1_ref=top1_ref, top2_ref=top2_ref,
+        top1_rows=top1_rows, m_rows=m_rows, ent_rows=ent_rows, flips=flips,
+        e_ref=e_ref, fed_ids=fed_ids,
+        exit_pdf_rows=exit_pdf_rows, exit_exp_rows=exit_exp_rows,
+        prompt_ids=pids[0].cpu().numpy(), layers=np.asarray(layers, dtype=np.int64),
+        R=np.asarray(R), r=np.asarray(args.r, np.float32), dirs=np.asarray(K),
+        steps=np.asarray(steps),
+    )
+    np.savez(os.path.join(args.out, "softloop.npz"), **npz)
+    meta = dict(
+        model=os.path.expanduser(args.model), family=family, random_init=bool(args.random_init),
+        dtype=args.dtype, R=R, default_R=ad.default_R, prompt=text, prompt_len=P,
+        steps=steps, dirs=K, r=args.r, seed=args.seed, direction_mode=args.direction_mode,
+        mode=args.mode, temp=args.temp, ref_file=args.ref_file,
+        sample_seed=args.sample_seed, layers=layers, no_lp=bool(args.no_lp),
+        hidden_size=D, n_layers=n_layers, init_scale=args.init_scale,
+        wall_s=round(wall, 1),
+    )
+    with open(os.path.join(args.out, "meta.json"), "w") as f:
+        json.dump(meta, f, indent=2)
+    print(f"saved {args.out} wall={wall:.1f}s", flush=True)
+
+
+if __name__ == "__main__":
+    main()
