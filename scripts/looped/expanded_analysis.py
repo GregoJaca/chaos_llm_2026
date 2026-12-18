@@ -268,6 +268,23 @@ def fine_figures(rows, root, figdir, plt):
     fig.suptitle("Closed-loop latency — finding radii with measurable, non-instant divergence", y=.995)
     save(fig, os.path.join(figdir, "exp_fine_loop_latency.png"))
 
+    # Hidden-state growth versus token-level sustained divergence.
+    fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
+    for ax, tag in zip(axes.ravel(), TAGS):
+        sub = [r for r in fine if r["tag"] == tag and r["r"] > 0]
+        if not sub:
+            ax.text(.5, .5, "no data", ha="center", transform=ax.transAxes); continue
+        for mode in ("ar", "loop"):
+            ss = [r for r in sub if r["mode"] == mode]
+            ax.scatter([r["win_T800"] for r in ss], [r["amp"] for r in ss],
+                       s=26, alpha=.8, color=COLORS[mode], label=mode.upper())
+        ax.set_yscale("log"); ax.set_xlim(-.03, 1.03)
+        ax.set_xlabel("window-diverged fraction at T=800")
+        ax.set_ylabel("dh(T-1) / dh(0)")
+        ax.set_title(PRETTY[tag]); ax.legend(frameon=False, fontsize=7)
+    fig.suptitle("Hidden-state growth is not the same measurement as sustained token divergence", y=.995)
+    save(fig, os.path.join(figdir, "exp_fine_hidden_vs_token.png"))
+
     # Within-token pass growth across the fine radius grid.
     fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
     for ax, tag in zip(axes.ravel(), TAGS):
@@ -504,6 +521,21 @@ def rR_figures(rows, figdir, plt):
         ax.set_title(PRETTY[tag]); ax.legend(frameon=False, fontsize=6.5, ncol=2)
     fig.suptitle("Within-token amplification across radius and loop count", y=.995)
     save(fig, os.path.join(figdir, "exp_rR_pass_growth.png"))
+
+    fig, axes = plt.subplots(len(tags), 2, figsize=(12, 4.2 * len(tags)), squeeze=False)
+    for i, tag in enumerate(tags):
+        for j, mode in enumerate(("ar", "loop")):
+            ax = axes[i, j]
+            sub = [r for r in rr if r["tag"] == tag and r["mode"] == mode]
+            for r in sorted(set(x["r"] for x in sub)):
+                Rs = sorted(set(x["R"] for x in sub if x["r"] == r))
+                vals = [med([x["win_frac"] for x in sub if x["r"] == r and x["R"] == R]) for R in Rs]
+                ax.plot(Rs, vals, marker="o", ms=3.5, lw=1.4, label=f"r={r:g}")
+            ax.set_ylim(-.03, 1.03); ax.set_xlabel("loop count R")
+            ax.set_ylabel("window-diverged fraction"); ax.set_title(f"{PRETTY[tag]} — {mode.upper()}")
+            ax.legend(frameon=False, fontsize=6.5, ncol=2)
+    fig.suptitle("Divergence versus loop count at fixed radius", y=.995)
+    save(fig, os.path.join(figdir, "exp_rR_lines.png"))
 
 
 def mp_figures(rows, figdir, plt):

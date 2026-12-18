@@ -45,6 +45,10 @@ The first campaign used one prompt and often selected the first radius that alre
 
 **Figure 6.** Normalized response. A value above one means the perturbation has grown relative to its first-step response; it is not a Lyapunov exponent.
 
+![Figure 6b. Hidden-state growth ratio versus token-level window divergence. Each point is one positive radius; color distinguishes AR from LOOP.](looped_report_v2/figures/exp_fine_hidden_vs_token.png)
+
+**Figure 6b.** Hidden-state growth and sustained token divergence can separate. Points on the left with large growth ratios are cases where the network state changes but the greedy token stream does not meet the window criterion.
+
 ![Figure 7. Geometric-mean within-token pass growth across the fine radius grid. Solid lines are t=0; dashed lines are the final token. AR is blue and LOOP is green.](looped_report_v2/figures/exp_fine_pass_growth.png)
 
 **Figure 7.** Within-token amplification versus radius. This tests whether the radii that produce slow token divergence also produce slow or weak within-token amplification.
@@ -54,6 +58,10 @@ The first campaign used one prompt and often selected the first radius that alre
 ![Figure 8. Window-diverged fraction heatmaps over radius and loop count for Ouro-1.4B, Ouro-2.6B, and Huginn-0125. Rows are loop count; columns are radius.](looped_report_v2/figures/exp_rR_phase_maps.png)
 
 **Figure 8.** Radius × \(R\) phase maps. The useful information is the shape of the transition: where LOOP moves from 0 to 1 as \(R\) increases, and where AR remains below the window criterion.
+
+![Figure 8b. Window-diverged fraction versus loop count at each fixed radius. This is the line-plot view of the phase maps.](looped_report_v2/figures/exp_rR_lines.png)
+
+**Figure 8b.** The same phase-map data as curves. The LOOP panels make the 0-to-1 progression over \(R\) explicit instead of requiring the reader to infer it from color.
 
 ![Figure 9. LOOP within-token pass growth versus loop count, with one curve per radius. Solid lines are t=0; dashed lines are the final token.](looped_report_v2/figures/exp_rR_pass_growth.png)
 
