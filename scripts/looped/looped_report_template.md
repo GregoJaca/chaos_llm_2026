@@ -12,7 +12,7 @@ The central comparison is between **autoregressive token feedback** and **closed
 
 ## 1. Models and experimental scope
 
-Six checkpoints were studied with the same prompt, perturbation construction, seed, and measurement code. Five use their normal pretrained weights. The sixth, Inkling-2-Mini-Base, is a pretrained **base** checkpoint rather than a randomly initialized network; it is retained as a separate negative control because its calibration behavior is dominated by a numerical/batch floor. In addition, every trained checkpoint has an architecture-matched **random-initialization** control at the main horizon.
+Six checkpoints were studied with the same prompt, perturbation construction, seed, and measurement code: `ByteDance/Ouro-1.4B`, `ByteDance/Ouro-2.6B`, `tomg-group-umd/huginn-0125`, `sensenova/SenseNova-Loop-9B`, `thinkingmachines/Inkling-2-Mini`, and `thinkingmachines/Inkling-2-Mini-Base`. Five use their normal pretrained weights. The sixth, Inkling-2-Mini-Base, is a pretrained **base** checkpoint rather than a randomly initialized network; it is retained as a separate negative control because its calibration behavior is dominated by a numerical/batch floor. In addition, every trained checkpoint has an architecture-matched **random-initialization** control at the main horizon.
 
 {{TABLE1}}
 
@@ -89,7 +89,7 @@ $$
 d_k(t)=\lVert h_k(t)-h_0(t)\rVert_2.
 $$
 
-Unless stated otherwise, $dh(t)$ is the median of $d_k(t)$ over the $K$ directions. In particular, $dh(0)$ is the response after prompt prefill and is **not** the input radius $r$. The reported amplification is
+Unless stated otherwise, $dh(t)$ is the median of $d_k(t)$ over the $K$ directions. In particular, $dh(0)$ is the response after the first generated-token forward pass and is **not** the input radius $r$. The reported amplification is
 
 $$
 A(T)=\frac{dh(T-1)}{dh(0)}.
@@ -167,7 +167,7 @@ The Inkling long-horizon check ($T=300$, $K=16$) changes the picture. At $r=100,
 
 ![Figure 2. Median initial readout response dh(0) versus radius. Both axes are logarithmic. FP32 responses are approximately linear or power-law in radius; bfloat16 models show a nonzero floor at small radius.](figures/fig02_initial_response.png)
 
-**Figure 2.** Median initial readout response $dh(0)$ versus radius. This is a response after prompt prefill, not the input perturbation norm. The bfloat16 curves flatten at small radius rather than continuing to zero.
+**Figure 2.** Median initial readout response $dh(0)$ versus radius. This is the response after the first generated-token forward pass, not the input perturbation norm. The bfloat16 curves flatten at small radius rather than continuing to zero.
 
 ### 4.3 Curve fits and universality
 
@@ -270,7 +270,7 @@ For Ouro models, the saved exit distributions provide an additional diagnostic: 
 
 ## 7. Trained weights versus random initialization
 
-Every trained checkpoint was also run with architecture-matched random initialization, using the same five modes, calibrated radius, selected $R$, seed, and $T=250$, $K=8$. Random controls use `no_lp=true` and do not save reference-state trajectories, so their comparison is limited to token divergence and readout distances.
+Every trained checkpoint was also run with architecture-matched random initialization, using the same five modes, calibrated radius, selected $R$, perturbation seed, and $T=250$, $K=8$. Random controls use `no_lp=true` and do not save reference-state trajectories, so their comparison is limited to token divergence and readout distances. The random weight draw itself was not separately seeded; each checkpoint therefore supplies one random-initialization control rather than a bitwise-reproducible ensemble.
 
 {{TABLE5}}
 
@@ -286,7 +286,7 @@ Random initialization is a control for architecture and feedback mechanics, not 
 
 {{COUNTS}}
 
-The full atlas is in `results/looped/rp_suite/`. Its root `README.md` defines the folder layout and formulas. Filenames include phase suffixes and calibration radii so that runs with the same model and mode do not collide.
+The full atlas is in `results/looped/rp_suite/`. Its root `README.md` defines the folder layout and formulas. Filenames include phase suffixes and calibration radii so that runs with the same model and mode do not collide. Calibration and random-control queues were run without saved reference states, so the atlas covers the main and $R$-sweep trajectories; calibration conclusions use the scalar CSVs rather than RPs.
 
 - `01_reference_read/`: binary and continuous readout RPs for each saved reference trajectory.
 - `02_pass_axis/`: pass-boundary RPs, adjacent-pass difference RPs, first-versus-last difference RPs, and pass CRPs.
@@ -373,6 +373,8 @@ python scripts/build_looped_pdf.py
 
 The calibration and main queues are in `scripts/looped/main_p0_*.jsonl` and `scripts/looped/main_rand_*.jsonl`; the calibrated settings are in `scripts/looped/main_config.json`. The GPU runner is `scripts/looped/run_main_chain.sh`. Ouro and Huginn were run with the Transformers 4.57.6 environment (`~/pyold.sh` on spark); SenseNova and Inkling used the Transformers 5.27.1 / PyTorch 2.14.1 environment (`~/LLM/venv`). The main GPU worker was a DGX Spark with 121 GB unified memory.
 
+The first Inkling random-initialization smoke test exposed a dtype mismatch: the router computes in float32, while a blanket bfloat16 cast changed its weight. The loader now constructs random Inkling models with `_from_config(..., dtype=...)` and restores the modules that pretrained loading keeps in float32. The Inkling and Base random controls were rerun after this fix; spark logs are `inkling_rand_retry.log` and `inkling_only_rand_retry.log`.
+
 To archive and copy the recurrence atlas:
 
 ```bash
@@ -400,7 +402,7 @@ The report build copies the selected figures into `looped_report/figures/`, writ
 7. **Curve fits are descriptive.** BIC selects among a fixed library; it does not establish a mechanism. Six-point step-like curves can yield deceptively small standard errors. Approximate $r/r_c$ alignment is not exact universality.
 8. **No Lyapunov exponent.** Hidden-state growth and recurrence statistics do not by themselves prove chaos. The report uses "divergence" for the measured finite-horizon separation and avoids claiming a positive Lyapunov exponent.
 9. **RQA is trajectory-level.** Each RP describes one unperturbed reference sequence per model and mode. It does not summarize the perturbed ensemble, and high DET can arise from simple periodicity or repeated tokens.
-10. **Random initialization is not a training ablation.** It changes many network properties at once. It is a useful control, but it does not isolate which aspect of pretraining causes a difference.
+10. **Random initialization is not a training ablation.** It changes many network properties at once. It is a useful control, but it does not isolate which aspect of pretraining causes a difference. The random weight draw was not separately seeded, so these controls are single draws rather than a reproducible distribution over initializations.
 11. **Terminal loops are finite detections.** The detector requires a repeated tail within the saved horizon; it does not prove an infinite periodic orbit.
 12. **No generated-text quality claim.** The study measures dynamics and token divergence, not usefulness, factuality, or reasoning quality of the generated text.
 

@@ -1,7 +1,8 @@
 """Build looped_report.md -> looped_report/looped_report.html (KaTeX) -> PDF.
 
 Figures are expected at looped_report/figures/<name>.png and referenced in the
-markdown as `figures/<name>.png`; KaTeX is loaded from notebook_big/.preview/katex.
+markdown as `figures/<name>.png`. KaTeX is copied from notebook_big/.preview/katex
+into looped_report/katex so the served HTML is self-contained.
 """
 import os
 import re
@@ -101,7 +102,7 @@ def main():
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Looped Language Models: Chaos, Loops and Recurrence</title>
+<title>Looped language models: calibrated divergence, feedback controls, and recurrence</title>
 <link rel="stylesheet" href="{katex_rel}/katex.min.css">
 <style>{CSS}</style>
 </head><body>

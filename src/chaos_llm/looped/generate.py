@@ -71,7 +71,8 @@ def load_adapter(model_path, family="auto", dtype="bfloat16", R=None, random_ini
         from transformers import Inkling2LoopForConditionalGeneration
         if random_init:
             cfg = AutoConfig.from_pretrained(path, trust_remote_code=True, local_files_only=True)
-            model = Inkling2LoopForConditionalGeneration(cfg).to(device="cuda", dtype=td).eval()
+            model = Inkling2LoopForConditionalGeneration._from_config(cfg, dtype=td)
+            model = model.to(device="cuda").eval()
             _restore_inkling_fp32_modules(model)
         else:
             kw = dict(local_files_only=True, low_cpu_mem_usage=True)

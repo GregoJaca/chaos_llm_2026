@@ -206,7 +206,7 @@ def main():
             f"LOOP {fnum(lp['win_frac'])} with median first flip {fint(lp['med_first'])}. All five window fractions: {vals}.")
     main_findings.append("")
     base_ar = getrow(rows, "main", "inkling_base_bf16", "ar")
-    if base_ar is not None and float(base_ar["win_frac"]) >= 0.8 and float(base_ar["med_first"]) <= 1:
+    if base_ar is not None and float(base_ar["win_frac"]) >= 0.8:
         main_findings.append(
             f"The Base checkpoint's main AR run has window divergence {fnum(base_ar['win_frac'])} and median first flip "
             f"{fint(base_ar['med_first'])}, consistent with the floor observed in its $r=0$ calibration. Its main results are reported for completeness, not as evidence for a calibrated divergence threshold.")
