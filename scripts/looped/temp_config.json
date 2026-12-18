@@ -1,0 +1,9 @@
+{
+  "ouro14_fp32": {"model": "ByteDance_Ouro-1.4B", "family": "ouro", "dtype": "float32", "R": 4, "radii": [0.001, 0.01, 0.1]},
+  "ouro26_fp32": {"model": "ByteDance_Ouro-2.6B", "family": "ouro", "dtype": "float32", "R": 4, "radii": [0.001, 0.01, 0.1]},
+  "huginn_fp32": {"model": "tomg-group-umd_huginn-0125", "family": "huginn", "dtype": "float32", "R": 4, "radii": [0.1, 1.0, 10.0]},
+  "temperatures": [0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0],
+  "steps": 800,
+  "dirs": 16,
+  "seed": 7101
+}
