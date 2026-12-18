@@ -65,6 +65,26 @@ def classify(rel):
     return "other"
 
 
+def phase_suffix(run):
+    """Filename suffix that keeps runs with the same tag/mode distinct across phases."""
+    ph = run["phase"]
+    if ph == "main":
+        return ""
+    if ph == "main_rand":
+        return "__rand"
+    if ph == "rsweep":
+        return f"__R{run['R']}"
+    if ph in ("calib", "calib_lh"):
+        rr = run.get("r")
+        return f"__r{float(rr):g}" if rr is not None else "__rna"
+    return "__" + ph
+
+
+def make_rid(tag, pi, mode, phase, R, r=None):
+    run = dict(phase=phase, R=R, r=r)
+    return f"{tag}__p{pi}__{mode}" + phase_suffix(run)
+
+
 def discover(runs_root, phases):
     runs = []
     for path in sorted(glob.glob(os.path.join(runs_root, "**", "softloop.npz"), recursive=True)):
@@ -85,6 +105,7 @@ def discover(runs_root, phases):
                 T=int(z["h_ref_read"].shape[0]), has_pass="h_ref_pass" in keys,
                 has_layers="h_ref_layers" in keys, meta=meta,
                 layers=z["layers"].tolist() if "layers" in keys else [],
+                r=meta.get("r"),
             ))
         except Exception:
             continue
@@ -131,7 +152,7 @@ def render_run(task):
     path = task["path"]
     tag, mode, phase = task["tag"], task["mode"], task["phase"]
     pi = int(task["meta"].get("prompt_index", 0))
-    rid = f"{tag}__p{pi}__{mode}" + (f"__R{task['R']}" if phase == "rsweep" else "")
+    rid = make_rid(tag, pi, mode, phase, task["R"], task.get("r"))
     cat = []
     try:
         z = np.load(path, allow_pickle=True)
@@ -327,18 +348,19 @@ def render_mode_pair(task):
         tag = a["tag"]
         pi = int(a["meta"].get("prompt_index", 0))
         m1, m2 = a["mode"], b["mode"]
+        suf = phase_suffix(a)
         base = os.path.join(out_root, "04_creative_comparisons", "mode_pairs")
         sub = f"Jaccard={c['jaccard']:.2f} DET={c['rqa_a']['det']:.2f}/{c['rqa_b']['det']:.2f}"
         save_diff_rp(c["R_a"], c["R_b"],
-                     os.path.join(base, f"{tag}__p{pi}__{m1}_vs_{m2}__read_diff.png"),
+                     os.path.join(base, f"{tag}__p{pi}{suf}__{m1}_vs_{m2}__read_diff.png"),
                      title=f"{pretty(tag)} | {m1.upper()} vs {m2.upper()} | readout diff-RP",
                      subtitle=sub, label_a=f"{m1} only", label_b=f"{m2} only")
         save_binary_rp(c["R_crp"],
-                       os.path.join(base, f"{tag}__p{pi}__{m1}_vs_{m2}__read_crp.png"),
+                       os.path.join(base, f"{tag}__p{pi}{suf}__{m1}_vs_{m2}__read_crp.png"),
                        title=f"{pretty(tag)} | {m1.upper()} vs {m2.upper()} | readout CRP",
                        subtitle=f"sync={c['crp_diag_sync_frac']:.2f} T={T}",
                        xlabel=f"{m2} step j", ylabel=f"{m1} step i")
-        return [dict(run=f"{tag}__p{pi}__{m1}_vs_{m2}", phase=a["phase"], tag=tag,
+        return [dict(run=f"{tag}__p{pi}{suf}__{m1}_vs_{m2}", phase=a["phase"], tag=tag,
                      mode=f"{m1}_vs_{m2}", prompt_idx=pi, R=a["R"], kind="mode_pair",
                      layer="", pass_idx="", rr=RR, jaccard=c["jaccard"],
                      crp_sync=c["crp_diag_sync_frac"])]
@@ -372,9 +394,15 @@ def main():
     groups = {}
     for r in runs:
         pi = int(r["meta"].get("prompt_index", 0))
-        groups.setdefault((r["tag"], pi), {})[r["mode"]] = r
+        rk = r.get("r")
+        if r["phase"] in ("calib", "calib_lh"):
+            rk = float(rk) if rk is not None else None
+        else:
+            rk = None
+        gkey = (r["phase"], r["tag"], pi, r["R"], rk)
+        groups.setdefault(gkey, {})[r["mode"]] = r
     mtasks = []
-    for (tag, pi), modes in groups.items():
+    for gkey, modes in groups.items():
         ms = [m for m in ("ar", "tf", "loop", "replay", "crn") if m in modes]
         for i in range(len(ms)):
             for j in range(i + 1, len(ms)):
@@ -414,7 +442,7 @@ def main():
     for r in runs:
         tag, mode = r["tag"], r["mode"]
         pi = int(r["meta"].get("prompt_index", 0))
-        rid = f"{tag}__p{pi}__{mode}" + (f"__R{r['R']}" if r["phase"] == "rsweep" else "")
+        rid = make_rid(tag, pi, mode, r["phase"], r["R"], r.get("r"))
         src = os.path.join(args.out, "04_creative_comparisons", "token_events",
                            f"{rid}__read_events.png")
         if os.path.exists(src):
@@ -433,13 +461,16 @@ def main():
                 shutil.copy2(src, dst)
                 picks.append(dst)
     # mode contrasts
-    for (tag, pi), modes in groups.items():
+    for gkey, modes in groups.items():
+        phase, tag, pi, Rg, rg = gkey
+        anyrun = next(iter(modes.values()))
+        suf = phase_suffix(anyrun)
         for m1, m2 in (("loop", "replay"), ("ar", "tf"), ("loop", "crn")):
             if m1 in modes and m2 in modes:
                 src = os.path.join(args.out, "04_creative_comparisons", "mode_pairs",
-                                   f"{tag}__p{pi}__{m1}_vs_{m2}__read_diff.png")
+                                   f"{tag}__p{pi}{suf}__{m1}_vs_{m2}__read_diff.png")
                 if os.path.exists(src):
-                    dst = os.path.join(cur, "mode_contrast", f"{tag}__p{pi}__{m1}_vs_{m2}.png")
+                    dst = os.path.join(cur, "mode_contrast", f"{tag}__p{pi}{suf}__{m1}_vs_{m2}.png")
                     os.makedirs(os.path.dirname(dst), exist_ok=True)
                     shutil.copy2(src, dst)
                     picks.append(dst)
