@@ -387,6 +387,30 @@ def fine_figures(rows, root, figdir, plt):
     fig.suptitle("Time to sustained divergence — selected intermediate radii", y=.995)
     save(fig, os.path.join(figdir, "exp_fine_window_ecdf.png"))
 
+    # ECDF of first flip, which is not bounded by the 50-step window length.
+    fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
+    for ax, tag in zip(axes.ravel(), TAGS):
+        rr = [r for r in fine if r["tag"] == tag and r["mode"] == "loop" and r["r"] > 0]
+        if not rr:
+            ax.text(.5, .5, "no data", ha="center", transform=ax.transAxes); continue
+        rsel = min(rr, key=lambda r: abs(r["win_T800"] - .5))["r"]
+        for mode in ("ar", "loop"):
+            p = run_path(tag, rsel, mode)
+            if not os.path.exists(p):
+                continue
+            z = np.load(p, allow_pickle=True)
+            fl = z["flips"].astype(bool)
+            first = np.sort(fl.argmax(axis=1)[fl.any(axis=1)])
+            if first.size:
+                ax.step(np.r_[0, first], np.arange(len(first) + 1) / len(first), where="post",
+                        color=COLORS[mode], lw=1.6, label=mode.upper())
+        ax.set_xscale("symlog", linthresh=10); ax.set_ylim(0, 1.03)
+        ax.set_xlabel("first top-1 flip step")
+        ax.set_ylabel("fraction of perturbation rows")
+        ax.set_title(f"{PRETTY[tag]} — r={rsel:g}"); ax.legend(frameon=False, fontsize=7)
+    fig.suptitle("Time to first token flip — selected intermediate radii", y=.995)
+    save(fig, os.path.join(figdir, "exp_fine_firstflip_ecdf.png"))
+
     # Selected intermediate radii: absolute and relative hidden-distance curves.
     fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
     for ax, tag in zip(axes.ravel(), TAGS):

@@ -41,6 +41,10 @@ The first campaign used one prompt and often selected the first radius that alre
 
 **Figure 4.** Distribution of time to sustained divergence at selected intermediate radii. This replaces a single median with the full direction-level response and avoids CRN, REPLAY, and TF so the AR/LOOP contrast is not diluted.
 
+![Figure 4b. ECDF of the first top-1 flip at the same selected radii. Unlike the 25-in-50 completion time, this quantity is not bounded below by the 50-step window length.](looped_report_v2/figures/exp_fine_firstflip_ecdf.png)
+
+**Figure 4b.** First-flip distributions resolve direction-to-direction timing that the window-completion ECDF compresses.
+
 ![Figure 5. Median readout hidden-state distance for AR and LOOP at the selected intermediate radius. The vertical axis is logarithmic.](looped_report_v2/figures/exp_fine_selected_dh.png)
 
 **Figure 5.** Absolute hidden-state response in the selected slow regimes. The curves show whether token divergence is accompanied by gradual hidden-state separation or by an abrupt transition.
