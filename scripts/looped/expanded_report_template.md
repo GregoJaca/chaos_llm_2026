@@ -67,6 +67,14 @@ The first campaign used one prompt and often selected the first radius that alre
 
 **Figure 9.** Pass amplification over the same radius × \(R\) grid. Comparing this with Figure 8 separates within-token growth from divergence accumulated over generated-token steps.
 
+![Figure 9b. LOOP readout recurrence plots across loop count at the most intermediate R=4 radius for each Ouro model.](looped_report_v2/figures/exp_rp_ouro_loop_R.png)
+
+**Figure 9b.** Recurrence structure across \(R\). Repeated diagonal patterns indicate repeated local state sequences; they do not by themselves establish chaos.
+
+![Figure 9c. Reference readout phase portraits for AR and LOOP across loop count. Points are colored by mode; circles mark the start and crosses the end.](looped_report_v2/figures/exp_pca_ouro_ar_loop.png)
+
+**Figure 9c.** Two-dimensional PCA projections of the reference readout trajectories. These are visual summaries of high-dimensional states, not reconstructed attractors.
+
 ## 3. Inkling trained versus Base on the same grid
 
 The Base checkpoint is a pretrained base model, not a random initialization. It is compared here at identical \(r\), \(R\), prompt, direction count, and horizon. The \(r=0\) column is especially important: it measures the floor without adding a perturbation.
@@ -98,6 +106,14 @@ The Base checkpoint is a pretrained base model, not a random initialization. It 
 ![Figure 16. Reference-token diversity and readout RP determinism at R=3 for trained and Base Inkling.](looped_report_v2/figures/exp_match_token_rqa.png)
 
 **Figure 16.** Token diversity and recurrence summaries. High DET is descriptive and can arise from periodicity; it is not used as a chaos label.
+
+![Figure 16b. Matched Inkling trained/Base LOOP readout recurrence plots at r=0, 30, and 100 with R=3.](looped_report_v2/figures/exp_rp_inkling_trained_base.png)
+
+**Figure 16b.** Direct recurrence comparison at matched settings. The \(r=0\) column is the cleanest check of whether the two checkpoints have different reference dynamics even without a perturbation.
+
+![Figure 16c. Matched Inkling trained/Base phase portraits at the same settings. Color encodes token step; red circles mark the start and black crosses the end.](looped_report_v2/figures/exp_pca_inkling_trained_base.png)
+
+**Figure 16c.** Phase-portrait view of the same reference trajectories. PCA is fitted separately to each trajectory, so the panels compare geometry rather than absolute coordinate location.
 
 ## 4. Prompt replication in the slow regimes
 

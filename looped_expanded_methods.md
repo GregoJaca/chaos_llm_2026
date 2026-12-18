@@ -88,6 +88,7 @@ python scripts/looped/expanded_analysis.py \
   --runs-root results/looped_expanded \
   --out-dir results/looped_expanded/analysis \
   --fig-dir results/looped_expanded/figures
+python scripts/looped/expanded_rp_figures.py --runs-root results/looped_expanded
 python scripts/looped/assemble_expanded_report.py
 python scripts/build_looped_pdf.py \
   --src looped_report_v2.md \
