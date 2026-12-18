@@ -205,6 +205,7 @@ def setup_mpl():
 
 
 def save(fig, path):
+    import matplotlib.pyplot as plt
     fig.tight_layout()
     fig.savefig(path, bbox_inches="tight")
     plt.close(fig)
@@ -284,7 +285,7 @@ def fine_figures(rows, root, figdir, plt):
             w = window_end(z["flips"])
             w = np.sort(w[w >= 0])
             if w.size:
-                ax.step(np.r_[0, w], np.arange(1, len(w) + 1) / len(w), where="post",
+                ax.step(np.r_[0, w], np.arange(len(w) + 1) / len(w), where="post",
                         color=COLORS[mode], lw=1.6, label=mode.upper())
         ax.set_xscale("symlog", linthresh=10); ax.set_ylim(0, 1.03)
         ax.set_xlabel("step by which a 25-in-50 window is complete")
@@ -382,6 +383,57 @@ def match_figures(rows, root, figdir, plt):
     fig.suptitle("Matched trained/Base comparison — divergence versus radius and loop count", y=.995)
     save(fig, os.path.join(figdir, "exp_match_trained_base_win.png"))
 
+    # Prompt consistency at matched r/R cells.
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
+    for ax, mode in zip(axes, ("ar", "loop")):
+        for tag, color in (("inkling_bf16", "#1f77b4"), ("inkling_base_bf16", "#d62728")):
+            sub = [r for r in rr if r["tag"] == tag and r["mode"] == mode]
+            p0 = {(r["r"], r["R"]): r["win_frac"] for r in sub if r["prompt_idx"] == 0}
+            p1 = {(r["r"], r["R"]): r["win_frac"] for r in sub if r["prompt_idx"] == 1}
+            keys = sorted(set(p0) & set(p1))
+            if keys:
+                ax.scatter([p0[k] for k in keys], [p1[k] for k in keys], s=28, alpha=.75,
+                           color=color, label=MATCH_PRETTY[tag])
+        ax.plot([0, 1], [0, 1], "k--", lw=.8, alpha=.5)
+        ax.set_xlim(-.03, 1.03); ax.set_ylim(-.03, 1.03)
+        ax.set_xlabel("prompt 0 window-diverged fraction")
+        ax.set_ylabel("prompt 1 window-diverged fraction")
+        ax.set_title(mode.upper()); ax.legend(frameon=False, fontsize=7)
+    fig.suptitle("Prompt-to-prompt consistency of matched Inkling runs", y=.995)
+    save(fig, os.path.join(figdir, "exp_match_prompt_consistency.png"))
+
+    # Layer x pass contrast at r=30, R=3, prompt 0, LOOP.
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
+    for ax, tag in zip(axes, MATCH_TAGS):
+        p = os.path.join(root, tag, "p0", "match", "r30", "R3", "p0", "loop", "softloop.npz")
+        if not os.path.exists(p):
+            ax.text(.5, .5, "no data", ha="center", transform=ax.transAxes); continue
+        z = np.load(p, allow_pickle=True)
+        dl = z["dh_lp"].astype(float)[:, :, :, 0]
+        M = np.log10(np.maximum(np.median(dl, axis=0), 1e-12))
+        layers = z["layers"].tolist()
+        im = ax.imshow(M, aspect="auto", cmap="magma")
+        ax.set_xticks(range(M.shape[1])); ax.set_xticklabels([f"p{x}" for x in range(M.shape[1])])
+        ax.set_yticks(range(len(layers))); ax.set_yticklabels(layers, fontsize=7)
+        ax.set_xlabel("loop pass"); ax.set_ylabel("physical layer")
+        ax.set_title(f"{MATCH_PRETTY[tag]} — r=30, R=3")
+        fig.colorbar(im, ax=ax, fraction=.046, pad=.02, label="log10 median dh")
+    fig.suptitle("Matched trained/Base layer-by-pass response at token 0", y=.995)
+    save(fig, os.path.join(figdir, "exp_match_layer_pass.png"))
+
+    # Token diversity and recurrence summaries at R=3.
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
+    for ax, quantity, ylabel in ((axes[0], "uniq_top1", "unique reference top-1 tokens"),
+                                  (axes[1], "rqa_det", "readout RP DET")):
+        for tag, color in (("inkling_bf16", "#1f77b4"), ("inkling_base_bf16", "#d62728")):
+            sub = [r for r in rr if r["tag"] == tag and r["mode"] == "loop" and r["R"] == 3]
+            radii = sorted(set(r["r"] for r in sub))
+            vals = [med([r[quantity] for r in sub if r["r"] == x]) for x in radii]
+            ax.plot(radii, vals, marker="o", ms=3.5, lw=1.4, color=color, label=MATCH_PRETTY[tag])
+        ax.set_xlabel("radius r"); ax.set_ylabel(ylabel); ax.legend(frameon=False, fontsize=7)
+    fig.suptitle("Matched trained/Base reference-token and recurrence summaries (R=3)", y=.995)
+    save(fig, os.path.join(figdir, "exp_match_token_rqa.png"))
+
     # Pass growth vs R for each radius.
     fig, axes = plt.subplots(2, 2, figsize=(12, 8))
     for ax, (tag, when) in zip(axes.ravel(), [(t, w) for t in MATCH_TAGS for w in ("t0", "tend")]):
@@ -423,6 +475,19 @@ def rR_figures(rows, figdir, plt):
             fig.colorbar(im, ax=ax, fraction=.046, pad=.02)
     fig.suptitle("Radius × loop-count phase maps", y=.995)
     save(fig, os.path.join(figdir, "exp_rR_phase_maps.png"))
+
+    fig, axes = plt.subplots(1, len(tags), figsize=(4.2 * len(tags), 4.4), squeeze=False)
+    for ax, tag in zip(axes.ravel(), tags):
+        sub = [r for r in rr if r["tag"] == tag and r["mode"] == "loop"]
+        for r in sorted(set(x["r"] for x in sub)):
+            Rs = sorted(set(x["R"] for x in sub if x["r"] == r))
+            for when, ls in (("t0", "-"), ("tend", "--")):
+                vals = [med([x[f"pass_growth_{when}"] for x in sub if x["r"] == r and x["R"] == R]) for R in Rs]
+                ax.plot(Rs, vals, ls, marker="o", ms=3.5, lw=1.3, label=f"r={r:g} {when}")
+        ax.set_xlabel("loop count R"); ax.set_ylabel("geometric-mean pass growth")
+        ax.set_title(PRETTY[tag]); ax.legend(frameon=False, fontsize=6.5, ncol=2)
+    fig.suptitle("Within-token amplification across radius and loop count", y=.995)
+    save(fig, os.path.join(figdir, "exp_rR_pass_growth.png"))
 
 
 def mp_figures(rows, figdir, plt):

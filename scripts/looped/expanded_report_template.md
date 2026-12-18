@@ -1,0 +1,104 @@
+# Looped language models II: slow divergence, loop-count phase maps, and matched Inkling controls
+
+**Expanded fine-radius, long-horizon, multi-prompt, and radius × loop-count study**
+
+Generated {{GENERATED_UTC}}. This report replaces the saturated summary style of the first report with figures that resolve where divergence is still developing. Exact run recipes and file-format details are in the separate [methods note](looped_expanded_methods.md).
+
+## What this campaign asks
+
+1. Can closed-loop feedback be tuned into a **slow divergence regime** rather than an immediate saturation at 1.00?
+2. How does the answer change with generation horizon, prompt-embedding radius, and loop count?
+3. Does the pretrained **Inkling-2-Mini-Base** checkpoint behave differently from the trained Inkling model when both are measured on the same radius × loop-count × prompt grid?
+4. Which within-token pass dynamics track the token-level divergence, and which do not?
+
+The first campaign used one prompt and often selected the first radius that already gave full window divergence. The expanded campaign adds \(r=0\) floors, much smaller radii, \(T=800\), \(K=32\), prompt replication, and matched trained/Base grids.
+
+## 1. Fine radius calibration: avoiding the saturated corner
+
+{{SLOW_TABLE}}
+
+![Figure 1. AR window-diverged fraction versus radius at five horizons. Each curve is a prefix of the same T=800 run. A flat curve at 1.00 means the selected radius is already saturated; a rising curve means the horizon materially changes the conclusion.](looped_report_v2/figures/exp_fine_ar_horizon.png)
+
+**Figure 1.** AR calibration with horizon made explicit. The \(r=0\) runs are omitted from the log axis and are used separately to measure the numerical floor.
+
+![Figure 2. LOOP window-diverged fraction versus radius at five horizons. This is the direct test of whether smaller radii produce useful, slower closed-loop divergence.](looped_report_v2/figures/exp_fine_loop_horizon.png)
+
+**Figure 2.** Closed-loop calibration with horizon made explicit. Radii near the floor separate the numerical/batch effect from perturbation-driven divergence; intermediate radii expose the transition instead of hiding it at 1.00.
+
+![Figure 3. LOOP latency versus radius. The green curve is the median first top-1 flip; purple is the median step at which a full 25-in-50 window has been completed. Shaded bands are interquartile ranges over perturbation directions.](looped_report_v2/figures/exp_fine_loop_latency.png)
+
+**Figure 3.** Latency to first flip and to sustained divergence. The second curve is the more relevant one for the window-divergence criterion: a first flip does not imply a sustained change.
+
+![Figure 4. ECDF of time to a completed 25-in-50 window at the radius whose T=800 LOOP window fraction is closest to 0.5. Each curve shows the fraction of perturbation rows that have reached sustained divergence by a given step.](looped_report_v2/figures/exp_fine_window_ecdf.png)
+
+**Figure 4.** Distribution of time to sustained divergence at selected intermediate radii. This replaces a single median with the full direction-level response and avoids CRN, REPLAY, and TF so the AR/LOOP contrast is not diluted.
+
+![Figure 5. Median readout hidden-state distance for AR and LOOP at the selected intermediate radius. The vertical axis is logarithmic.](looped_report_v2/figures/exp_fine_selected_dh.png)
+
+**Figure 5.** Absolute hidden-state response in the selected slow regimes. The curves show whether token divergence is accompanied by gradual hidden-state separation or by an abrupt transition.
+
+![Figure 6. The same hidden-state curves normalized by dh(0). This separates the shape of growth from the model-dependent initial response scale.](looped_report_v2/figures/exp_fine_selected_dh_normalized.png)
+
+**Figure 6.** Normalized response. A value above one means the perturbation has grown relative to its first-step response; it is not a Lyapunov exponent.
+
+![Figure 7. Geometric-mean within-token pass growth across the fine radius grid. Solid lines are t=0; dashed lines are the final token. AR is blue and LOOP is green.](looped_report_v2/figures/exp_fine_pass_growth.png)
+
+**Figure 7.** Within-token amplification versus radius. This tests whether the radii that produce slow token divergence also produce slow or weak within-token amplification.
+
+## 2. Radius × loop-count phase maps
+
+![Figure 8. Window-diverged fraction heatmaps over radius and loop count for Ouro-1.4B, Ouro-2.6B, and Huginn-0125. Rows are loop count; columns are radius.](looped_report_v2/figures/exp_rR_phase_maps.png)
+
+**Figure 8.** Radius × \(R\) phase maps. The useful information is the shape of the transition: where LOOP moves from 0 to 1 as \(R\) increases, and where AR remains below the window criterion.
+
+![Figure 9. LOOP within-token pass growth versus loop count, with one curve per radius. Solid lines are t=0; dashed lines are the final token.](looped_report_v2/figures/exp_rR_pass_growth.png)
+
+**Figure 9.** Pass amplification over the same radius × \(R\) grid. Comparing this with Figure 8 separates within-token growth from divergence accumulated over generated-token steps.
+
+## 3. Inkling trained versus Base on the same grid
+
+The Base checkpoint is a pretrained base model, not a random initialization. It is compared here at identical \(r\), \(R\), prompt, direction count, and horizon. The \(r=0\) column is especially important: it measures the floor without adding a perturbation.
+
+![Figure 10. Matched Inkling window-divergence phase maps. Top row: trained Inkling. Bottom row: Base. Left: AR. Right: LOOP.](looped_report_v2/figures/exp_match_win_phase.png)
+
+**Figure 10.** Trained/Base window-divergence maps. Differences at \(r=0\) indicate a floor or batch-level effect; differences at positive radius indicate a different perturbation response.
+
+![Figure 11. Matched Inkling latency phase maps. Color is the median step at which a 25-in-50 window is complete.](looped_report_v2/figures/exp_match_latency_phase.png)
+
+**Figure 11.** Trained/Base latency maps. This distinguishes “both diverge” from “both diverge on the same timescale.”
+
+![Figure 12. Window-diverged fraction versus radius, with one line per loop count. Solid lines are trained Inkling; dashed lines are Base.](looped_report_v2/figures/exp_match_trained_base_win.png)
+
+**Figure 12.** Direct trained/Base curves. The comparison is made within each \(R\), so loop depth is not confounded with checkpoint choice.
+
+![Figure 13. Prompt-to-prompt consistency of the matched runs. Each point is one radius × R cell; the diagonal is exact agreement.](looped_report_v2/figures/exp_match_prompt_consistency.png)
+
+**Figure 13.** Prompt replication. Large departures from the diagonal mean that a single-prompt result should not be treated as a model-wide constant.
+
+![Figure 14. Within-token pass growth across radius and loop count for trained Inkling and Base.](looped_report_v2/figures/exp_match_pass_growth.png)
+
+**Figure 14.** Matched pass dynamics. The trained/Base contrast is evaluated at both the first and final token, not only at \(t=0\).
+
+![Figure 15. Layer-by-pass perturbation distance at token 0 for LOOP, r=30, R=3, prompt 0. Left: trained. Right: Base. Blank cells were not executed or not captured.](looped_report_v2/figures/exp_match_layer_pass.png)
+
+**Figure 15.** Matched layer × pass response. This is a spatial view of where the perturbation separates within one token, complementary to the token-level phase maps.
+
+![Figure 16. Reference-token diversity and readout RP determinism at R=3 for trained and Base Inkling.](looped_report_v2/figures/exp_match_token_rqa.png)
+
+**Figure 16.** Token diversity and recurrence summaries. High DET is descriptive and can arise from periodicity; it is not used as a chaos label.
+
+## 4. Prompt replication in the slow regimes
+
+![Figure 17. AR window divergence at T=800 for prompts 1 and 2 in the low-radius regimes.](looped_report_v2/figures/exp_mp_ar_prompts.png)
+
+**Figure 17.** AR prompt replication. The prompt-0 fine sweep uses \(K=32\); the replication runs use \(K=16\), so small differences in fraction resolution are expected.
+
+![Figure 18. LOOP window divergence at T=800 for prompts 1 and 2 in the low-radius regimes.](looped_report_v2/figures/exp_mp_loop_prompts.png)
+
+**Figure 18.** LOOP prompt replication. Consistent ordering across prompts is stronger evidence than a single intermediate fraction.
+
+## 5. What the expanded figures support
+
+{{SYNTHESIS}}
+
+The main deliverable is the set of phase maps and latency curves, not a single “critical radius.” A radius is useful only together with its horizon and loop count. The matched Inkling grid similarly treats checkpoint, radius, loop count, and prompt as separate axes rather than collapsing them into one divergence number.

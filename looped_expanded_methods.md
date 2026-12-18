@@ -1,0 +1,107 @@
+# Expanded looped-LM campaign: methods and reproduction
+
+This note accompanies `looped_report_v2.md`. It is intentionally separate from the figure-first report.
+
+## 1. Why the campaign was expanded
+
+The first report often selected the first radius that already produced full window divergence. That answered “can it diverge?” but not “can it diverge slowly?” The expanded campaign therefore adds:
+
+- \(r=0\) runs to measure the numerical/batch floor directly;
+- fine logarithmic radius grids below the original calibrated radii;
+- \(T=800\) and \(K=32\) for the primary fine sweeps;
+- FP32 reruns of SenseNova and Inkling to test whether the bf16 floor hides slower dynamics;
+- radius × loop-count grids with saved pass/layer states;
+- matched Inkling trained/Base runs at identical \(r\), \(R\), prompt, and horizon;
+- prompt replication at low radii.
+
+## 2. Fine radius sweeps
+
+Configuration: `scripts/looped/expanded_config.json`. Queues: `scripts/looped/fine_<tag>.jsonl`.
+
+For each checkpoint, the sweep runs AR and LOOP at every listed radius with prompt 0, temperature 1.0, perturbation seed 7101, \(T=800\), and \(K=32\). These runs use `no_lp=true` and `save_states=false`; pass-boundary distances are still saved, but full layer/reference-state arrays are not.
+
+| Tag | Precision | R | Radii |
+|---|---|---|---|
+| `ouro14_fp32` | FP32 | 4 | 0, 3e-5, 1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2, 0.1, 0.3, 1 |
+| `ouro26_fp32` | FP32 | 4 | 0, 1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2, 0.1, 0.3, 1, 3 |
+| `huginn_fp32` | FP32 | 4 | 0, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100 |
+| `sensenova_fp32` | FP32 | 2 | 0, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3 |
+| `inkling_fp32` | FP32 | 3 | 0, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100 |
+| `inkling_base_fp32` | FP32 | 3 | 0, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100 |
+
+Output: `<tag>/p0/fine_r/r<r>/{ar,loop}/`.
+
+## 3. Radius × loop-count grids
+
+Configuration: `scripts/looped/stage2_config.json`. Queues: `scripts/looped/rR_<tag>.jsonl`.
+
+- Ouro-1.4B: \(r\in\{0.001,0.01,0.1,1\}\), \(R\in\{1,2,4,8\}\).
+- Ouro-2.6B: \(r\in\{0.001,0.01,0.1,3\}\), \(R\in\{1,2,4,8\}\).
+- Huginn-0125: \(r\in\{0.1,1,10,100\}\), \(R\in\{2,4,8,16\}\).
+
+All use prompt 0, \(T=400\), \(K=16\), AR and LOOP, with full layer/pass/reference-state saving.
+
+Output: `<tag>/p0/rR/r<r>/R<R>/{ar,loop}/`.
+
+## 4. Matched Inkling trained/Base grid
+
+Queues: `scripts/looped/match_inkling_bf16.jsonl` and `scripts/looped/match_inkling_base_bf16.jsonl`.
+
+- Checkpoints: trained Inkling-2-Mini and pretrained Inkling-2-Mini-Base.
+- Precision: bfloat16, matching the original main campaign.
+- Radii: 0, 10, 30, 100.
+- Loop counts: 1, 2, 3, 4, 6.
+- Prompts: 0 and 1.
+- Modes: AR and LOOP.
+- Horizon: \(T=400\); directions: \(K=16\).
+- Full layer/pass/reference-state saving.
+
+Output: `<tag>/p0/match/r<r>/R<R>/p<prompt>/{ar,loop}/`.
+
+The Base checkpoint is not a random initialization. It is a separate pretrained checkpoint and is treated as a matched negative control.
+
+## 5. Multi-prompt low-radius replication
+
+Queues: `scripts/looped/mp_<tag>.jsonl`.
+
+Prompts 1 and 2 are run at low radii for Ouro-1.4B, Ouro-2.6B, Huginn-0125, SenseNova-Loop-9B, Inkling-2-Mini, and Inkling-2-Mini-Base. All use \(T=800\), \(K=16\), AR and LOOP, with `no_lp=true` and `save_states=false`.
+
+Output: `<tag>/p0/mp/r<r>/p<prompt>/{ar,loop}/`.
+
+## 6. Metrics
+
+- **Any flip:** at least one argmax-token difference from the unperturbed row.
+- **Window divergence:** at least one 50-step window containing 25 or more flips.
+- **First flip:** first step with an argmax-token difference.
+- **Window completion:** first step at which a trailing 50-step window contains 25 flips. This is the latency used in the expanded figures.
+- **Horizon-resolved fraction:** the same window criterion applied to prefixes of length 50, 100, 200, 400, and 800.
+- **Readout distance:** median over directions of the L2 distance between each perturbed readout state and the unperturbed row at the same step.
+- **Pass growth:** geometric mean over pass boundaries of the median per-direction ratio \(dh_{\mathrm{pass}}(p+1)/dh_{\mathrm{pass}}(p)\).
+- **Reference RQA:** cosine recurrence plot, RR = 0.03, Theiler = 1; DET and LAM are computed on the unperturbed reference trajectory.
+
+## 7. Reproduction
+
+After pulling the expanded outputs into `results/looped_expanded/`:
+
+```bash
+python scripts/looped/expanded_analysis.py \
+  --runs-root results/looped_expanded \
+  --out-dir results/looped_expanded/analysis \
+  --fig-dir results/looped_expanded/figures
+python scripts/looped/assemble_expanded_report.py
+python scripts/build_looped_pdf.py \
+  --src looped_report_v2.md \
+  --out-dir looped_report_v2 \
+  --title "Looped language models II: slow divergence and matched controls"
+```
+
+GPU runners: `scripts/looped/run_expanded_chain.sh` and `scripts/looped/run_stage2_chain.sh`. Logs on spark: `~/LLM/looped_runs/expanded_chain.log` and `~/LLM/looped_runs/stage2_chain.log`.
+
+## 8. Interpretation limits
+
+- One fixed prompt is no longer the only evidence, but the prompt set is still small.
+- FP32 reruns remove bfloat16 roundoff as a confound but do not make architectures or training histories identical.
+- Radius is the total prompt-embedding L2 norm and is not normalized by hidden width.
+- Window divergence is a finite-horizon token-level criterion, not a Lyapunov exponent.
+- High RQA determinism can arise from simple periodicity and is not a chaos label.
+- The expanded campaign is designed to locate useful dynamic regimes, not to force every model into the same critical radius.
