@@ -27,7 +27,7 @@ PRETTY = {
     "inkling_base_fp32": "Inkling-2-Mini-Base",
 }
 FIGURES = [
-    "exp_fine_ar_horizon.png", "exp_fine_loop_horizon.png", "exp_fine_zero_floor.png", "exp_fine_loop_latency.png",
+    "exp_fine_ar_horizon.png", "exp_fine_loop_horizon.png", "exp_fine_zero_floor.png", "exp_fine_effective_radius.png", "exp_fine_loop_latency.png",
     "exp_fine_window_ecdf.png", "exp_fine_selected_dh.png", "exp_fine_selected_dh_normalized.png",
     "exp_fine_hidden_vs_token.png", "exp_fine_pass_growth.png", "exp_rR_phase_maps.png", "exp_rR_pass_growth.png",
     "exp_rR_lines.png", "exp_rR_exit.png", "exp_rp_ouro_loop_R.png", "exp_pca_ouro_ar_loop.png",

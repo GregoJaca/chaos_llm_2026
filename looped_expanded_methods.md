@@ -91,6 +91,7 @@ Output: `<tag>/p0/mp/r<r>/p<prompt>/{ar,loop}/`.
 - **Window completion:** first step at which a trailing 50-step window contains 25 flips. This is the latency used in the expanded figures.
 - **Horizon-resolved fraction:** the same window criterion applied to prefixes of length 50, 100, 200, 400, and 800.
 - **Readout distance:** median over directions of the L2 distance between each perturbed readout state and the unperturbed row at the same step.
+- **Effective radius:** actual L2 norm of the embedding difference after casting to the model embedding dtype. Runs generated after this diagnostic was added save it as `r_eff`.
 - **Pass growth:** geometric mean over pass boundaries of the median per-direction ratio \(dh_{\mathrm{pass}}(p+1)/dh_{\mathrm{pass}}(p)\).
 - **Reference RQA:** cosine recurrence plot, RR = 0.03, Theiler = 1; DET and LAM are computed on the unperturbed reference trajectory.
 

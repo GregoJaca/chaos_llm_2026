@@ -244,6 +244,10 @@ def run_job(ad, family, args):
         for k in range(K):
             flat[k, idx_t] += sr_t[k]
     Eb = Eb.to(ad.embed_dtype)
+    # Effective radius after casting to the model embedding dtype. This matters
+    # for ultrafine perturbations that sit near float32/bfloat16 resolution.
+    E0d = E0.to(ad.embed_dtype)
+    r_eff = torch.linalg.vector_norm((Eb[1:] - E0d[None]).float(), dim=(1, 2)).cpu().numpy()
 
     # external reference streams
     ref_ids = None
@@ -540,7 +544,8 @@ def run_job(ad, family, args):
         e_ref=e_ref, fed_ids=fed_ids,
         exit_pdf_rows=exit_pdf_rows, exit_exp_rows=exit_exp_rows,
         prompt_ids=pids[0].cpu().numpy(), layers=np.asarray(layers, dtype=np.int64),
-        R=np.asarray(R), r=np.asarray(args.r, np.float32), dirs=np.asarray(K),
+        R=np.asarray(R), r=np.asarray(args.r, np.float32), r_eff=np.asarray(r_eff, np.float32),
+        dirs=np.asarray(K),
         steps=np.asarray(steps),
     )
     if args.save_states:
@@ -554,7 +559,8 @@ def run_job(ad, family, args):
         model=os.path.expanduser(args.model), family=family, random_init=bool(args.random_init),
         dtype=args.dtype, R=R, default_R=ad.default_R, prompt=text, prompt_len=P,
         prompt_index=int(args.prompt_index),
-        steps=steps, dirs=K, r=args.r, seed=args.seed, direction_mode=args.direction_mode,
+        steps=steps, dirs=K, r=args.r, r_eff_median=float(np.median(r_eff)),
+        seed=args.seed, direction_mode=args.direction_mode,
         mode=args.mode, temp=args.temp, ref_file=args.ref_file,
         sample_seed=args.sample_seed, layers=layers, no_lp=bool(args.no_lp),
         hidden_size=D, n_layers=n_layers, init_scale=args.init_scale,
