@@ -25,6 +25,10 @@ The first campaign used one prompt and often selected the first radius that alre
 
 **Figure 2.** Closed-loop calibration with horizon made explicit. Radii near the floor separate the numerical/batch effect from perturbation-driven divergence; intermediate radii expose the transition instead of hiding it at 1.00.
 
+![Figure 2b. Zero-radius floor. Left: window-diverged fraction at T=800 when every row receives identical input. Right: median first-step readout distance on a symmetric-log scale.](looped_report_v2/figures/exp_fine_zero_floor.png)
+
+**Figure 2b.** The \(r=0\) floor is measured directly. FP32 runs that remain exactly zero provide a clean baseline for interpreting the smallest positive radii.
+
 ![Figure 3. LOOP latency versus radius. The green curve is the median first top-1 flip; purple is the median step at which a full 25-in-50 window has been completed. Shaded bands are interquartile ranges over perturbation directions.](looped_report_v2/figures/exp_fine_loop_latency.png)
 
 **Figure 3.** Latency to first flip and to sustained divergence. The second curve is the more relevant one for the window-divergence criterion: a first flip does not imply a sustained change.

@@ -215,6 +215,22 @@ def fine_figures(rows, root, figdir, plt):
     fine = [r for r in rows if r["phase"] == "fine"]
     if not fine:
         return
+    # Zero-radius floor, kept separate from the log-radius transitions.
+    zero = [r for r in fine if r["r"] == 0]
+    if zero:
+        fig, axes = plt.subplots(1, 2, figsize=(12, 4.6))
+        x = np.arange(len(TAGS))
+        for ax, quantity, ylabel in ((axes[0], "win_T800", "window-diverged fraction at r=0"),
+                                      (axes[1], "dh_0", "median dh(0) at r=0")):
+            vals = [med([r[quantity] for r in zero if r["tag"] == t]) for t in TAGS]
+            ax.bar(x, vals, color=["#1f77b4", "#2ca02c", "#d62728", "#9467bd", "#ff7f0e", "#8c564b"])
+            ax.set_xticks(x); ax.set_xticklabels([PRETTY[t] for t in TAGS], rotation=25, ha="right")
+            ax.set_ylabel(ylabel)
+            if quantity == "dh_0":
+                ax.set_yscale("symlog", linthresh=1e-6)
+        fig.suptitle("Zero-radius floor — identical inputs in every batch row", y=.995)
+        save(fig, os.path.join(figdir, "exp_fine_zero_floor.png"))
+
     # One figure per mode: horizon-resolved transition.
     for mode in ("ar", "loop"):
         fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
