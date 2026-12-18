@@ -93,12 +93,16 @@ def main():
         synth.append(f"- Across the selected radii, the median time to complete a sustained window spans {lo:.0f}–{hi:.0f} steps. "
                      "This is the useful dynamic range that was mostly missing from the first report.")
     plateau_tags = []
-    for tag, r in selected.items():
-        n = sum(1 for x in fine if x["tag"] == tag and x["mode"] == "loop" and x["response_sig"] == r["response_sig"])
-        if n > 1:
-            plateau_tags.append(f"{PRETTY[tag]} ({n} radii)")
+    for tag in TAGS:
+        sig_counts = {}
+        for x in fine:
+            if x["tag"] == tag and x["mode"] == "loop":
+                sig_counts[x["response_sig"]] = sig_counts.get(x["response_sig"], 0) + 1
+        sizes = [n for n in sig_counts.values() if n > 1]
+        if sizes:
+            plateau_tags.append(f"{PRETTY[tag]} (largest {max(sizes)} radii)")
     if plateau_tags:
-        synth.append("- Some selected intermediate fractions lie on response plateaus: " + ", ".join(plateau_tags) +
+        synth.append("- Some radii lie on unresolved response plateaus: " + ", ".join(plateau_tags) +
                      ". Those values are retained as measurements but are not interpreted as precisely tunable thresholds.")
     # Trained/Base contrasts at zero and positive radius.
     diffs0, diffs_pos = [], []
