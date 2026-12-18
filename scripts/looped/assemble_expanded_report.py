@@ -53,7 +53,7 @@ def med(vals):
 
 def main():
     rows = list(csv.DictReader(open(ANALYSIS / "expanded_summary.csv", encoding="utf-8")))
-    fine = [r for r in rows if r["phase"] == "fine"]
+    fine = [r for r in rows if r["phase"] in ("fine", "ultrafine")]
     match = [r for r in rows if r["phase"] == "match"]
     mp = [r for r in rows if r["phase"] == "mp"]
     OUT_DIR.mkdir(parents=True, exist_ok=True); OUT_FIG.mkdir(parents=True, exist_ok=True)

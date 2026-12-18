@@ -162,6 +162,7 @@ def discover(root):
     runs = []
     patterns = [
         ("fine", "*/p0/fine_r/r*/*/softloop.npz"),
+        ("ultrafine", "*/p0/ultrafine_r/r*/*/softloop.npz"),
         ("match", "*/p0/match/r*/R*/p*/*/softloop.npz"),
         ("rR", "*/p0/rR/r*/R*/*/softloop.npz"),
         ("mp", "*/p0/mp/r*/p*/*/softloop.npz"),
@@ -172,7 +173,7 @@ def discover(root):
             parts = rel.split("/")
             tag = parts[0]
             mode = parts[-2]
-            if phase == "fine":
+            if phase in ("fine", "ultrafine"):
                 r = float(parts[3][1:]); R = None; pi = 0
             elif phase == "match":
                 r = float(parts[3][1:]); R = int(parts[4][1:]); pi = int(parts[5][1:])
@@ -219,9 +220,15 @@ def save(fig, path):
 
 
 def fine_figures(rows, root, figdir, plt):
-    fine = [r for r in rows if r["phase"] == "fine"]
+    fine = [r for r in rows if r["phase"] in ("fine", "ultrafine")]
     if not fine:
         return
+    def run_path(tag, r, mode):
+        for sub in ("fine_r", "ultrafine_r"):
+            p = os.path.join(root, tag, "p0", sub, f"r{r:g}", mode, "softloop.npz")
+            if os.path.exists(p):
+                return p
+        return os.path.join(root, tag, "p0", "fine_r", f"r{r:g}", mode, "softloop.npz")
     # Zero-radius floor, kept separate from the log-radius transitions.
     zero = [r for r in fine if r["r"] == 0]
     if zero:
@@ -318,7 +325,7 @@ def fine_figures(rows, root, figdir, plt):
         cand = min(rr, key=lambda r: abs(r["win_T800"] - .5))
         rsel = cand["r"]
         for mode in ("ar", "loop"):
-            p = os.path.join(root, tag, "p0", "fine_r", f"r{rsel:g}", mode, "softloop.npz")
+            p = run_path(tag, rsel, mode)
             if not os.path.exists(p):
                 continue
             z = np.load(p, allow_pickle=True)
@@ -345,7 +352,7 @@ def fine_figures(rows, root, figdir, plt):
         cand = min(rr, key=lambda r: abs(r["win_T800"] - .5) + (1e-6 * r["med_window_end"] if np.isfinite(r["med_window_end"]) else 0))
         rsel = cand["r"]
         for mode in ("ar", "loop"):
-            p = os.path.join(root, tag, "p0", "fine_r", f"r{rsel:g}", mode, "softloop.npz")
+            p = run_path(tag, rsel, mode)
             if not os.path.exists(p):
                 continue
             z = np.load(p, allow_pickle=True)
@@ -364,7 +371,7 @@ def fine_figures(rows, root, figdir, plt):
             ax.text(.5, .5, "no data", ha="center", transform=ax.transAxes); continue
         rsel = min(rr, key=lambda r: abs(r["win_T800"] - .5))["r"]
         for mode in ("ar", "loop"):
-            p = os.path.join(root, tag, "p0", "fine_r", f"r{rsel:g}", mode, "softloop.npz")
+            p = run_path(tag, rsel, mode)
             if not os.path.exists(p):
                 continue
             z = np.load(p, allow_pickle=True)
@@ -592,7 +599,7 @@ def main():
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True); os.makedirs(args.fig_dir, exist_ok=True)
     runs = discover(args.runs_root)
-    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "match", "rR", "mp"]})
+    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "ultrafine", "match", "rR", "mp"]})
     rows = []
     for i, r in enumerate(runs):
         try:

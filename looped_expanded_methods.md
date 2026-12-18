@@ -31,6 +31,21 @@ For each checkpoint, the sweep runs AR and LOOP at every listed radius with prom
 
 Output: `<tag>/p0/fine_r/r<r>/{ar,loop}/`.
 
+### 2b. Ultrafine radii near the float32 resolution limit
+
+The first positive Ouro-1.4B radius, \(3\times10^{-5}\), still produced 93.75% LOOP window divergence by \(T=50\). A second grid therefore probes smaller radii where float32 addition and recurrent amplification compete. These runs use \(T=800\), \(K=16\), prompt 0, AR and LOOP, with `no_lp=true` and `save_states=false`.
+
+| Tag | Ultrafine radii |
+|---|---|
+| `ouro14_fp32` | 1e-10, 1e-8, 1e-6, 1e-5 |
+| `ouro26_fp32` | 1e-9, 1e-7, 1e-5, 3e-5 |
+| `huginn_fp32` | 1e-8, 1e-6, 1e-4, 1e-3 |
+| `sensenova_fp32` | 1e-5, 1e-4, 3e-4 |
+| `inkling_fp32` | 1e-5, 1e-4, 3e-4 |
+| `inkling_base_fp32` | 1e-5, 1e-4, 3e-4 |
+
+Output: `<tag>/p0/ultrafine_r/r<r>/{ar,loop}/`.
+
 ## 3. Radius × loop-count grids
 
 Configuration: `scripts/looped/stage2_config.json`. Queues: `scripts/looped/rR_<tag>.jsonl`.

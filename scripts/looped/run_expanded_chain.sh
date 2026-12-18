@@ -18,6 +18,12 @@ run_fine() {
       --queue scripts/looped/fine_smoke_${tag}.jsonl >> "$LOG" 2>&1
   echo "=== $tag FINE SMOKE DONE $(date) ===" >> "$LOG"
   if [ -f "$RUNS/$tag/fine_smoke/ar/softloop.npz" ] && [ -f "$RUNS/$tag/fine_smoke/loop/softloop.npz" ]; then
+    if [ -f "scripts/looped/ultrafine_${tag}.jsonl" ]; then
+      echo "=== $tag ULTRAFINE START $(date) ===" >> "$LOG"
+      $py -m chaos_llm.looped.worker --model $MODELS/$model --family $family --dtype $dtype \
+          --queue scripts/looped/ultrafine_${tag}.jsonl >> "$LOG" 2>&1
+      echo "=== $tag ULTRAFINE DONE $(date) ===" >> "$LOG"
+    fi
     echo "=== $tag FINE START $(date) ===" >> "$LOG"
     $py -m chaos_llm.looped.worker --model $MODELS/$model --family $family --dtype $dtype \
         --queue scripts/looped/fine_${tag}.jsonl >> "$LOG" 2>&1
