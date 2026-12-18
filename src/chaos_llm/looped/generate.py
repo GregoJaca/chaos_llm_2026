@@ -57,6 +57,23 @@ def load_adapter(model_path, family="auto", dtype="bfloat16", R=None, random_ini
                 model = Inkling2LoopForConditionalGeneration.from_pretrained(
                     path, torch_dtype=td, device_map="cuda", **kw)
             model = model.eval()
+    elif family == "ouro":
+        # Ouro checkpoints omit pad_token_id from config.json; newer transformers
+        # raises on the missing attribute inside OuroModel.__init__.
+        cfg = AutoConfig.from_pretrained(path, trust_remote_code=True, local_files_only=True)
+        if not hasattr(cfg, "pad_token_id"):
+            cfg.pad_token_id = None
+        if random_init:
+            model = AutoModelForCausalLM.from_config(cfg, trust_remote_code=True, dtype=td)
+            model = model.to("cuda").eval()
+        else:
+            kw = dict(config=cfg, trust_remote_code=True, local_files_only=True,
+                      low_cpu_mem_usage=True, device_map="cuda")
+            try:
+                model = AutoModelForCausalLM.from_pretrained(path, dtype=td, **kw)
+            except TypeError:
+                model = AutoModelForCausalLM.from_pretrained(path, torch_dtype=td, **kw)
+            model = model.eval()
     elif random_init:
         cfg = AutoConfig.from_pretrained(path, trust_remote_code=True, local_files_only=True)
         try:
