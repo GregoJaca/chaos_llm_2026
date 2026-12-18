@@ -185,8 +185,10 @@ def main():
     ar_lat = latency_list(rows, "main", "ar")
     loop_lat = latency_list(rows, "main", "loop")
     controls_w = {m: win_list(rows, "main", m) for m in ("tf", "replay", "crn")}
+    loop_summary = (f"LOOP is {loop_w[0]:.2f} in all six" if min(loop_w) == max(loop_w)
+                    else f"LOOP ranges from {min(loop_w):.2f} to {max(loop_w):.2f}")
     summary = [
-        f"- In the main $T=400$, $K=16$ runs, AR window-divergence ranges from {min(ar_w):.2f} to {max(ar_w):.2f} across the six checkpoints; LOOP ranges from {min(loop_w):.2f} to {max(loop_w):.2f}.",
+        f"- In the main $T=400$, $K=16$ runs, AR window-divergence ranges from {min(ar_w):.2f} to {max(ar_w):.2f} across the six checkpoints; {loop_summary}.",
         f"- Median first-flip latency spans {min(ar_lat):.0f}–{max(ar_lat):.0f} steps in AR and {min(loop_lat):.0f}–{max(loop_lat):.0f} steps in LOOP. These medians are over rows that flip and are not window-onset times.",
         "- The FP32 calibration shows a sharp AR threshold, while LOOP reaches 100% window divergence even at the smallest tested radii (Ouro-1.4B $r=0.003$, Ouro-2.6B $r=0.01$, Huginn $r=0.3$).",
         "- The bfloat16 models have a nonzero small-radius response. Inkling-Base already window-diverges in 87.5% of rows at $r=0$, so it is a negative control, not a calibrated model.",
@@ -210,13 +212,14 @@ def main():
         main_findings.append(
             f"The Base checkpoint's main AR run has window divergence {fnum(base_ar['win_frac'])} and median first flip "
             f"{fint(base_ar['med_first'])}, consistent with the floor observed in its $r=0$ calibration. Its main results are reported for completeness, not as evidence for a calibrated divergence threshold.")
+        main_findings.append("")
     n_control_cells = sum(len(controls_w[m]) for m in controls_w)
     n_control_nonzero = sum(sum(v > 1e-9 for v in controls_w[m]) for m in controls_w)
     main_findings.append(
         f"TF, REPLAY, and CRN produce sustained token divergence in {n_control_nonzero} of {n_control_cells} trained model/mode cells. "
         "This is a stronger statement than saying that perturbations always decay: hidden states can separate substantially while the greedy token stream fails the sustained-window criterion.")
     calibrated_tags = TAGS[:-1]  # Base is a floor-dominated negative control.
-    for m, label in (("tf", "Teacher forcing"), ("replay", "Replayed soft embeddings"), ("crn", "Common random tokens")):
+    for m, label in (("tf", "Teacher forcing"), ("replay", "The REPLAY control"), ("crn", "The CRN control")):
         cvals = [float(getrow(rows, "main", t, m)["win_frac"]) for t in calibrated_tags]
         if all(v == 0.0 for v in cvals):
             avals = [float(getrow(rows, "main", t, m)["any_frac"]) for t in calibrated_tags]
@@ -224,6 +227,7 @@ def main():
                 f"{label} has zero window divergence in all five calibrated trained checkpoints, even though any-flip fractions are "
                 f"{pct_list(avals)}. Within this protocol, sustained token divergence requires the corresponding "
                 "own-token or closed-loop feedback rather than merely a propagated hidden-state difference.")
+            main_findings.append("")
     zero_window_controls = []
     for tag in TAGS:
         for m in ("tf", "replay", "crn"):
@@ -320,8 +324,8 @@ def main():
     leftover = sorted(set(re.findall(r"\{\{[A-Z0-9_]+\}\}", text)))
     if leftover:
         raise RuntimeError(f"Unreplaced placeholders: {leftover}")
-    OUT_MD.write_text(text, encoding="utf-8")
-    shutil.copy2(OUT_MD, OUT_DIR / "looped_report.md")
+    OUT_MD.write_text(text.replace("](figures/", "](looped_report/figures/"), encoding="utf-8")
+    (OUT_DIR / "looped_report.md").write_text(text, encoding="utf-8")
     print(f"Wrote {OUT_MD} ({len(text):,} characters)")
     print(f"Copied {len(figure_map) + 1} figures to {OUT_FIG}")
 

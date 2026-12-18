@@ -62,7 +62,8 @@ header.banner {
 }
 header.banner a { text-decoration: none; }
 h1, h2, h3 { break-after: avoid; page-break-after: avoid; }
-img, table, pre, .katex-display { break-inside: avoid; page-break-inside: avoid; }
+img, pre, .katex-display { break-inside: avoid; page-break-inside: avoid; }
+table { break-inside: auto; page-break-inside: auto; }
 @page { size: A4; margin: 14mm 14mm 15mm; }
 """
 
@@ -87,6 +88,9 @@ def main():
     print("Reading", SRC)
     with open(SRC, "r", encoding="utf-8") as f:
         md = f.read()
+    # The repository-root Markdown uses looped_report/figures/ so it renders
+    # in Git viewers; the HTML lives inside looped_report/ and needs figures/.
+    md = md.replace("](looped_report/figures/", "](figures/")
     body_md, math = protect_math(md)
     body = markdown.markdown(body_md, extensions=["tables", "fenced_code", "sane_lists", "attr_list", "toc"])
     body = restore_math(body, math)

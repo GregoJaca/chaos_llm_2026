@@ -4,6 +4,8 @@
 
 Generated {{GENERATED_UTC}} from the saved experiment files. Source tables: `results/looped/analysis/`; figures: `results/looped/figures/`; recurrence atlas: `results/looped/rp_suite/`. This report is separate from the earlier `unified.md`/`unified.pdf` analysis.
 
+**Delivery:** [PDF](http://100.101.197.82:8898/looped_report.pdf) · [HTML](http://100.101.197.82:8898/looped_report.html) · [recurrence atlas ZIP](http://100.101.197.82:8898/looped_rp_suite.zip)
+
 ## Summary
 
 {{SUMMARY_BULLETS}}
@@ -301,7 +303,7 @@ The full atlas is in `results/looped/rp_suite/`. Its root `README.md` defines th
 
 ![Figure 18. Cross-mode Jaccard similarity of readout recurrence matrices. Only pairs computed by the atlas are filled; the diagonal is one by definition. Blank cells were not computed.](figures/fig18_rp_mode_jaccard.png)
 
-**Figure 18.** Cross-mode recurrence similarity. Higher Jaccard means the two modes place recurrences at similar pairs of token steps, after each trajectory is thresholded separately.
+**Figure 18.** Cross-mode recurrence similarity. Higher Jaccard means the two modes place recurrences at similar pairs of token steps, after each trajectory is thresholded separately. AR/TF and LOOP/REPLAY reference rows are designed to receive matching input streams, so high overlap for those pairs is expected by construction and is not independent evidence of a shared mechanism.
 
 ![Figure 19. Layer-resolved median DET profiles for the main reference trajectories. The x-axis gives the actual probed physical-layer indices.](figures/fig19_rp_layer_det.png)
 

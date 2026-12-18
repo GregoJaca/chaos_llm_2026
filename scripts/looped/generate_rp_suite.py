@@ -500,7 +500,7 @@ This directory contains **{total:,} PNGs** and a machine-readable catalog.
 - `06_catalog/rp_catalog.csv`: one row per RP/RQA calculation, with model, phase, mode, R, layer/pass, and RQA metrics.
 - `06_catalog/counts.json`: exact PNG count by folder.
 
-`phase` distinguishes `main`, `rand` (random initialization, if saved states exist), `rsweep`, `calib`, and `calib_lh`. Filenames include suffixes when a model/mode occurs in more than one phase or at multiple calibration radii.
+`phase` distinguishes `main`, `main_rand` (random initialization, if saved states exist), `rsweep`, `calib`, and `calib_lh`. Filenames include suffixes when a model/mode occurs in more than one phase or at multiple calibration radii.
 
 ## Definitions
 
