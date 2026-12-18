@@ -4,6 +4,7 @@ Figures are expected at looped_report/figures/<name>.png and referenced in the
 markdown as `figures/<name>.png`. KaTeX is copied from notebook_big/.preview/katex
 into looped_report/katex so the served HTML is self-contained.
 """
+import argparse
 import os
 import re
 import shutil
@@ -85,34 +86,45 @@ def restore_math(html, store):
 
 
 def main():
-    print("Reading", SRC)
-    with open(SRC, "r", encoding="utf-8") as f:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--src", default=os.path.join(REPO_ROOT, "looped_report.md"))
+    ap.add_argument("--out-dir", default=os.path.join(REPO_ROOT, "looped_report"))
+    ap.add_argument("--title", default="Looped language models: calibrated divergence, feedback controls, and recurrence")
+    args = ap.parse_args()
+    src = os.path.abspath(args.src)
+    out_dir = os.path.abspath(args.out_dir)
+    stem = os.path.splitext(os.path.basename(src))[0]
+    html_out = os.path.join(out_dir, stem + ".html")
+    pdf_out = os.path.join(out_dir, stem + ".pdf")
+    print("Reading", src)
+    with open(src, "r", encoding="utf-8") as f:
         md = f.read()
-    # The repository-root Markdown uses looped_report/figures/ so it renders
-    # in Git viewers; the HTML lives inside looped_report/ and needs figures/.
+    # Repository-root Markdown uses <report>/figures/ so it renders in Git
+    # viewers; HTML lives inside <report>/ and needs figures/.
     md = md.replace("](looped_report/figures/", "](figures/")
+    md = md.replace("](looped_report_v2/figures/", "](figures/")
     body_md, math = protect_math(md)
     body = markdown.markdown(body_md, extensions=["tables", "fenced_code", "sane_lists", "attr_list", "toc"])
     body = restore_math(body, math)
-    os.makedirs(OUT_DIR, exist_ok=True)
-    katex_out = os.path.join(OUT_DIR, "katex")
+    os.makedirs(out_dir, exist_ok=True)
+    katex_out = os.path.join(out_dir, "katex")
     if os.path.isdir(KATEX_DIR):
         shutil.copytree(KATEX_DIR, katex_out, dirs_exist_ok=True)
         katex_rel = "katex"
     else:
-        katex_rel = os.path.relpath(KATEX_DIR, OUT_DIR).replace("\\", "/")
+        katex_rel = os.path.relpath(KATEX_DIR, out_dir).replace("\\", "/")
     stamp = time.strftime("%Y-%m-%d %H:%M:%S")
     page = f"""<!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Looped language models: calibrated divergence, feedback controls, and recurrence</title>
+<title>{args.title}</title>
 <link rel="stylesheet" href="{katex_rel}/katex.min.css">
 <style>{CSS}</style>
 </head><body>
 <header class="banner">
-  Built {stamp} &nbsp;&middot;&nbsp; Source: looped_report.md &nbsp;&middot;&nbsp;
-  <a href="looped_report.pdf">Download PDF</a>
+  Built {stamp} &nbsp;&middot;&nbsp; Source: {os.path.basename(src)} &nbsp;&middot;&nbsp;
+  <a href="{os.path.basename(pdf_out)}">Download PDF</a>
 </header>
 {body}
 <script src="{katex_rel}/katex.min.js"></script>
@@ -126,26 +138,26 @@ renderMathInElement(document.body, {{
 </script>
 </body></html>
 """
-    with open(HTML_OUT, "w", encoding="utf-8") as f:
+    with open(html_out, "w", encoding="utf-8") as f:
         f.write(page)
-    print(f"Wrote {HTML_OUT} ({os.path.getsize(HTML_OUT):,} bytes)")
+    print(f"Wrote {html_out} ({os.path.getsize(html_out):,} bytes)")
     exe = next((b for b in BROWSERS if os.path.exists(b)), None)
     if not exe:
         print("ERROR: No browser found")
         return
-    tmp_pdf = PDF_OUT + ".tmp.pdf"
+    tmp_pdf = pdf_out + ".tmp.pdf"
     if os.path.exists(tmp_pdf):
         os.remove(tmp_pdf)
-    file_url = "file:///" + HTML_OUT.replace("\\", "/")
+    file_url = "file:///" + html_out.replace("\\", "/")
     cmd = [exe, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
            "--allow-file-access-from-files", "--virtual-time-budget=30000",
            f"--print-to-pdf={tmp_pdf}", file_url]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
     if os.path.exists(tmp_pdf) and os.path.getsize(tmp_pdf) > 20000:
-        if os.path.exists(PDF_OUT):
-            os.remove(PDF_OUT)
-        os.replace(tmp_pdf, PDF_OUT)
-        print(f"Generated {PDF_OUT} ({os.path.getsize(PDF_OUT):,} bytes)")
+        if os.path.exists(pdf_out):
+            os.remove(pdf_out)
+        os.replace(tmp_pdf, pdf_out)
+        print(f"Generated {pdf_out} ({os.path.getsize(pdf_out):,} bytes)")
     else:
         print("PDF compilation failed:", (r.stderr or r.stdout)[-2000:])
 
