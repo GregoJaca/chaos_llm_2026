@@ -32,7 +32,7 @@ if _REPO not in sys.path and os.path.isdir(os.path.join(_REPO, "src")):
     sys.path.insert(0, os.path.join(_REPO, "src"))
 
 from chaos_llm.looped.adapters import (BaseAdapter, OuroAdapter, HuginnAdapter,  # noqa: E402
-                                       SenseNovaAdapter, detect_family, _pick_layers)
+                                       SenseNovaAdapter, InklingAdapter, detect_family, _pick_layers)
 from transformers import AutoTokenizer, AutoModelForCausalLM, AutoConfig  # noqa: E402
 
 
@@ -43,7 +43,21 @@ def load_adapter(model_path, family="auto", dtype="bfloat16", R=None, random_ini
         family = detect_family(path)
     tok = AutoTokenizer.from_pretrained(path, trust_remote_code=True, local_files_only=True)
     td = {"float32": torch.float32, "float16": torch.float16, "bfloat16": torch.bfloat16}[dtype]
-    if random_init:
+    if family == "inkling":
+        from transformers import Inkling2LoopForConditionalGeneration
+        if random_init:
+            cfg = AutoConfig.from_pretrained(path, trust_remote_code=True, local_files_only=True)
+            model = Inkling2LoopForConditionalGeneration(cfg).to(device="cuda", dtype=td).eval()
+        else:
+            kw = dict(local_files_only=True, low_cpu_mem_usage=True)
+            try:
+                model = Inkling2LoopForConditionalGeneration.from_pretrained(
+                    path, dtype=td, device_map="cuda", **kw)
+            except TypeError:
+                model = Inkling2LoopForConditionalGeneration.from_pretrained(
+                    path, torch_dtype=td, device_map="cuda", **kw)
+            model = model.eval()
+    elif random_init:
         cfg = AutoConfig.from_pretrained(path, trust_remote_code=True, local_files_only=True)
         try:
             model = AutoModelForCausalLM.from_config(cfg, trust_remote_code=True, dtype=td)
@@ -63,6 +77,8 @@ def load_adapter(model_path, family="auto", dtype="bfloat16", R=None, random_ini
         ad = HuginnAdapter(model, tok, path)
     elif family == "sensenova":
         ad = SenseNovaAdapter(model, tok, path)
+    elif family == "inkling":
+        ad = InklingAdapter(model, tok, path)
     else:
         raise NotImplementedError(f"family {family} not yet supported in adapter")
     if R is not None:
@@ -148,9 +164,16 @@ def run_job(ad, family, args):
             keymap[key] = l
             l2key[l] = key
         capture = {"core_last": True, "layers_map": keymap}
-    elif family == "sensenova":
+    elif family in ("huginn", "sensenova", "inkling"):
         keymap = {("layer", int(l)): int(l) for l in probe_set}
         l2key = {int(l): ("layer", int(l)) for l in probe_set}
+        if family == "inkling":
+            # loop-end layer is always hooked to define within-token pass boundaries
+            pe = int(ad.loop_end - 1)
+            if pe not in probe_set:
+                probe_set = sorted(set(probe_set + [pe]))
+                keymap[("layer", pe)] = pe
+                l2key[pe] = ("layer", pe)
         capture = {"layers_map": keymap}
     else:
         capture = {}
@@ -342,16 +365,31 @@ def run_job(ad, family, args):
             pdf = torch.full((B, R), 1.0 / R, device=device)
             exit_pdf_rows[:, :, t] = 1.0 / R
             exit_exp_rows[:, t] = (R - 1) / 2.0
-        elif family == "sensenova":
+        elif family in ("sensenova", "inkling"):
             readout = out["readout"][:, -1, :]
-            # loop-pass boundary states from per-execution hidden_states, passed through final norm
-            hs = out["hidden_states"]
-            span = ad.loop_end - ad.loop_start
-            bidx = [ad.loop_start + (k + 1) * span for k in range(R)]
-            pstates = []
-            for idx in bidx:
-                x = hs[idx][:, -1, :]
-                pstates.append(ad.text.norm(x.unsqueeze(1)).squeeze(1).float())
+            if family == "sensenova":
+                # loop-pass boundary states from per-execution hidden_states, passed through final norm
+                hs = out["hidden_states"]
+                span = ad.loop_end - ad.loop_start
+                bidx = [ad.loop_start + (k + 1) * span for k in range(R)]
+                pstates = []
+                for idx in bidx:
+                    x = hs[idx][:, -1, :]
+                    pstates.append(ad.text.norm(x.unsqueeze(1)).squeeze(1).float())
+            else:
+                # loop-pass boundary states = output of loop block's last layer, passed through final norm
+                ho0 = out.get("hook_outs", {}) or {}
+                lst_b = ho0.get(("layer", int(ad.loop_end - 1)), [])
+                pstates = []
+                for x in lst_b[:R]:
+                    h = x[:, -1, :] if x.dim() == 3 else x
+                    if h.dim() == 2:
+                        h = h.unsqueeze(1)
+                    pstates.append(ad.text.norm(h).squeeze(1).float())
+                if len(pstates) == 0:
+                    pstates = [readout.float()] * R
+                elif len(pstates) < R:
+                    pstates = pstates + [pstates[-1]] * (R - len(pstates))
             pass_normed = torch.stack(pstates, dim=1)  # [B,R,D]
             pdf = torch.full((B, R), 1.0 / R, device=device)
             exit_pdf_rows[:, :, t] = 1.0 / R
@@ -385,7 +423,7 @@ def run_job(ad, family, args):
                     dl = (st[1:] - st[0:1]).norm(dim=-1)  # [K,R]
                     dh_lp[:, li, :, t] = dl.cpu().numpy()
                     hn_lp[li, :, t] = st[0].norm(dim=-1).cpu().numpy()
-        elif family in ("huginn", "sensenova"):
+        elif family in ("huginn", "sensenova", "inkling"):
             ho = out.get("hook_outs", {}) or {}
             if not args.no_lp:
                 # record probed layers in dh_lp column order (layers list)
@@ -394,16 +432,22 @@ def run_job(ad, family, args):
                     lst = ho.get(key, [])
                     if len(lst) == 0:
                         continue
-                    if key[0] == "core_block" or (key[0] == "layer" and
-                                                  ad.loop_start <= l < ad.loop_end):
-                        # core/loop layer: fires once per recurrent pass
-                        st = torch.stack([x[:, -1, :].float() for x in lst], dim=1)  # [B,R,D]
+                    is_loop_layer = (key[0] == "core_block" or
+                                     ((family == "sensenova" or family == "inkling") and
+                                      key[0] == "layer" and ad.loop_start <= l < ad.loop_end))
+                    if is_loop_layer:
+                        # loop layer: fires once per recurrent pass
+                        st = torch.stack([(x[:, -1, :] if x.dim() == 3 else x).float() for x in lst], dim=1)  # [B,R,D]
+                        if st.shape[1] < R:
+                            st = torch.cat([st, st[:, -1:].expand(-1, R - st.shape[1], -1)], dim=1)
+                        st = st[:, :R]
                         dl = (st[1:] - st[0:1]).norm(dim=-1)  # [K,R]
                         dh_lp[:, li, :, t] = dl.cpu().numpy()
                         hn_lp[li, :, t] = st[0].norm(dim=-1).cpu().numpy()
                     else:
                         # prelude/coda/trailing layer: once per token; record at pass 0, NaN elsewhere
-                        st1 = lst[0][:, -1, :].float()  # [B,D]
+                        x0 = lst[0]
+                        st1 = (x0[:, -1, :] if x0.dim() == 3 else x0).float()  # [B,D]
                         ref = st1[0:1]
                         dl = (st1[1:] - ref).norm(dim=-1)  # [K]
                         dh_lp[:, li, 0, t] = dl.cpu().numpy()
@@ -414,18 +458,24 @@ def run_job(ad, family, args):
                             hn_lp[li, 1:, t] = np.nan
 
         if args.save_states:
+            def _collapse(v):
+                # SenseNova mHC layers expose flattened residual streams [streams*D].
+                v = v.float()
+                if v.numel() == 2 * D and family == "sensenova":
+                    v = v.view(2, D).mean(0)
+                return v[:D]
             if family == "ouro":
                 lo = out.get("layers", {})
                 for li, l in enumerate(layers):
                     lst = lo.get(l, [])
                     if lst:
-                        h_ref_layers[li, t] = lst[-1][0, -1, :].float().cpu().numpy().astype(np.float16)
-            elif family in ("huginn", "sensenova"):
+                        h_ref_layers[li, t] = _collapse(lst[-1][0, -1, :]).cpu().numpy().astype(np.float16)
+            elif family in ("huginn", "sensenova", "inkling"):
                 ho = out.get("hook_outs", {}) or {}
                 for li, l in enumerate(layers):
                     lst = ho.get(l2key[l], [])
                     if lst:
-                        h_ref_layers[li, t] = lst[-1][0, -1, :].float().cpu().numpy().astype(np.float16)
+                        h_ref_layers[li, t] = _collapse(lst[-1][0, -1, :]).cpu().numpy().astype(np.float16)
 
         logits = ad.logits_from_readout(readout)
 

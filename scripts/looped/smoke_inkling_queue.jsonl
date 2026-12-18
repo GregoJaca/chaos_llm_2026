@@ -1,0 +1,4 @@
+{"mode": "ar", "prompt": "@prompts_long2.txt", "prompt_index": 0, "steps": 20, "dirs": 4, "R": 3, "r": 0.0, "seed": 7101, "temp": 1.0, "no_lp": false, "save_states": true, "out": "/home/grego/LLM/looped_runs/inkling_bf16/smoke/ar_r0"}
+{"mode": "loop", "prompt": "@prompts_long2.txt", "prompt_index": 0, "steps": 20, "dirs": 4, "R": 3, "r": 0.3, "seed": 7101, "temp": 1.0, "no_lp": false, "save_states": true, "out": "/home/grego/LLM/looped_runs/inkling_bf16/smoke/loop_r0.3"}
+{"mode": "ar", "prompt": "@prompts_long2.txt", "prompt_index": 0, "steps": 20, "dirs": 4, "R": 2, "r": 0.0, "seed": 7101, "temp": 1.0, "no_lp": false, "out": "/home/grego/LLM/looped_runs/inkling_bf16/smoke/ar_r0_R2"}
+{"mode": "loop", "prompt": "@prompts_long2.txt", "prompt_index": 0, "steps": 20, "dirs": 4, "R": 4, "r": 1.0, "seed": 7101, "temp": 1.0, "no_lp": false, "out": "/home/grego/LLM/looped_runs/inkling_bf16/smoke/loop_r1_R4"}

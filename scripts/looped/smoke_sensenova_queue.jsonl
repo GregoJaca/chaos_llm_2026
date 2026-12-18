@@ -1,0 +1,3 @@
+{"mode": "ar", "prompt": "@prompts_long2.txt", "prompt_index": 0, "steps": 40, "dirs": 4, "R": 2, "r": 0.3, "seed": 7101, "temp": 1.0, "no_lp": false, "save_states": true, "out": "/home/grego/LLM/looped_runs/sensenova_bf16/smoke/ar_r0.3"}
+{"mode": "loop", "prompt": "@prompts_long2.txt", "prompt_index": 0, "steps": 40, "dirs": 4, "R": 2, "r": 0.3, "seed": 7101, "temp": 1.0, "no_lp": false, "save_states": true, "out": "/home/grego/LLM/looped_runs/sensenova_bf16/smoke/loop_r0.3"}
+{"mode": "ar", "prompt": "@prompts_long2.txt", "prompt_index": 0, "steps": 10, "dirs": 2, "R": 2, "r": 0.0, "seed": 7101, "temp": 1.0, "no_lp": true, "out": "/home/grego/LLM/looped_runs/sensenova_bf16/smoke/ar_r0"}

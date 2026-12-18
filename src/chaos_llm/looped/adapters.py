@@ -331,6 +331,121 @@ class SenseNovaAdapter(BaseAdapter):
 
 
 # ==========================================================================
+# Inkling-2-Mini (thinkingmachines/Inkling-2-Mini): prelude -> message-passing
+# loop block (loop_layer_index_start..end) repeated R times -> coda.
+# ==========================================================================
+class InklingAdapter(BaseAdapter):
+    family = "inkling"
+
+    def __init__(self, model, tok, path):
+        super().__init__(model, tok, path)
+        cfg = model.config
+        tcfg = cfg.text_config if hasattr(cfg, "text_config") else cfg
+        self.n_layers = int(tcfg.num_hidden_layers)
+        self.hidden_size = int(tcfg.hidden_size)
+        self.loop_start = int(tcfg.loop_layer_index_start)
+        self.loop_end = int(tcfg.loop_layer_index_end)
+        self.default_R = int(getattr(tcfg, "loop_num_passes", 3) or 3)
+        self.R = self.default_R
+        self.text = model.model.language_model
+        self.embed_tokens = self.text.embed_tokens
+        self.lm_head = model.lm_head
+        self.logit_softcap = model.logit_softcap
+        self.embed_dtype = self.embed_tokens.weight.dtype
+        self._hooks = []
+        self._cap = None
+        self._hook_outs = {}
+        self._normed_W = None
+        self._normed_W_device = None
+
+    def set_R(self, R):
+        self.R = int(R)
+        try:
+            self.text.config.loop_num_passes = self.R
+        except Exception:
+            pass
+        try:
+            self.model.config.text_config.loop_num_passes = self.R
+        except Exception:
+            pass
+
+    def embed_ids(self, ids):
+        return self.embed_tokens(ids)
+
+    def _get_normed_W(self):
+        if self._normed_W is None or self._normed_W_device != self.embed_tokens.weight.device:
+            W = self.embed_tokens.weight
+            Wf = W.float()
+            eps = float(getattr(self.embed_tokens.embed_norm, "variance_epsilon",
+                                getattr(self.embed_tokens.embed_norm, "eps", 1e-6)))
+            var = Wf.pow(2).mean(dim=-1, keepdim=True)
+            Wn = Wf * torch.rsqrt(var + eps)
+            w = getattr(self.embed_tokens.embed_norm, "weight", None)
+            if w is not None:
+                Wn = Wn * w.float()
+            self._normed_W = Wn.contiguous()
+            self._normed_W_device = W.device
+        return self._normed_W
+
+    def expected_embedding(self, probs, dtype=None):
+        Wn = self._get_normed_W()
+        dt = self.embed_dtype if dtype is None else dtype
+        return (probs.float() @ Wn).to(dt)
+
+    def logits_from_readout(self, readout):
+        return self.logit_softcap(self.lm_head(readout).float())
+
+    def _remove_hooks(self):
+        for h in self._hooks:
+            h.remove()
+        self._hooks = []
+
+    def _install_hooks(self, capture):
+        self._remove_hooks()
+        self._hook_outs = {}
+        layers_map = capture.get("layers_map", {}) if capture else {}
+        for key in layers_map:
+            l = key[1]
+            layer = self.text.layers[l]
+
+            def hook(mod, inp, out, key=key):
+                if self._cap is not None:
+                    self._hook_outs.setdefault(key, []).append(out)
+
+            self._hooks.append(layer.register_forward_hook(hook))
+
+    def _call(self, embeds, capture=None, attention_mask=None, cache=None):
+        if capture is not None and capture.get("layers_map"):
+            self._install_hooks(capture)
+            self._cap = capture
+        else:
+            self._cap = None
+        kw = dict(inputs_embeds=embeds, use_cache=True, cache=cache)
+        if attention_mask is not None:
+            kw["attention_mask"] = attention_mask
+        try:
+            o = self.text(**kw)
+        finally:
+            self._cap = None
+            if capture is not None and capture.get("layers_map"):
+                self._remove_hooks()
+        out = {
+            "readout": o.last_hidden_state,
+            "cache": getattr(o, "cache", None) if getattr(o, "cache", None) is not None
+            else getattr(o, "past_key_values", None),
+        }
+        if capture is not None and capture.get("layers_map"):
+            out["hook_outs"] = self._hook_outs
+        return out
+
+    def prefill(self, embeds, attention_mask=None, capture=None):
+        return self._call(embeds, capture=capture, attention_mask=attention_mask, cache=None)
+
+    def step(self, embed1, cache, pos, capture=None):
+        return self._call(embed1, capture=capture, attention_mask=None, cache=cache)
+
+
+# ==========================================================================
 # Huginn (tomg-group-umd/huginn-0125): prelude -> recurrent core R times -> coda
 # ==========================================================================
 class HuginnAdapter(BaseAdapter):
