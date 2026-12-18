@@ -1,0 +1,477 @@
+"""Analysis and figure suite for the expanded looped-LM campaign.
+
+Focuses on non-saturated regimes: horizon-resolved divergence, latency to a
+sustained 25-in-50 window, radius x R phase maps, and matched Inkling runs.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import glob
+import json
+import os
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+if str(REPO / "src") not in sys.path:
+    sys.path.insert(0, str(REPO / "src"))
+from chaos_llm.rp.metrics import compute_rqa, detect_loop_onset, pairwise_distance, threshold_matrix  # noqa: E402
+
+TAGS = ["ouro14_fp32", "ouro26_fp32", "huginn_fp32", "sensenova_fp32",
+        "inkling_fp32", "inkling_base_fp32"]
+PRETTY = {
+    "ouro14_fp32": "Ouro-1.4B", "ouro26_fp32": "Ouro-2.6B", "huginn_fp32": "Huginn-0125",
+    "sensenova_fp32": "SenseNova-Loop-9B", "inkling_fp32": "Inkling-2-Mini",
+    "inkling_base_fp32": "Inkling-2-Mini-Base",
+}
+MATCH_TAGS = ["inkling_bf16", "inkling_base_bf16"]
+MATCH_PRETTY = {"inkling_bf16": "Inkling trained", "inkling_base_bf16": "Inkling Base"}
+COLORS = {"ar": "#1f77b4", "loop": "#2ca02c"}
+HORIZONS = [50, 100, 200, 400, 800]
+
+
+def fnum(x):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return float("nan")
+
+
+def med(a):
+    a = np.asarray(a, float)
+    a = a[np.isfinite(a)]
+    return float(np.median(a)) if a.size else float("nan")
+
+
+def quant(a, q):
+    a = np.asarray(a, float)
+    a = a[np.isfinite(a)]
+    return float(np.quantile(a, q)) if a.size else float("nan")
+
+
+def window_end(flips, win=50, need=25):
+    """First step at which a trailing window contains >= need flips."""
+    fl = np.asarray(flips, bool)
+    K, T = fl.shape
+    out = np.full(K, -1, dtype=int)
+    if T < win:
+        return out
+    c = np.concatenate([np.zeros((K, 1), int), np.cumsum(fl.astype(int), axis=1)], axis=1)
+    counts = c[:, win:] - c[:, :-win]
+    hit = counts >= need
+    for k in range(K):
+        idx = np.flatnonzero(hit[k])
+        if idx.size:
+            out[k] = int(idx[0] + win - 1)
+    return out
+
+
+def prefix_stats(flips, H):
+    fl = np.asarray(flips, bool)[:, :H]
+    K, T = fl.shape
+    anyf = fl.any(axis=1)
+    first = np.where(anyf, fl.argmax(axis=1), -1)
+    if T < 50:
+        winf = fl.sum(axis=1) >= max(1, int(0.5 * T))
+    else:
+        c = np.concatenate([np.zeros((K, 1), int), np.cumsum(fl.astype(int), axis=1)], axis=1)
+        counts = c[:, 50:] - c[:, :-50]
+        winf = (counts >= 25).any(axis=1)
+    return float(anyf.mean()), float(winf.mean()), first
+
+
+def pass_growth(dp):
+    if dp is None or dp.size == 0:
+        return float("nan"), float("nan")
+    dp = np.asarray(dp, float)
+    if dp.ndim != 3 or dp.shape[1] < 2:
+        return float("nan"), float("nan")
+    vals0, vals1 = [], []
+    for p in range(dp.shape[1] - 1):
+        for t, store in ((0, vals0), (-1, vals1)):
+            a, b = dp[:, p + 1, t], dp[:, p, t]
+            ok = np.isfinite(a) & np.isfinite(b) & (b > 1e-12)
+            if ok.any():
+                store.append(med(a[ok] / b[ok]))
+    g0 = float(np.exp(np.mean(np.log(vals0)))) if vals0 else float("nan")
+    g1 = float(np.exp(np.mean(np.log(vals1)))) if vals1 else float("nan")
+    return g0, g1
+
+
+def analyze(path, phase, tag, mode, r, R, pi):
+    meta = json.load(open(os.path.join(os.path.dirname(path), "meta.json")))
+    z = np.load(path, allow_pickle=True)
+    fl = z["flips"]
+    K, T = fl.shape
+    anyf, winf, first = prefix_stats(fl, T)
+    wend = window_end(fl)
+    row = dict(phase=phase, tag=tag, mode=mode, r=float(r), R=int(R), prompt_idx=int(pi),
+               T=T, K=K, dtype=meta.get("dtype", ""), any_frac=anyf, win_frac=winf,
+               med_first=med(first[first >= 0]), med_window_end=med(wend[wend >= 0]),
+               first_q25=quant(first[first >= 0], .25), first_q75=quant(first[first >= 0], .75),
+               window_q25=quant(wend[wend >= 0], .25), window_q75=quant(wend[wend >= 0], .75),
+               flip_rate=float(fl.mean()))
+    for H in HORIZONS:
+        a, w, _ = prefix_stats(fl, H)
+        row[f"any_T{H}"] = a
+        row[f"win_T{H}"] = w
+    dh = z["dh_read"].astype(float)
+    for t in [0, 1, 2, 5, 10, 20, 50, 100, 200, 400, 800, T - 1]:
+        row[f"dh_{t}"] = med(dh[:, min(t, T - 1)])
+    row["amp"] = row[f"dh_{T-1}"] / max(row["dh_0"], 1e-12)
+    tr = z["top1_ref"]
+    row["uniq_top1"] = int(np.unique(tr).size)
+    li = detect_loop_onset(token_ids=tr)
+    row["loop_detected"] = int(bool(li.get("has_loop")))
+    row["loop_period"] = li.get("period") or ""
+    dp = z["dh_pass"] if "dh_pass" in z.files else None
+    row["pass_growth_t0"], row["pass_growth_tend"] = pass_growth(dp)
+    if "h_ref_pass" in z.files and z["h_ref_pass"].size:
+        hp = z["h_ref_pass"].astype(np.float32)
+        nrm = np.linalg.norm(hp, axis=-1)
+        a, b = hp[0], hp[-1]
+        row["href_cos_firstlast"] = med(np.sum(a * b, -1) / np.maximum(nrm[0] * nrm[-1], 1e-9))
+    else:
+        row["href_cos_firstlast"] = float("nan")
+    if "h_ref_read" in z.files and z["h_ref_read"].size:
+        hr = z["h_ref_read"].astype(np.float32)
+        D = pairwise_distance(hr, metric="cosine")
+        Rp, _ = threshold_matrix(D, target_rr=.03, method="quantile", theiler=1)
+        q = compute_rqa(Rp, theiler=1)
+        row["rqa_det"], row["rqa_lam"] = q["det"], q["lam"]
+    else:
+        row["rqa_det"] = row["rqa_lam"] = float("nan")
+    row["path"] = str(path)
+    return row
+
+
+def discover(root):
+    runs = []
+    patterns = [
+        ("fine", "*/p0/fine_r/r*/*/softloop.npz"),
+        ("match", "*/p0/match/r*/R*/p*/*/softloop.npz"),
+        ("rR", "*/p0/rR/r*/R*/*/softloop.npz"),
+        ("mp", "*/p0/mp/r*/p*/*/softloop.npz"),
+    ]
+    for phase, pat in patterns:
+        for path in sorted(glob.glob(os.path.join(root, pat))):
+            rel = os.path.relpath(path, root).replace("\\", "/")
+            parts = rel.split("/")
+            tag = parts[0]
+            mode = parts[-2]
+            if phase == "fine":
+                r = float(parts[3][1:]); R = None; pi = 0
+            elif phase == "match":
+                r = float(parts[3][1:]); R = int(parts[4][1:]); pi = int(parts[5][1:])
+            elif phase == "rR":
+                r = float(parts[3][1:]); R = int(parts[4][1:]); pi = 0
+            else:
+                r = float(parts[3][1:]); R = None; pi = int(parts[4][1:])
+            meta = json.load(open(os.path.join(os.path.dirname(path), "meta.json")))
+            if R is None:
+                R = int(meta.get("R", 0))
+            runs.append(dict(path=path, phase=phase, tag=tag, mode=mode, r=r, R=R, pi=pi))
+    return runs
+
+
+def write_csv(path, rows):
+    keys = []
+    for r in rows:
+        for k in r:
+            if k not in keys:
+                keys.append(k)
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=keys)
+        w.writeheader(); w.writerows(rows)
+
+
+def setup_mpl():
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({
+        "figure.dpi": 150, "savefig.dpi": 160, "font.size": 9.5,
+        "axes.titlesize": 10.5, "axes.labelsize": 9.5, "legend.fontsize": 8,
+        "axes.grid": True, "grid.alpha": .22, "axes.spines.top": False,
+        "axes.spines.right": False,
+    })
+    return plt
+
+
+def save(fig, path):
+    fig.tight_layout()
+    fig.savefig(path, bbox_inches="tight")
+    plt.close(fig)
+
+
+def fine_figures(rows, root, figdir, plt):
+    fine = [r for r in rows if r["phase"] == "fine"]
+    if not fine:
+        return
+    # One figure per mode: horizon-resolved transition.
+    for mode in ("ar", "loop"):
+        fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
+        for ax, tag in zip(axes.ravel(), TAGS):
+            rr = [r for r in fine if r["tag"] == tag and r["mode"] == mode and r["r"] > 0]
+            if not rr:
+                ax.text(.5, .5, "no data", ha="center", transform=ax.transAxes); continue
+            radii = sorted(set(r["r"] for r in rr))
+            for H, alpha in zip(HORIZONS, [.35, .5, .7, .85, 1.0]):
+                vals = [med([r[f"win_T{H}"] for r in rr if r["r"] == x]) for x in radii]
+                ax.plot(radii, vals, marker="o", ms=3, lw=1.3, alpha=alpha, label=f"T={H}")
+            ax.set_xscale("log"); ax.set_ylim(-.03, 1.03)
+            ax.set_xlabel("prompt-embedding radius r"); ax.set_ylabel("window-diverged fraction")
+            ax.set_title(PRETTY[tag]); ax.legend(frameon=False, ncol=2, fontsize=7)
+        fig.suptitle(f"Fine radius calibration — {mode.upper()}: divergence depends strongly on horizon", y=.995)
+        save(fig, os.path.join(figdir, f"exp_fine_{mode}_horizon.png"))
+
+    # LOOP latency: first flip and first completed sustained window.
+    fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
+    for ax, tag in zip(axes.ravel(), TAGS):
+        rr = [r for r in fine if r["tag"] == tag and r["mode"] == "loop" and r["r"] > 0]
+        if not rr:
+            ax.text(.5, .5, "no data", ha="center", transform=ax.transAxes); continue
+        radii = sorted(set(r["r"] for r in rr))
+        for key, label, color in [("med_first", "first flip", "#2ca02c"),
+                                  ("med_window_end", "25-in-50 window completed", "#9467bd")]:
+            vals = [med([r[key] for r in rr if r["r"] == x]) for x in radii]
+            q1 = [med([r["first_q25"] if key == "med_first" else r["window_q25"] for r in rr if r["r"] == x]) for x in radii]
+            q3 = [med([r["first_q75"] if key == "med_first" else r["window_q75"] for r in rr if r["r"] == x]) for x in radii]
+            ax.plot(radii, vals, marker="o", ms=3.5, lw=1.5, color=color, label=label)
+            ax.fill_between(radii, q1, q3, color=color, alpha=.12)
+        ax.set_xscale("log"); ax.set_yscale("symlog", linthresh=10)
+        ax.set_xlabel("prompt-embedding radius r"); ax.set_ylabel("steps from prompt")
+        ax.set_title(PRETTY[tag]); ax.legend(frameon=False, fontsize=7)
+    fig.suptitle("Closed-loop latency — finding radii with measurable, non-instant divergence", y=.995)
+    save(fig, os.path.join(figdir, "exp_fine_loop_latency.png"))
+
+    # Within-token pass growth across the fine radius grid.
+    fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
+    for ax, tag in zip(axes.ravel(), TAGS):
+        for mode in ("ar", "loop"):
+            sub = [r for r in fine if r["tag"] == tag and r["mode"] == mode and r["r"] > 0]
+            if not sub:
+                continue
+            radii = sorted(set(r["r"] for r in sub))
+            for when, ls in (("t0", "-"), ("tend", "--")):
+                vals = [med([r[f"pass_growth_{when}"] for r in sub if r["r"] == x]) for x in radii]
+                ax.plot(radii, vals, ls, marker="o", ms=3, lw=1.3, color=COLORS[mode], label=f"{mode.upper()} {when}")
+        ax.set_xscale("log"); ax.set_yscale("log")
+        ax.set_xlabel("prompt-embedding radius r"); ax.set_ylabel("geometric-mean pass growth")
+        ax.set_title(PRETTY[tag]); ax.legend(frameon=False, fontsize=6.5, ncol=2)
+    fig.suptitle("Within-token amplification across the fine radius grid", y=.995)
+    save(fig, os.path.join(figdir, "exp_fine_pass_growth.png"))
+
+    # ECDF of time to a completed sustained window at the selected radius.
+    fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
+    for ax, tag in zip(axes.ravel(), TAGS):
+        rr = [r for r in fine if r["tag"] == tag and r["mode"] == "loop" and r["r"] > 0]
+        if not rr:
+            ax.text(.5, .5, "no data", ha="center", transform=ax.transAxes); continue
+        cand = min(rr, key=lambda r: abs(r["win_T800"] - .5))
+        rsel = cand["r"]
+        for mode in ("ar", "loop"):
+            p = os.path.join(root, tag, "p0", "fine_r", f"r{rsel:g}", mode, "softloop.npz")
+            if not os.path.exists(p):
+                continue
+            z = np.load(p, allow_pickle=True)
+            w = window_end(z["flips"])
+            w = np.sort(w[w >= 0])
+            if w.size:
+                ax.step(np.r_[0, w], np.arange(1, len(w) + 1) / len(w), where="post",
+                        color=COLORS[mode], lw=1.6, label=mode.upper())
+        ax.set_xscale("symlog", linthresh=10); ax.set_ylim(0, 1.03)
+        ax.set_xlabel("step by which a 25-in-50 window is complete")
+        ax.set_ylabel("fraction of perturbation rows")
+        ax.set_title(f"{PRETTY[tag]} — r={rsel:g}"); ax.legend(frameon=False, fontsize=7)
+    fig.suptitle("Time to sustained divergence — selected intermediate radii", y=.995)
+    save(fig, os.path.join(figdir, "exp_fine_window_ecdf.png"))
+
+    # Selected intermediate radii: absolute and relative hidden-distance curves.
+    fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
+    for ax, tag in zip(axes.ravel(), TAGS):
+        rr = [r for r in fine if r["tag"] == tag and r["mode"] == "loop" and r["r"] > 0]
+        if not rr:
+            ax.text(.5, .5, "no data", ha="center", transform=ax.transAxes); continue
+        # Choose the radius whose T=800 LOOP win fraction is closest to 0.5,
+        # breaking ties toward the larger latency.
+        cand = min(rr, key=lambda r: abs(r["win_T800"] - .5) + (1e-6 * r["med_window_end"] if np.isfinite(r["med_window_end"]) else 0))
+        rsel = cand["r"]
+        for mode in ("ar", "loop"):
+            p = os.path.join(root, tag, "p0", "fine_r", f"r{rsel:g}", mode, "softloop.npz")
+            if not os.path.exists(p):
+                continue
+            z = np.load(p, allow_pickle=True)
+            dh = np.median(z["dh_read"].astype(float), axis=0)
+            ax.plot(np.arange(1, len(dh) + 1), dh, color=COLORS[mode], lw=1.5, label=mode.upper())
+        ax.set_xscale("symlog", linthresh=10); ax.set_yscale("log")
+        ax.set_xlabel("generated-token step"); ax.set_ylabel("median readout distance dh(t)")
+        ax.set_title(f"{PRETTY[tag]} — r={rsel:g}"); ax.legend(frameon=False, fontsize=7)
+    fig.suptitle("Selected non-saturated radii — AR vs LOOP hidden-state response", y=.995)
+    save(fig, os.path.join(figdir, "exp_fine_selected_dh.png"))
+
+    fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
+    for ax, tag in zip(axes.ravel(), TAGS):
+        rr = [r for r in fine if r["tag"] == tag and r["mode"] == "loop" and r["r"] > 0]
+        if not rr:
+            ax.text(.5, .5, "no data", ha="center", transform=ax.transAxes); continue
+        rsel = min(rr, key=lambda r: abs(r["win_T800"] - .5))["r"]
+        for mode in ("ar", "loop"):
+            p = os.path.join(root, tag, "p0", "fine_r", f"r{rsel:g}", mode, "softloop.npz")
+            if not os.path.exists(p):
+                continue
+            z = np.load(p, allow_pickle=True)
+            dh = np.median(z["dh_read"].astype(float), axis=0)
+            ax.plot(np.arange(1, len(dh) + 1), dh / max(dh[0], 1e-12), color=COLORS[mode], lw=1.5, label=mode.upper())
+        ax.set_xscale("symlog", linthresh=10); ax.set_yscale("log")
+        ax.set_xlabel("generated-token step"); ax.set_ylabel("dh(t) / dh(0)")
+        ax.set_title(f"{PRETTY[tag]} — r={rsel:g}"); ax.legend(frameon=False, fontsize=7)
+    fig.suptitle("Selected non-saturated radii — response normalized to the first step", y=.995)
+    save(fig, os.path.join(figdir, "exp_fine_selected_dh_normalized.png"))
+
+
+def match_figures(rows, root, figdir, plt):
+    rr = [r for r in rows if r["phase"] == "match"]
+    if not rr:
+        return
+    # Phase maps: rows=R, columns=r, one panel per checkpoint/mode.
+    for quantity, title, fname, cmap in [
+        ("win_frac", "window-diverged fraction", "exp_match_win_phase.png", "viridis"),
+        ("med_window_end", "median step completing 25-in-50 window", "exp_match_latency_phase.png", "magma"),
+    ]:
+        fig, axes = plt.subplots(2, 2, figsize=(12, 8))
+        for ax, (tag, mode) in zip(axes.ravel(), [(t, m) for t in MATCH_TAGS for m in ("ar", "loop")]):
+            sub = [r for r in rr if r["tag"] == tag and r["mode"] == mode]
+            Rs = sorted(set(r["R"] for r in sub)); radii = sorted(set(r["r"] for r in sub))
+            M = np.full((len(Rs), len(radii)), np.nan)
+            for i, R in enumerate(Rs):
+                for j, r in enumerate(radii):
+                    M[i, j] = med([x[quantity] for x in sub if x["R"] == R and x["r"] == r])
+            im = ax.imshow(M, aspect="auto", origin="lower", cmap=cmap)
+            ax.set_xticks(range(len(radii))); ax.set_xticklabels([f"{x:g}" for x in radii])
+            ax.set_yticks(range(len(Rs))); ax.set_yticklabels(Rs)
+            ax.set_xlabel("radius r"); ax.set_ylabel("loop count R")
+            ax.set_title(f"{MATCH_PRETTY[tag]} — {mode.upper()}")
+            for i in range(len(Rs)):
+                for j in range(len(radii)):
+                    if np.isfinite(M[i, j]):
+                        val = f"{M[i,j]:.2f}" if quantity == "win_frac" else f"{M[i,j]:.0f}"
+                        ax.text(j, i, val, ha="center", va="center", fontsize=7,
+                                color="white" if M[i, j] < (np.nanmax(M) * .55 if quantity == "win_frac" else np.nanmax(M) * .55) else "black")
+            fig.colorbar(im, ax=ax, fraction=.046, pad=.02)
+        fig.suptitle(title + " — matched Inkling trained vs Base", y=.995)
+        save(fig, os.path.join(figdir, fname))
+
+    # Win fraction vs r, one line per R, trained solid / Base dashed.
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
+    for ax, mode in zip(axes, ("ar", "loop")):
+        for tag, ls in (("inkling_bf16", "-"), ("inkling_base_bf16", "--")):
+            sub = [r for r in rr if r["tag"] == tag and r["mode"] == mode]
+            for R in sorted(set(r["R"] for r in sub)):
+                radii = sorted(set(r["r"] for r in sub if r["R"] == R))
+                vals = [med([r["win_frac"] for r in sub if r["R"] == R and r["r"] == x]) for x in radii]
+                ax.plot(radii, vals, ls, marker="o", ms=3.5, lw=1.4, label=f"{MATCH_PRETTY[tag]} R={R}")
+        ax.set_xlabel("radius r"); ax.set_ylabel("window-diverged fraction"); ax.set_ylim(-.03, 1.03)
+        ax.set_title(mode.upper()); ax.legend(frameon=False, fontsize=6.8, ncol=2)
+    fig.suptitle("Matched trained/Base comparison — divergence versus radius and loop count", y=.995)
+    save(fig, os.path.join(figdir, "exp_match_trained_base_win.png"))
+
+    # Pass growth vs R for each radius.
+    fig, axes = plt.subplots(2, 2, figsize=(12, 8))
+    for ax, (tag, when) in zip(axes.ravel(), [(t, w) for t in MATCH_TAGS for w in ("t0", "tend")]):
+        sub = [r for r in rr if r["tag"] == tag and r["mode"] == "loop"]
+        for r in sorted(set(x["r"] for x in sub)):
+            Rs = sorted(set(x["R"] for x in sub if x["r"] == r))
+            vals = [med([x[f"pass_growth_{when}"] for x in sub if x["r"] == r and x["R"] == R]) for R in Rs]
+            ax.plot(Rs, vals, marker="o", ms=3.5, lw=1.3, label=f"r={r:g}")
+        ax.set_xlabel("loop count R"); ax.set_ylabel("geometric-mean pass growth")
+        ax.set_title(f"{MATCH_PRETTY[tag]} — {when}"); ax.legend(frameon=False, fontsize=7)
+    fig.suptitle("Within-token amplification across radius and loop count", y=.995)
+    save(fig, os.path.join(figdir, "exp_match_pass_growth.png"))
+
+
+def rR_figures(rows, figdir, plt):
+    rr = [r for r in rows if r["phase"] == "rR"]
+    if not rr:
+        return
+    tags = [t for t in ["ouro14_fp32", "ouro26_fp32", "huginn_fp32"] if any(r["tag"] == t for r in rr)]
+    fig, axes = plt.subplots(len(tags), 2, figsize=(12, 4.2 * len(tags)), squeeze=False)
+    for i, tag in enumerate(tags):
+        for j, mode in enumerate(("ar", "loop")):
+            ax = axes[i, j]
+            sub = [r for r in rr if r["tag"] == tag and r["mode"] == mode]
+            Rs = sorted(set(r["R"] for r in sub)); radii = sorted(set(r["r"] for r in sub))
+            M = np.full((len(Rs), len(radii)), np.nan)
+            for a, R in enumerate(Rs):
+                for b, r in enumerate(radii):
+                    M[a, b] = med([x["win_frac"] for x in sub if x["R"] == R and x["r"] == r])
+            im = ax.imshow(M, aspect="auto", origin="lower", cmap="viridis", vmin=0, vmax=1)
+            ax.set_xticks(range(len(radii))); ax.set_xticklabels([f"{x:g}" for x in radii])
+            ax.set_yticks(range(len(Rs))); ax.set_yticklabels(Rs)
+            ax.set_xlabel("radius r"); ax.set_ylabel("loop count R"); ax.set_title(f"{PRETTY[tag]} — {mode.upper()}")
+            for a in range(len(Rs)):
+                for b in range(len(radii)):
+                    if np.isfinite(M[a,b]):
+                        ax.text(b, a, f"{M[a,b]:.2f}", ha="center", va="center", fontsize=7,
+                                color="white" if M[a,b] < .55 else "black")
+            fig.colorbar(im, ax=ax, fraction=.046, pad=.02)
+    fig.suptitle("Radius × loop-count phase maps", y=.995)
+    save(fig, os.path.join(figdir, "exp_rR_phase_maps.png"))
+
+
+def mp_figures(rows, figdir, plt):
+    rr = [r for r in rows if r["phase"] == "mp"]
+    if not rr:
+        return
+    for mode in ("ar", "loop"):
+        fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
+        for ax, tag in zip(axes.ravel(), TAGS):
+            sub = [r for r in rr if r["tag"] == tag and r["mode"] == mode]
+            if not sub:
+                ax.text(.5, .5, "no data", ha="center", transform=ax.transAxes); continue
+            for pi, marker in ((1, "o"), (2, "s")):
+                ss = [r for r in sub if r["prompt_idx"] == pi]
+                radii = sorted(set(r["r"] for r in ss))
+                vals = [med([r["win_T800"] for r in ss if r["r"] == x]) for x in radii]
+                ax.plot(radii, vals, marker=marker, ms=3.5, lw=1.3, label=f"prompt {pi}")
+            ax.set_xscale("log"); ax.set_ylim(-.03, 1.03)
+            ax.set_xlabel("radius r"); ax.set_ylabel("window-diverged fraction")
+            ax.set_title(PRETTY[tag]); ax.legend(frameon=False, fontsize=7)
+        fig.suptitle(f"Prompt replication — {mode.upper()} window divergence at T=800", y=.995)
+        save(fig, os.path.join(figdir, f"exp_mp_{mode}_prompts.png"))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--runs-root", default=str(REPO / "results" / "looped_expanded"))
+    ap.add_argument("--out-dir", default=str(REPO / "results" / "looped_expanded" / "analysis"))
+    ap.add_argument("--fig-dir", default=str(REPO / "results" / "looped_expanded" / "figures"))
+    args = ap.parse_args()
+    os.makedirs(args.out_dir, exist_ok=True); os.makedirs(args.fig_dir, exist_ok=True)
+    runs = discover(args.runs_root)
+    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "match", "rR", "mp"]})
+    rows = []
+    for i, r in enumerate(runs):
+        try:
+            rows.append(analyze(r["path"], r["phase"], r["tag"], r["mode"], r["r"], r["R"], r["pi"]))
+        except Exception as e:
+            print("ERR", r["path"], repr(e))
+        if (i + 1) % 20 == 0:
+            print("analyzed", i + 1, flush=True)
+    write_csv(os.path.join(args.out_dir, "expanded_summary.csv"), rows)
+    plt = setup_mpl()
+    fine_figures(rows, args.runs_root, args.fig_dir, plt)
+    match_figures(rows, args.runs_root, args.fig_dir, plt)
+    rR_figures(rows, args.fig_dir, plt)
+    mp_figures(rows, args.fig_dir, plt)
+    print("wrote", len(rows), "rows and figures to", args.fig_dir)
+
+
+if __name__ == "__main__":
+    main()
