@@ -30,7 +30,7 @@ TAGS = ["ouro14_fp32", "ouro26_fp32", "huginn_fp32",
 PRETTY = {
     "ouro14_fp32": "Ouro-1.4B (FP32)",
     "ouro26_fp32": "Ouro-2.6B (FP32)",
-    "huginn_fp32": "Huginn-3.5B (FP32)",
+    "huginn_fp32": "Huginn-0125 (FP32)",
     "sensenova_bf16": "SenseNova-Loop-9B (bf16)",
     "inkling_bf16": "Inkling-2-Mini (bf16)",
     "inkling_base_bf16": "Inkling-2-Mini-Base (bf16)",

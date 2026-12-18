@@ -16,7 +16,7 @@ TAGS = ["ouro14_fp32", "ouro26_fp32", "huginn_fp32",
 PRETTY = {
     "ouro14_fp32": "Ouro-1.4B (FP32)",
     "ouro26_fp32": "Ouro-2.6B (FP32)",
-    "huginn_fp32": "Huginn-3.5B (FP32)",
+    "huginn_fp32": "Huginn-0125 (FP32)",
     "sensenova_bf16": "SenseNova-Loop-9B (bf16)",
     "inkling_bf16": "Inkling-2-Mini (bf16)",
     "inkling_base_bf16": "Inkling-2-Mini-Base (bf16)",
@@ -90,9 +90,7 @@ def main():
     out.append("")
 
     # 2. calibration divergence by r (AR) + loop win fraction
-    out.append("### Table 2. Calibration sweeps (window-diverged fraction, T=150 K=8)\n")
-    out.append("Ouro-1.4B and Inkling-2-Mini used T=300 K=16 for their long-horizon "
-               "checks (see text); values below are the T=100/150 sweeps.\n")
+    out.append("### Table 2. Calibration sweeps (window-diverged fraction)\n")
     t = []
     for tag in TAGS:
         rr = sorted([c for c in calib if c["tag"] == tag and c["mode"] == "ar"
@@ -101,9 +99,13 @@ def main():
         for c in rr:
             lw = next((x["win_frac"] for x in calib if x["tag"] == tag and x["mode"] == "loop"
                        and x["subset"] == "sweep" and x["r"] == c["r"]), "nan")
-            vals.append(f"{c['r']}: {fnum(c['win_frac'])}/{fnum(lw)}")
-        t.append((PRETTY[tag], "; ".join(vals)))
-    out.append(md(t, ["Model", "r: AR / LOOP"]))
+            vals.append(f"{float(c['r']):g}: {fnum(c['win_frac'])}/{fnum(lw)}")
+        if rr:
+            c0 = rr[0]
+            t.append((PRETTY[tag], c0["T"], c0["K"], c0["R"], "; ".join(vals)))
+    out.append(md(t, ["Model", "T", "K", "R", "r: AR win / LOOP win"]))
+    out.append("Ouro-1.4B used T=300 K=16 with 16 directions; Inkling-2-Mini used T=100 K=8. "
+               "Inkling-2-Mini's T=300 K=16 long-horizon sweep (`sweep_lh`) is reported in the text and Fig. 3.\n")
     out.append("")
 
     # 3. fits table

@@ -29,7 +29,7 @@ from chaos_llm.curvefit import fit_curve  # noqa: E402
 MODELS = [
     ("ouro14_fp32", "Ouro-1.4B", "sweep"),
     ("ouro26_fp32", "Ouro-2.6B", "sweep"),
-    ("huginn_fp32", "Huginn-3.5B", "sweep"),
+    ("huginn_fp32", "Huginn-0125", "sweep"),
     ("sensenova_bf16", "SenseNova-Loop-9B", "sweep"),
     ("inkling_bf16", "Inkling-2-Mini", "sweep"),
     ("inkling_base_bf16", "Inkling-2-Mini-Base", "sweep"),
