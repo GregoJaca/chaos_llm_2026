@@ -83,7 +83,18 @@ Prompts 1 and 2 are run at low radii for Ouro-1.4B, Ouro-2.6B, Huginn-0125, Sens
 
 Output: `<tag>/p0/mp/r<r>/p<prompt>/{ar,loop}/`.
 
-## 6. Metrics
+## 6. LOOP feedback-temperature sweep
+
+After the radius result showed that even \(r=10^{-10}\) can be strongly amplified in LOOP mode, a third stage varies feedback temperature. Lower temperature makes the expected embedding closer to a token embedding; higher temperature makes it smoother. The sweep holds radius and \(R\) fixed and uses \(T=800\), \(K=16\), prompt 0, LOOP only.
+
+- Ouro-1.4B: \(r\in\{0.001,0.01,0.1\}\).
+- Ouro-2.6B: \(r\in\{0.001,0.01,0.1\}\).
+- Huginn-0125: \(r\in\{0.1,1,10\}\).
+- Temperatures: 0.05, 0.1, 0.25, 0.5, 1, 2, 4.
+
+Output: `<tag>/p0/temp_sweep/T<temp>/r<r>/loop/`.
+
+## 7. Metrics
 
 - **Any flip:** at least one argmax-token difference from the unperturbed row.
 - **Window divergence:** at least one 50-step window containing 25 or more flips.
@@ -95,7 +106,7 @@ Output: `<tag>/p0/mp/r<r>/p<prompt>/{ar,loop}/`.
 - **Pass growth:** geometric mean over pass boundaries of the median per-direction ratio \(dh_{\mathrm{pass}}(p+1)/dh_{\mathrm{pass}}(p)\).
 - **Reference RQA:** cosine recurrence plot, RR = 0.03, Theiler = 1; DET and LAM are computed on the unperturbed reference trajectory.
 
-## 7. Reproduction
+## 8. Reproduction
 
 After pulling the expanded outputs into `results/looped_expanded/`:
 
@@ -112,9 +123,9 @@ python scripts/build_looped_pdf.py \
   --title "Looped language models II: slow divergence and matched controls"
 ```
 
-GPU runners: `scripts/looped/run_expanded_chain.sh` and `scripts/looped/run_stage2_chain.sh`. Logs on spark: `~/LLM/looped_runs/expanded_chain.log` and `~/LLM/looped_runs/stage2_chain.log`.
+GPU runners: `scripts/looped/run_expanded_chain.sh`, `scripts/looped/run_stage2_chain.sh`, and `scripts/looped/run_stage3_chain.sh`. Logs on spark: `~/LLM/looped_runs/expanded_chain.log`, `~/LLM/looped_runs/stage2_chain.log`, and `~/LLM/looped_runs/stage3_chain.log`.
 
-## 8. Interpretation limits
+## 9. Interpretation limits
 
 - One fixed prompt is no longer the only evidence, but the prompt set is still small.
 - FP32 reruns remove bfloat16 roundoff as a confound but do not make architectures or training histories identical.

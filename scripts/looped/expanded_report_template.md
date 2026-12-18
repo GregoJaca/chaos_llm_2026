@@ -137,7 +137,27 @@ The Base checkpoint is a pretrained base model, not a random initialization. It 
 
 **Figure 18.** LOOP prompt replication. Consistent ordering across prompts is stronger evidence than a single intermediate fraction.
 
-## 5. What the expanded figures support
+## 5. Feedback temperature: changing the closed-loop dynamics
+
+Radius is not the only control. LOOP feeds the probability-weighted expected embedding at temperature 1.0 in the main campaign. Lower temperature makes that embedding closer to a token embedding; higher temperature makes it smoother. This sweep holds radius and loop count fixed while varying temperature.
+
+![Figure 19. LOOP window-diverged fraction versus feedback temperature at three radii per model.](looped_report_v2/figures/exp_temp_win.png)
+
+**Figure 19.** Temperature can move the system between saturated and non-saturated regimes even when radius is fixed. Temperature 1.0 is the setting used in the first report.
+
+![Figure 20. Median first-flip latency versus feedback temperature.](looped_report_v2/figures/exp_temp_latency.png)
+
+**Figure 20.** First-flip latency across temperature. A slower regime is useful only if it also produces measurable direction-to-direction variation.
+
+![Figure 21. Median step completing a 25-in-50 window versus feedback temperature.](looped_report_v2/figures/exp_temp_window_latency.png)
+
+**Figure 21.** Sustained-divergence latency across temperature. This is the temperature counterpart of the radius latency curves.
+
+![Figure 22. Within-token pass growth at t=0 versus feedback temperature.](looped_report_v2/figures/exp_temp_pass_growth.png)
+
+**Figure 22.** Pass amplification across temperature. This tests whether the temperature-induced change in token divergence is accompanied by a change in within-token hidden-state growth.
+
+## 6. What the expanded figures support
 
 {{SYNTHESIS}}
 

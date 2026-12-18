@@ -112,7 +112,8 @@ def analyze(path, phase, tag, mode, r, R, pi):
     anyf, winf, first = prefix_stats(fl, T)
     wend = window_end(fl)
     row = dict(phase=phase, tag=tag, mode=mode, r=float(r), R=int(R), prompt_idx=int(pi),
-               T=T, K=K, dtype=meta.get("dtype", ""), any_frac=anyf, win_frac=winf,
+               T=T, K=K, dtype=meta.get("dtype", ""), temp=float(meta.get("temp", 1.0)),
+               any_frac=anyf, win_frac=winf,
                r_eff=float(np.median(z["r_eff"])) if "r_eff" in z.files else float(r),
                med_first=med(first[first >= 0]), med_window_end=med(wend[wend >= 0]),
                first_q25=quant(first[first >= 0], .25), first_q75=quant(first[first >= 0], .75),
@@ -171,6 +172,7 @@ def discover(root):
         ("match", "*/p0/match/r*/R*/p*/*/softloop.npz"),
         ("rR", "*/p0/rR/r*/R*/*/softloop.npz"),
         ("mp", "*/p0/mp/r*/p*/*/softloop.npz"),
+        ("temp", "*/p0/temp_sweep/T*/r*/loop/softloop.npz"),
     ]
     for phase, pat in patterns:
         for path in sorted(glob.glob(os.path.join(root, pat))):
@@ -184,8 +186,10 @@ def discover(root):
                 r = float(parts[3][1:]); R = int(parts[4][1:]); pi = int(parts[5][1:])
             elif phase == "rR":
                 r = float(parts[3][1:]); R = int(parts[4][1:]); pi = 0
-            else:
+            elif phase == "mp":
                 r = float(parts[3][1:]); R = None; pi = int(parts[4][1:])
+            else:
+                r = float(parts[4][1:]); R = None; pi = 0
             meta = json.load(open(os.path.join(os.path.dirname(path), "meta.json")))
             if R is None:
                 R = int(meta.get("R", 0))
@@ -633,6 +637,34 @@ def mp_figures(rows, figdir, plt):
         save(fig, os.path.join(figdir, f"exp_mp_{mode}_prompts.png"))
 
 
+def temp_figures(rows, figdir, plt):
+    rr = [r for r in rows if r["phase"] == "temp"]
+    if not rr:
+        return
+    tags = [t for t in ["ouro14_fp32", "ouro26_fp32", "huginn_fp32"] if any(r["tag"] == t for r in rr)]
+    for quantity, ylabel, fname in [
+        ("win_frac", "window-diverged fraction", "exp_temp_win.png"),
+        ("med_first", "median first flip", "exp_temp_latency.png"),
+        ("med_window_end", "median window-completion step", "exp_temp_window_latency.png"),
+        ("pass_growth_t0", "geometric-mean pass growth at t=0", "exp_temp_pass_growth.png"),
+    ]:
+        fig, axes = plt.subplots(1, len(tags), figsize=(4.4 * len(tags), 4.6), squeeze=False)
+        for ax, tag in zip(axes.ravel(), tags):
+            sub = [r for r in rr if r["tag"] == tag]
+            for r in sorted(set(x["r"] for x in sub)):
+                temps = sorted(set(x["temp"] for x in sub if x["r"] == r))
+                vals = [med([x[quantity] for x in sub if x["r"] == r and x["temp"] == t]) for t in temps]
+                ax.plot(temps, vals, marker="o", ms=3.5, lw=1.4, label=f"r={r:g}")
+            ax.set_xscale("log"); ax.set_xlabel("feedback temperature")
+            ax.set_ylabel(ylabel); ax.set_title(PRETTY[tag]); ax.legend(frameon=False, fontsize=7)
+            if quantity in ("med_first", "med_window_end"):
+                ax.set_yscale("symlog", linthresh=10)
+            if quantity == "win_frac":
+                ax.set_ylim(-.03, 1.03)
+        fig.suptitle(f"LOOP feedback-temperature sweep — {ylabel}", y=.995)
+        save(fig, os.path.join(figdir, fname))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs-root", default=str(REPO / "results" / "looped_expanded"))
@@ -641,7 +673,7 @@ def main():
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True); os.makedirs(args.fig_dir, exist_ok=True)
     runs = discover(args.runs_root)
-    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "ultrafine", "match", "rR", "mp"]})
+    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "ultrafine", "match", "rR", "mp", "temp"]})
     rows = []
     for i, r in enumerate(runs):
         try:
@@ -656,6 +688,7 @@ def main():
     match_figures(rows, args.runs_root, args.fig_dir, plt)
     rR_figures(rows, args.fig_dir, plt)
     mp_figures(rows, args.fig_dir, plt)
+    temp_figures(rows, args.fig_dir, plt)
     print("wrote", len(rows), "rows and figures to", args.fig_dir)
 
 

@@ -34,7 +34,8 @@ FIGURES = [
     "exp_match_win_phase.png", "exp_match_latency_phase.png", "exp_match_trained_base_win.png",
     "exp_match_prompt_consistency.png", "exp_match_pass_growth.png", "exp_match_layer_pass.png",
     "exp_match_token_rqa.png", "exp_rp_inkling_trained_base.png", "exp_pca_inkling_trained_base.png",
-    "exp_mp_ar_prompts.png", "exp_mp_loop_prompts.png",
+    "exp_mp_ar_prompts.png", "exp_mp_loop_prompts.png", "exp_temp_win.png", "exp_temp_latency.png",
+    "exp_temp_window_latency.png", "exp_temp_pass_growth.png",
 ]
 
 
