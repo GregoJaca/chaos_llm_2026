@@ -118,6 +118,19 @@ def main():
         if diffs:
             synth.append(f"- Prompt 1 versus prompt 2 differs by {np.mean(diffs):.2f} on average in T=800 window fraction at the replicated low radii. "
                          "The per-model curves show where the ordering is stable and where it is not.")
+    temp = [r for r in rows if r["phase"] == "temp"]
+    if temp:
+        intermediate_temp = [r for r in temp if .15 <= float(r["win_T800"]) <= .85]
+        if intermediate_temp:
+            tags = sorted(set(r["tag"] for r in intermediate_temp))
+            synth.append(f"- Feedback temperature produces intermediate LOOP window fractions in {', '.join(PRETTY[t] for t in tags)}. "
+                         "This is a second control axis for avoiding the saturated corner when radius alone is insufficient.")
+        low = [r for r in temp if float(r["temp"]) <= .1]
+        high = [r for r in temp if float(r["temp"]) == 1.0]
+        if low and high:
+            synth.append(f"- At temperature <=0.1, the mean LOOP window fraction is {np.mean([float(r['win_T800']) for r in low]):.2f}; "
+                         f"at temperature 1.0 it is {np.mean([float(r['win_T800']) for r in high]):.2f} over the matched radii. "
+                         "The temperature panels show whether this change is uniform across models.")
 
     values = {
         "{{GENERATED_UTC}}": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
