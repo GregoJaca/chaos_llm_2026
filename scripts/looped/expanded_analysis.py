@@ -127,6 +127,13 @@ def analyze(path, phase, tag, mode, r, R, pi):
     row["amp"] = row[f"dh_{T-1}"] / max(row["dh_0"], 1e-12)
     tr = z["top1_ref"]
     row["uniq_top1"] = int(np.unique(tr).size)
+    if "exit_exp_rows" in z.files and z["exit_exp_rows"].size:
+        ex = z["exit_exp_rows"].astype(float)
+        row["exit_exp_ref"] = med(ex[0])
+        row["exit_exp_rows"] = med(ex[1:])
+        row["exit_shift"] = med(np.abs(ex[1:] - ex[:1]))
+    else:
+        row["exit_exp_ref"] = row["exit_exp_rows"] = row["exit_shift"] = float("nan")
     li = detect_loop_onset(token_ids=tr)
     row["loop_detected"] = int(bool(li.get("has_loop")))
     row["loop_period"] = li.get("period") or ""
@@ -536,6 +543,23 @@ def rR_figures(rows, figdir, plt):
             ax.legend(frameon=False, fontsize=6.5, ncol=2)
     fig.suptitle("Divergence versus loop count at fixed radius", y=.995)
     save(fig, os.path.join(figdir, "exp_rR_lines.png"))
+
+    # Ouro adaptive-exit diagnostics.
+    ouro = [t for t in tags if t.startswith("ouro")]
+    if ouro:
+        fig, axes = plt.subplots(len(ouro), 2, figsize=(12, 4.2 * len(ouro)), squeeze=False)
+        for i, tag in enumerate(ouro):
+            for j, mode in enumerate(("ar", "loop")):
+                ax = axes[i, j]
+                sub = [r for r in rr if r["tag"] == tag and r["mode"] == mode]
+                for R in sorted(set(x["R"] for x in sub)):
+                    radii = sorted(set(x["r"] for x in sub if x["R"] == R))
+                    vals = [med([x["exit_exp_ref"] for x in sub if x["R"] == R and x["r"] == r]) for r in radii]
+                    ax.plot(radii, vals, marker="o", ms=3.5, lw=1.3, label=f"R={R}")
+                ax.set_xscale("log"); ax.set_xlabel("radius r"); ax.set_ylabel("mean expected exit-pass index")
+                ax.set_title(f"{PRETTY[tag]} — {mode.upper()}"); ax.legend(frameon=False, fontsize=6.5, ncol=2)
+        fig.suptitle("Ouro adaptive-exit response across radius and loop count", y=.995)
+        save(fig, os.path.join(figdir, "exp_rR_exit.png"))
 
 
 def mp_figures(rows, figdir, plt):

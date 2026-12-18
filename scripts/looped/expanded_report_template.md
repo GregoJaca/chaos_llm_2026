@@ -75,6 +75,10 @@ The first campaign used one prompt and often selected the first radius that alre
 
 **Figure 9c.** Two-dimensional PCA projections of the reference readout trajectories. These are visual summaries of high-dimensional states, not reconstructed attractors.
 
+![Figure 9d. Ouro mean expected exit-pass index versus radius for each loop count. The total pass count is forced in these runs; the exit probabilities are diagnostics, not variable-length decoding.](looped_report_v2/figures/exp_rR_exit.png)
+
+**Figure 9d.** Adaptive-exit diagnostics. A shift in expected exit index shows that the perturbation changes the model's internal stopping distribution even when the total number of executed passes is fixed.
+
 ## 3. Inkling trained versus Base on the same grid
 
 The Base checkpoint is a pretrained base model, not a random initialization. It is compared here at identical \(r\), \(R\), prompt, direction count, and horizon. The \(r=0\) column is especially important: it measures the floor without adding a perturbation.
