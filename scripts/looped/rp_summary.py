@@ -188,7 +188,8 @@ def main():
     # Fig 2: cross-mode Jaccard heatmaps (main)
     fig, axes = plt.subplots(2, 3, figsize=(13, 7.2))
     for ax, tag in zip(axes.ravel(), TAG_ORDER):
-        M = np.eye(len(MODE_ORDER))
+        M = np.full((len(MODE_ORDER), len(MODE_ORDER)), np.nan)
+        np.fill_diagonal(M, 1.0)
         have = False
         for (ph, tg, R, rk), d in by_pair.items():
             if ph != "main" or tg != tag:
@@ -204,16 +205,17 @@ def main():
                         i1, i2 = MODE_ORDER.index(a), MODE_ORDER.index(b)
                         M[i1, i2] = M[i2, i1] = j
                         have = True
-        im = ax.imshow(M, vmin=0, vmax=1, cmap="viridis")
+        im = ax.imshow(np.ma.masked_invalid(M), vmin=0, vmax=1, cmap="viridis")
         ax.set_xticks(range(len(MODE_ORDER))); ax.set_xticklabels([m.upper() for m in MODE_ORDER])
         ax.set_yticks(range(len(MODE_ORDER))); ax.set_yticklabels([m.upper() for m in MODE_ORDER])
         for i in range(len(MODE_ORDER)):
             for j in range(len(MODE_ORDER)):
-                ax.text(j, i, f"{M[i, j]:.2f}", ha="center", va="center",
-                        fontsize=6.7, color="white" if M[i, j] < 0.55 else "black")
+                if np.isfinite(M[i, j]):
+                    ax.text(j, i, f"{M[i, j]:.2f}", ha="center", va="center",
+                            fontsize=6.7, color="white" if M[i, j] < 0.55 else "black")
+                else:
+                    ax.text(j, i, "–", ha="center", va="center", fontsize=7.0, color="#888888")
         ax.set_title(PRETTY[tag]); ax.grid(False)
-        if not have:
-            ax.text(0.5, 0.5, "no data", transform=ax.transAxes, ha="center", va="center")
     fig.colorbar(im, ax=axes.ravel().tolist(), fraction=0.025, pad=0.02,
                  label="Jaccard overlap of readout recurrence matrices (RR=0.03)")
     fig.suptitle("Cross-mode similarity of reference-trajectory recurrence plots (main runs)", y=0.98)

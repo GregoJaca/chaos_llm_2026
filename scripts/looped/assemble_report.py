@@ -57,7 +57,9 @@ def fint(value):
         x = float(value)
     except (TypeError, ValueError):
         return "-"
-    return str(int(x)) if np.isfinite(x) else "-"
+    if not np.isfinite(x):
+        return "-"
+    return str(int(x)) if x.is_integer() else f"{x:.1f}"
 
 
 def extract_table(text, prefix):
@@ -106,8 +108,8 @@ def make_montage():
         (RP / "04_creative_comparisons/token_events/ouro14_fp32__p0__loop__read_events.png", "Ouro-1.4B LOOP: token events"),
         (RP / "01_reference_read/ouro14_fp32/ouro14_fp32__p0__loop__read_binary.png", "Ouro-1.4B LOOP: readout RP"),
         (RP / "04_creative_comparisons/token_events/inkling_bf16__p0__loop__read_events.png", "Inkling LOOP: token events"),
-        (RP / "04_creative_comparisons/token_events/huginn_fp32__p0__loop__read_events.png", "Huginn LOOP: token events"),
         (RP / "04_creative_comparisons/mode_pairs/ouro14_fp32__p0__loop_vs_replay__read_diff.png", "Ouro-1.4B LOOP vs REPLAY"),
+        (RP / "04_creative_comparisons/token_events/huginn_fp32__p0__loop__read_events.png", "Huginn LOOP: token events"),
     ]
     chosen = [(p, label) for p, label in candidates if p.exists()][:4]
     if len(chosen) < 4:
@@ -203,11 +205,36 @@ def main():
             f"- **{PRETTY[tag]}:** AR window-divergence {fnum(ar['win_frac'])} with median first flip {fint(ar['med_first'])}; "
             f"LOOP {fnum(lp['win_frac'])} with median first flip {fint(lp['med_first'])}. All five window fractions: {vals}.")
     main_findings.append("")
+    base_ar = getrow(rows, "main", "inkling_base_bf16", "ar")
+    if base_ar is not None and float(base_ar["win_frac"]) >= 0.8 and float(base_ar["med_first"]) <= 1:
+        main_findings.append(
+            f"The Base checkpoint's main AR run has window divergence {fnum(base_ar['win_frac'])} and median first flip "
+            f"{fint(base_ar['med_first'])}, consistent with the floor observed in its $r=0$ calibration. Its main results are reported for completeness, not as evidence for a calibrated divergence threshold.")
+    n_control_cells = sum(len(controls_w[m]) for m in controls_w)
+    n_control_nonzero = sum(sum(v > 1e-9 for v in controls_w[m]) for m in controls_w)
     main_findings.append(
-        f"Across models, the control-mode window fractions are TF {pct_list(controls_w['tf'])}, "
-        f"REPLAY {pct_list(controls_w['replay'])}, and CRN {pct_list(controls_w['crn'])} "
-        "(in the fixed model order of Table 1). These values should be read alongside the any-flip fractions: "
-        "a mode can change individual tokens without meeting the 25-in-50 sustained-divergence criterion.")
+        f"TF, REPLAY, and CRN produce sustained token divergence in {n_control_nonzero} of {n_control_cells} trained model/mode cells. "
+        "This is a stronger statement than saying that perturbations always decay: hidden states can separate substantially while the greedy token stream fails the sustained-window criterion.")
+    calibrated_tags = TAGS[:-1]  # Base is a floor-dominated negative control.
+    for m, label in (("tf", "Teacher forcing"), ("replay", "Replayed soft embeddings"), ("crn", "Common random tokens")):
+        cvals = [float(getrow(rows, "main", t, m)["win_frac"]) for t in calibrated_tags]
+        if all(v == 0.0 for v in cvals):
+            avals = [float(getrow(rows, "main", t, m)["any_frac"]) for t in calibrated_tags]
+            main_findings.append(
+                f"{label} has zero window divergence in all five calibrated trained checkpoints, even though any-flip fractions are "
+                f"{pct_list(avals)}. Within this protocol, sustained token divergence requires the corresponding "
+                "own-token or closed-loop feedback rather than merely a propagated hidden-state difference.")
+    zero_window_controls = []
+    for tag in TAGS:
+        for m in ("tf", "replay", "crn"):
+            r = getrow(rows, "main", tag, m)
+            if r is not None and float(r["win_frac"]) == 0.0:
+                zero_window_controls.append((float(r["dh_tend"]), tag, m))
+    if zero_window_controls:
+        dmax, tmax, mmax = max(zero_window_controls)
+        main_findings.append(
+            f"The largest final readout distance among zero-window control cells is {dmax:.2f} in {PRETTY[tmax]} {mmax.upper()}. "
+            "That case is a useful reminder that token-level window divergence and hidden-state separation are different measurements.")
     g0 = [float(getrow(rows, "main", t, "loop")["pass_growth_geom_t0"]) for t in TAGS]
     ge = [float(getrow(rows, "main", t, "loop")["pass_growth_geom_tend"]) for t in TAGS]
     cos = [float(getrow(rows, "main", t, "loop")["href_cos_firstlast"]) for t in TAGS]
@@ -216,6 +243,12 @@ def main():
         f"at the final token it ranges from {min(ge):.2f} to {max(ge):.2f}. The first-to-last reference pass cosine ranges from "
         f"{min(cos):.2f} to {max(cos):.2f}. These are separate measurements: perturbation amplification compares rows, "
         "whereas pass cosine describes rotation of the unperturbed reference state.")
+    tmax = TAGS[int(np.argmax(g0))]
+    tmin = TAGS[int(np.argmin(g0))]
+    main_findings.append(
+        f"The largest first-token LOOP pass growth is in {PRETTY[tmax]} ({max(g0):.2f}) and the smallest is in "
+        f"{PRETTY[tmin]} ({min(g0):.2f}). Strong within-token amplification is therefore not necessary for "
+        "closed-loop token divergence across these checkpoints.")
 
     random_findings = []
     for tag in TAGS:
@@ -236,6 +269,15 @@ def main():
     random_findings.append(
         "Random initialization has higher matched-horizon window divergence in " + (", ".join(higher) if higher else "no model/mode cell") +
         ". This comparison is descriptive: random weights change the output distribution and internal dynamics together, so a higher or lower fraction is not attributed to a single training effect.")
+    ouro_cautions = []
+    for tag in ("ouro14_fp32", "ouro26_fp32"):
+        rd = getrow(rows, "main_rand", tag, "ar")
+        if rd is not None:
+            ouro_cautions.append(f"{PRETTY[tag]} $dh(0)={fnum(rd['dh_t0'])}$ and median first flip {fint(rd['med_first'])}")
+    if ouro_cautions:
+        random_findings.append(
+            "The Ouro random controls start near the imposed perturbation scale (" + "; ".join(ouro_cautions) +
+            "), so their saturated fractions should not be read as a like-for-like measure of trained-model stability.")
 
     # RP aggregates, main phase only.
     read = {}

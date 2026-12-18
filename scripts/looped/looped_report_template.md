@@ -254,7 +254,7 @@ These are mechanistic controls within the stated protocol. They do not identify 
 
 ![Figure 13. Layer-by-pass heatmap for LOOP mode at token 0. Color is log10 of the median perturbation distance over directions. Rows are probed physical layers; columns are loop passes.](figures/fig13_main_layer_pass_heatmap.png)
 
-**Figure 13.** Layer-by-pass response at the first generated token in LOOP mode. The heatmap shows where within-token separation appears across depth; it does not by itself locate a causal source.
+**Figure 13.** Layer-by-pass response at the first generated token in LOOP mode. The heatmap shows where within-token separation appears across depth; it does not by itself locate a causal source. Blank cells indicate layers that were not executed or not captured at that pass, not zero distance.
 
 ![Figure 14. Reference pass-state rotation. Each point is the median cosine between consecutive reference pass states at a pass boundary. Values near one indicate similar direction; smaller values indicate rotation in hidden-state space.](figures/fig14_main_ref_pass_cosine.png)
 

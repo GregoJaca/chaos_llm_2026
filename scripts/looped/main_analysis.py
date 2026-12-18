@@ -161,13 +161,18 @@ def analyze_run(r):
     row["loop_detected"] = int(bool(li.get("has_loop")))
     row["loop_period"] = int(li["period"]) if li.get("period") else ""
     row["loop_onset"] = int(li["onset_idx"]) if li.get("onset_idx") is not None else ""
-    # RQA of reference readout state (cosine RP, RR=0.03)
-    hr = z["h_ref_read"].astype(np.float32)
-    D = pairwise_distance(hr, metric="cosine")
-    Rp, _ = threshold_matrix(D, target_rr=RR, method="quantile", theiler=THEILER)
-    q = compute_rqa(Rp, theiler=THEILER)
-    row.update(rqa_det=q["det"], rqa_lam=q["lam"], rqa_entr=q["entr"],
-               rqa_lmean=q["l_mean"], rqa_lmax=q["l_max"], rqa_tt=q["tt"])
+    # RQA of reference readout state (cosine RP, RR=0.03). Random controls
+    # are run with save_states=false, so they intentionally have no h_ref_read.
+    if "h_ref_read" in z.files and z["h_ref_read"].size:
+        hr = z["h_ref_read"].astype(np.float32)
+        D = pairwise_distance(hr, metric="cosine")
+        Rp, _ = threshold_matrix(D, target_rr=RR, method="quantile", theiler=THEILER)
+        q = compute_rqa(Rp, theiler=THEILER)
+        row.update(rqa_det=q["det"], rqa_lam=q["lam"], rqa_entr=q["entr"],
+                   rqa_lmean=q["l_mean"], rqa_lmax=q["l_max"], rqa_tt=q["tt"])
+    else:
+        row.update(rqa_det=np.nan, rqa_lam=np.nan, rqa_entr=np.nan,
+                   rqa_lmean=np.nan, rqa_lmax=np.nan, rqa_tt=np.nan)
     # exit statistics for gated models (Ouro)
     if "exit_pdf_rows" in z.files and z["exit_pdf_rows"].size:
         ep = z["exit_pdf_rows"]  # [K+1,R,T]
@@ -268,15 +273,19 @@ def main():
     print("discovered", len(runs), "runs:",
           {ph: sum(1 for r in runs if r["phase"] == ph) for ph in ("main", "main_rand", "rsweep")})
     rows = []
+    failures = []
     cache = {}
     for r in runs:
         try:
             row = analyze_run(r)
         except Exception as e:
             print("ERR", r["dir"], repr(e))
+            failures.append((r["dir"], repr(e)))
             continue
         rows.append(row)
         cache[(r["tag"], r["phase"], r["mode"], r["R"])] = r["dir"]
+    if failures:
+        raise RuntimeError(f"{len(failures)} discovered runs failed analysis; see ERR lines above")
     keys = []
     for row in rows:
         for k in row:
@@ -494,7 +503,10 @@ def make_figures(rows, runs_root, fig_dir):
                 c = np.sum(hp[p] * hp[p + 1], -1) / np.maximum(nrm[p] * nrm[p + 1], 1e-9)
                 cs.append(np.median(c))
             ax.plot(range(1, R), cs, marker="o", ms=4, color=MODE_COLORS[mode], label=mode.upper())
+        Rmax = max([int(main_rows[(tag, m)]["R"]) for m in ("ar", "loop", "replay", "crn")
+                    if (tag, m) in main_rows] or [4])
         ax.set_ylim(-0.05, 1.02); ax.axhline(0, color="k", lw=0.6, alpha=0.4)
+        ax.set_xlim(0.5, max(1.5, Rmax - 0.5)); ax.set_xticks(range(1, Rmax))
         ax.set_xlabel("pass boundary p -> p+1")
         ax.set_ylabel("median cosine(h_ref(p), h_ref(p+1))")
         ax.set_title(PRETTY[tag]); ax.legend(frameon=False, fontsize=6.5)
@@ -520,7 +532,7 @@ def make_figures(rows, runs_root, fig_dir):
     ax.set_xticks(x); ax.set_xticklabels([m.upper() for m in MODE_ORDER])
     ax.set_ylabel("fraction of runs with detected terminal loop")
     ax.set_title("Token limit-cycle detection")
-    fig.suptitle("Closed-loop feedback drives reference trajectories into small token cycles", y=0.99)
+    fig.suptitle("Reference-token diversity and terminal loops by feedback mode", y=0.99)
     fig.tight_layout()
     fig.savefig(os.path.join(fig_dir, "main_ref_token_collapse.png")); plt.close(fig)
 

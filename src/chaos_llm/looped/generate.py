@@ -50,6 +50,14 @@ def _restore_inkling_fp32_modules(model):
         dotted = "." + name + "."
         if any(name == k or name.endswith("." + k) or ("." + k + ".") in dotted for k in keep):
             module.float()
+    # Some keep-in-fp32 entries name a parameter or buffer rather than a
+    # module (for example `mlp.gate.weight`). Cast those explicitly.
+    for name, param in model.named_parameters():
+        if any(name == k or name.endswith("." + k) for k in keep):
+            param.data = param.data.float()
+    for name, buffer in model.named_buffers():
+        if any(name == k or name.endswith("." + k) for k in keep):
+            buffer.data = buffer.data.float()
 
 
 def load_adapter(model_path, family="auto", dtype="bfloat16", R=None, random_init=False,

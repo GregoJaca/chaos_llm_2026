@@ -329,7 +329,8 @@ def render_run(task):
         return cat
     except Exception:
         traceback.print_exc()
-        return cat
+        raise
+    return cat
 
 
 def render_mode_pair(task):
@@ -366,7 +367,7 @@ def render_mode_pair(task):
                      crp_sync=c["crp_diag_sync_frac"])]
     except Exception:
         traceback.print_exc()
-        return []
+        raise
 
 
 def main():

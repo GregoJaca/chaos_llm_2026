@@ -44,9 +44,12 @@ code, pre { font-family: "Cascadia Mono", Consolas, monospace; font-size: .84em;
 code { background: #f2f2f2; padding: 1px 4px; border-radius: 3px; }
 pre { background:#f7f7f7; border:1px solid #e5e5e5; border-radius:4px; padding:8px 10px; overflow-x:auto; }
 img { max-width: 100%; height: auto; display:block; margin: 14px auto; border: 1px solid #e2e8f0; border-radius: 4px; }
-table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: .90em; }
+table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: .86em; }
 th, td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
 th { background: #f5f7f9; font-weight: 600; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; page-break-inside: avoid; }
+code { overflow-wrap: anywhere; }
 hr { border: 0; border-top: 1px solid var(--line); margin: 1.6em 0; }
 blockquote { margin: .6em 0; padding: .4em 1em; border-left: 3px solid #0b5cad; background: #f8fafc; color:#333; }
 a { color: var(--accent); }
@@ -87,8 +90,13 @@ def main():
     body = markdown.markdown(body_md, extensions=["tables", "fenced_code", "sane_lists", "attr_list", "toc"])
     body = restore_math(body, math)
     os.makedirs(OUT_DIR, exist_ok=True)
+    katex_out = os.path.join(OUT_DIR, "katex")
+    if os.path.isdir(KATEX_DIR):
+        shutil.copytree(KATEX_DIR, katex_out, dirs_exist_ok=True)
+        katex_rel = "katex"
+    else:
+        katex_rel = os.path.relpath(KATEX_DIR, OUT_DIR).replace("\\", "/")
     stamp = time.strftime("%Y-%m-%d %H:%M:%S")
-    katex_rel = os.path.relpath(KATEX_DIR, OUT_DIR).replace("\\", "/")
     page = f"""<!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8">
