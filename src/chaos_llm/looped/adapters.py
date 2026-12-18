@@ -389,6 +389,9 @@ class InklingAdapter(BaseAdapter):
 
     def expected_embedding(self, probs, dtype=None):
         Wn = self._get_normed_W()
+        n = int(probs.shape[-1])
+        if n < Wn.shape[0]:
+            Wn = Wn[:n]
         dt = self.embed_dtype if dtype is None else dtype
         return (probs.float() @ Wn).to(dt)
 
