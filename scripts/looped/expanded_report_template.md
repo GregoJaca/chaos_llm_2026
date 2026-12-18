@@ -53,6 +53,10 @@ The first campaign used one prompt and often selected the first radius that alre
 
 **Figure 6b.** Hidden-state growth and sustained token divergence can separate. Points on the left with large growth ratios are cases where the network state changes but the greedy token stream does not meet the window criterion.
 
+![Figure 6c. Hidden-state growth timescales. Each curve is the first step at which median dh(t) reaches 2, 10, or 100 times dh(0); points at T=800 mean the factor was not reached.](looped_report_v2/figures/exp_fine_growth_timescales.png)
+
+**Figure 6c.** Growth timescales remain informative even when every token-level curve is saturated at 1.00. This is the direct measure for the slow hidden-state dynamics seen in the first report's Ouro-2.6B LOOP curve.
+
 ![Figure 7. Geometric-mean within-token pass growth across the fine radius grid. Solid lines are t=0; dashed lines are the final token. AR is blue and LOOP is green.](looped_report_v2/figures/exp_fine_pass_growth.png)
 
 **Figure 7.** Within-token amplification versus radius. This tests whether the radii that produce slow token divergence also produce slow or weak within-token amplification.

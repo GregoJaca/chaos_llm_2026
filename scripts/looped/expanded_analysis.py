@@ -123,9 +123,13 @@ def analyze(path, phase, tag, mode, r, R, pi):
         row[f"any_T{H}"] = a
         row[f"win_T{H}"] = w
     dh = z["dh_read"].astype(float)
+    dm = np.median(dh, axis=0)
     for t in [0, 1, 2, 5, 10, 20, 50, 100, 200, 400, 800, T - 1]:
         row[f"dh_{t}"] = med(dh[:, min(t, T - 1)])
     row["amp"] = row[f"dh_{T-1}"] / max(row["dh_0"], 1e-12)
+    for factor in (2, 10, 100):
+        hit = np.flatnonzero(dm >= factor * max(dm[0], 1e-30))
+        row[f"t_dh{factor}"] = int(hit[0] + 1) if hit.size else T
     tr = z["top1_ref"]
     row["uniq_top1"] = int(np.unique(tr).size)
     if "exit_exp_rows" in z.files and z["exit_exp_rows"].size:
@@ -317,6 +321,25 @@ def fine_figures(rows, root, figdir, plt):
         ax.set_title(PRETTY[tag]); ax.legend(frameon=False, fontsize=7)
     fig.suptitle("Hidden-state growth is not the same measurement as sustained token divergence", y=.995)
     save(fig, os.path.join(figdir, "exp_fine_hidden_vs_token.png"))
+
+    # Hidden-state growth timescales, independent of token-window saturation.
+    fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
+    for ax, tag in zip(axes.ravel(), TAGS):
+        sub = [r for r in fine if r["tag"] == tag and r["r"] > 0]
+        if not sub:
+            ax.text(.5, .5, "no data", ha="center", transform=ax.transAxes); continue
+        for mode in ("ar", "loop"):
+            ss = [r for r in sub if r["mode"] == mode]
+            radii = sorted(set(r["r"] for r in ss))
+            for factor, alpha in ((2, .45), (10, .7), (100, 1.0)):
+                vals = [med([r[f"t_dh{factor}"] for r in ss if r["r"] == x]) for x in radii]
+                ax.plot(radii, vals, marker="o", ms=2.8, lw=1.2, alpha=alpha,
+                        color=COLORS[mode], label=f"{mode.upper()} ×{factor}")
+        ax.set_xscale("log"); ax.set_yscale("symlog", linthresh=10)
+        ax.set_xlabel("radius r"); ax.set_ylabel("step reaching dh(t) / dh(0)")
+        ax.set_title(PRETTY[tag]); ax.legend(frameon=False, fontsize=6.2, ncol=2)
+    fig.suptitle("Hidden-state growth timescales across the fine radius grid", y=.995)
+    save(fig, os.path.join(figdir, "exp_fine_growth_timescales.png"))
 
     # Within-token pass growth across the fine radius grid.
     fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
