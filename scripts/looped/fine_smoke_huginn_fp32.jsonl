@@ -1,0 +1,2 @@
+{"mode": "ar", "prompt": "@prompts_long2.txt", "prompt_index": 0, "steps": 5, "dirs": 2, "R": 4, "r": 100.0, "seed": 7101, "temp": 1.0, "no_lp": true, "save_states": false, "out": "/home/grego/LLM/looped_runs/huginn_fp32/fine_smoke/ar"}
+{"mode": "loop", "prompt": "@prompts_long2.txt", "prompt_index": 0, "steps": 5, "dirs": 2, "R": 4, "r": 100.0, "seed": 7101, "temp": 1.0, "no_lp": true, "save_states": false, "out": "/home/grego/LLM/looped_runs/huginn_fp32/fine_smoke/loop"}

@@ -1,0 +1,45 @@
+{
+  "seed": 7101,
+  "temp": 1.0,
+  "fine": {
+    "ouro14_fp32": {
+      "model": "ByteDance_Ouro-1.4B", "family": "ouro", "dtype": "float32", "R": 4,
+      "radii": [0.0, 0.00003, 0.0001, 0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0],
+      "steps": 800, "dirs": 32, "prompt_index": 0
+    },
+    "ouro26_fp32": {
+      "model": "ByteDance_Ouro-2.6B", "family": "ouro", "dtype": "float32", "R": 4,
+      "radii": [0.0, 0.0001, 0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0],
+      "steps": 800, "dirs": 32, "prompt_index": 0
+    },
+    "huginn_fp32": {
+      "model": "tomg-group-umd_huginn-0125", "family": "huginn", "dtype": "float32", "R": 4,
+      "radii": [0.0, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0],
+      "steps": 800, "dirs": 32, "prompt_index": 0
+    },
+    "sensenova_fp32": {
+      "model": "sensenova_SenseNova-Loop-9B", "family": "sensenova", "dtype": "float32", "R": 2,
+      "radii": [0.0, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0],
+      "steps": 800, "dirs": 32, "prompt_index": 0
+    },
+    "inkling_fp32": {
+      "model": "thinkingmachines_Inkling-2-Mini", "family": "inkling", "dtype": "float32", "R": 3,
+      "radii": [0.0, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0],
+      "steps": 800, "dirs": 32, "prompt_index": 0
+    },
+    "inkling_base_fp32": {
+      "model": "thinkingmachines_Inkling-2-Mini-Base", "family": "inkling", "dtype": "float32", "R": 3,
+      "radii": [0.0, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 100.0],
+      "steps": 800, "dirs": 32, "prompt_index": 0
+    }
+  },
+  "inkling_match": {
+    "checkpoints": ["inkling_bf16", "inkling_base_bf16"],
+    "radii": [0.0, 10.0, 30.0, 100.0],
+    "R_values": [1, 2, 3, 4, 6],
+    "prompts": [0, 1],
+    "steps": 400,
+    "dirs": 16,
+    "modes": ["ar", "loop"]
+  }
+}

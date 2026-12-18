@@ -553,6 +553,7 @@ def run_job(ad, family, args):
     meta = dict(
         model=os.path.expanduser(args.model), family=family, random_init=bool(args.random_init),
         dtype=args.dtype, R=R, default_R=ad.default_R, prompt=text, prompt_len=P,
+        prompt_index=int(args.prompt_index),
         steps=steps, dirs=K, r=args.r, seed=args.seed, direction_mode=args.direction_mode,
         mode=args.mode, temp=args.temp, ref_file=args.ref_file,
         sample_seed=args.sample_seed, layers=layers, no_lp=bool(args.no_lp),
