@@ -90,20 +90,25 @@ def main():
         ph, tag, kind = r.get("phase", ""), r.get("tag", ""), r.get("kind", "")
         if not tag:
             continue
+        rk = r.get("r", "")
         n_runs.add(r.get("run", ""))
         if kind == "read":
-            read[(ph, tag, r.get("mode", ""))].append(r)
+            read[(ph, tag, r.get("mode", ""), rk)].append(r)
         elif kind == "pass":
-            by_pass[(ph, tag, r.get("mode", ""), int(fnum(r.get("pass_idx")) or 0))].append(r)
+            by_pass[(ph, tag, r.get("mode", ""), int(fnum(r.get("pass_idx")) or 0), rk)].append(r)
         elif kind == "layer":
-            by_layer[(ph, tag, r.get("mode", ""))].append(r)
+            by_layer[(ph, tag, r.get("mode", ""), rk)].append(r)
         elif kind == "mode_pair":
-            by_pair[(ph, tag, r.get("R", ""))][r.get("mode", "")] = r
+            by_pair[(ph, tag, r.get("R", ""), rk)][r.get("mode", "")] = r
+
+    def phase_rows(store, ph, tag, mode):
+        return [x for (p, t, m, _rk), rs in store.items()
+                if p == ph and t == tag and m == mode for x in rs]
 
     # write flat summary CSV
     out_rows = []
-    for (ph, tag, mode), rs in sorted(read.items()):
-        out_rows.append(dict(section="read", phase=ph, tag=tag, mode=mode, key="", n=len(rs),
+    for (ph, tag, mode, rk), rs in sorted(read.items()):
+        out_rows.append(dict(section="read", phase=ph, tag=tag, mode=mode, r=rk, key="", n=len(rs),
                              det_med=med([x.get("rqa_det") for x in rs]),
                              lam_med=med([x.get("rqa_lam") for x in rs]),
                              entr_med=med([x.get("rqa_entr") for x in rs]),
@@ -113,8 +118,8 @@ def main():
                              loop_frac=med([x.get("loop_detected") for x in rs]),
                              med_first_flip=med([x.get("med_first_flip") for x in rs]),
                              jaccard_med="", crp_sync_med=""))
-    for (ph, tag, mode, p), rs in sorted(by_pass.items()):
-        out_rows.append(dict(section="pass", phase=ph, tag=tag, mode=mode, key=str(p), n=len(rs),
+    for (ph, tag, mode, p, rk), rs in sorted(by_pass.items()):
+        out_rows.append(dict(section="pass", phase=ph, tag=tag, mode=mode, r=rk, key=str(p), n=len(rs),
                              det_med=med([x.get("rqa_det") for x in rs]),
                              lam_med=med([x.get("rqa_lam") for x in rs]),
                              entr_med=med([x.get("rqa_entr") for x in rs]),
@@ -122,12 +127,12 @@ def main():
                              lmax_med=med([x.get("rqa_l_max") for x in rs]),
                              tt_med=med([x.get("rqa_tt") for x in rs]),
                              loop_frac="", med_first_flip="", jaccard_med="", crp_sync_med=""))
-    for (ph, tag, mode), rs in sorted(by_layer.items()):
+    for (ph, tag, mode, rk), rs in sorted(by_layer.items()):
         # one row per probed layer
         for lname in sorted(set(str(x.get("layer", "")) for x in rs),
                             key=lambda s: fnum(s) if fnum(s) is not None else 1e9):
             rr = [x for x in rs if str(x.get("layer", "")) == lname]
-            out_rows.append(dict(section="layer", phase=ph, tag=tag, mode=mode, key=str(lname),
+            out_rows.append(dict(section="layer", phase=ph, tag=tag, mode=mode, r=rk, key=str(lname),
                                  n=len(rr), det_med=med([x.get("rqa_det") for x in rr]),
                                  lam_med=med([x.get("rqa_lam") for x in rr]),
                                  entr_med=med([x.get("rqa_entr") for x in rr]),
@@ -136,14 +141,14 @@ def main():
                                  tt_med=med([x.get("rqa_tt") for x in rr]),
                                  loop_frac="", med_first_flip="",
                                  jaccard_med="", crp_sync_med=""))
-    for (ph, tag, R), d in sorted(by_pair.items()):
+    for (ph, tag, R, rk), d in sorted(by_pair.items()):
         for pair, x in sorted(d.items()):
-            out_rows.append(dict(section="mode_pair", phase=ph, tag=tag, mode=pair, key=str(R),
+            out_rows.append(dict(section="mode_pair", phase=ph, tag=tag, mode=pair, r=rk, key=str(R),
                                  n=1, det_med="", lam_med="", entr_med="", lmean_med="",
                                  lmax_med="", tt_med="", loop_frac="", med_first_flip="",
                                  jaccard_med=get(x, "jaccard"),
                                  crp_sync_med=get(x, "crp_sync")))
-    keys = ["section", "phase", "tag", "mode", "key", "n", "det_med", "lam_med", "entr_med",
+    keys = ["section", "phase", "tag", "mode", "r", "key", "n", "det_med", "lam_med", "entr_med",
             "lmean_med", "lmax_med", "tt_med", "loop_frac", "med_first_flip",
             "jaccard_med", "crp_sync_med"]
     with open(os.path.join(args.out_dir, "rp_catalog_summary.csv"), "w", newline="",
@@ -168,8 +173,8 @@ def main():
     fig, axes = plt.subplots(2, 3, figsize=(13, 7))
     x = np.arange(len(MODE_ORDER)); wd = 0.38
     for ax, tag in zip(axes.ravel(), TAG_ORDER):
-        dets = [med([r.get("rqa_det") for r in read.get(("main", tag, m), [])]) for m in MODE_ORDER]
-        lams = [med([r.get("rqa_lam") for r in read.get(("main", tag, m), [])]) for m in MODE_ORDER]
+        dets = [med([r.get("rqa_det") for r in phase_rows(read, "main", tag, m)]) for m in MODE_ORDER]
+        lams = [med([r.get("rqa_lam") for r in phase_rows(read, "main", tag, m)]) for m in MODE_ORDER]
         ax.bar(x - wd / 2, dets, wd, color="#1f77b4", label="DET")
         ax.bar(x + wd / 2, lams, wd, color="#9ecae1", label="LAM")
         ax.set_xticks(x); ax.set_xticklabels([m.upper() for m in MODE_ORDER])
@@ -185,7 +190,7 @@ def main():
     for ax, tag in zip(axes.ravel(), TAG_ORDER):
         M = np.eye(len(MODE_ORDER))
         have = False
-        for (ph, tg, R), d in by_pair.items():
+        for (ph, tg, R, rk), d in by_pair.items():
             if ph != "main" or tg != tag:
                 continue
             for pair, rr in d.items():
@@ -220,7 +225,7 @@ def main():
     for ax, tag in zip(axes.ravel(), TAG_ORDER):
         for mode, lw, alpha in (("tf", 0.8, 0.5), ("replay", 0.8, 0.5), ("crn", 0.8, 0.5),
                                 ("ar", 1.5, 1.0), ("loop", 1.7, 1.0)):
-            rs = by_layer.get(("main", tag, mode), [])
+            rs = phase_rows(by_layer, "main", tag, mode)
             if not rs:
                 continue
             lnames = sorted(set(str(r.get("layer", "")) for r in rs),
@@ -250,9 +255,13 @@ def main():
             ps = sorted(set(k[3] for k in by_pass if k[0] == "main" and k[1] == tag and k[2] == mode))
             if not ps:
                 continue
-            vals = [med([r.get("rqa_det") for r in by_pass[("main", tag, mode, p)]]) for p in ps]
+            vals = []
+            for p in ps:
+                rr = [x for (ph, tg, m, pp, rk), xs in by_pass.items()
+                      if ph == "main" and tg == tag and m == mode and pp == p for x in xs]
+                vals.append(med([r.get("rqa_det") for r in rr]))
             ax.plot(ps, vals, marker="o", ms=3.8, lw=1.3, color=MODE_COLORS[mode], label=mode.upper())
-        ax.set_xticks(range(4))
+        ax.set_xticks(sorted(set(k[3] for k in by_pass if k[0] == "main" and k[1] == tag)) or range(4))
         ax.set_xlabel("loop pass p within token")
         ax.set_ylabel("median DET of pass-state RP")
         ax.set_ylim(0, 1.05)
@@ -274,7 +283,7 @@ def main():
     md.append("|---|---|---|---|---|---|---|---|---|")
     for tag in TAG_ORDER:
         for mode in MODE_ORDER:
-            rs = read.get(("main", tag, mode), [])
+            rs = phase_rows(read, "main", tag, mode)
             if not rs:
                 continue
             md.append(f"| {PRETTY[tag]} | {mode.upper()} | "
@@ -288,14 +297,14 @@ def main():
     md.append("")
 
     md.append("## Main cross-mode readout RP Jaccard\n")
-    pairs = sorted(set(k for (ph, tag, R), d in by_pair.items() if ph == "main" for k in d))
+    pairs = sorted(set(k for (ph, tag, R, rk), d in by_pair.items() if ph == "main" for k in d))
     md.append("| mode pair | " + " | ".join(PRETTY[t] for t in TAG_ORDER) + " | mean |")
     md.append("|---|" + "---|" * len(TAG_ORDER) + "---|")
     for pair in pairs:
         vals = []
         for tag in TAG_ORDER:
             rr = None
-            for (ph, tg, R), d in by_pair.items():
+            for (ph, tg, R, rk), d in by_pair.items():
                 if ph == "main" and tg == tag and pair in d:
                     rr = d[pair]
                     break
@@ -325,7 +334,8 @@ def main():
         for mode in ("ar", "loop"):
             vals = []
             for p in range(4):
-                rr = by_pass.get(("main", tag, mode, p), [])
+                rr = [x for (ph, tg, m, pp, rk), xs in by_pass.items()
+                      if ph == "main" and tg == tag and m == mode and pp == p for x in xs]
                 if not rr:
                     vals.append("-")
                 else:

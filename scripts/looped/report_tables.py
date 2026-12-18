@@ -25,7 +25,7 @@ MODES = ["ar", "tf", "loop", "replay", "crn"]
 MODEL_CFG = {
     "ouro14_fp32": ("FP32", 4, 1.0, 12, "Ouro-1.4B"),
     "ouro26_fp32": ("FP32", 4, 3.0, 12, "Ouro-2.6B"),
-    "huginn_fp32": ("FP32", 4, 100.0, 8, "Huginn-3.5B"),
+    "huginn_fp32": ("FP32", 4, 100.0, 8, "Huginn-0125"),
     "sensenova_bf16": ("bf16", 2, 3.0, 14, "SenseNova-Loop-9B"),
     "inkling_bf16": ("bf16", 3, 100.0, 15, "Inkling-2-Mini"),
     "inkling_base_bf16": ("bf16", 3, 100.0, 15, "Inkling-2-Mini-Base"),
@@ -104,63 +104,67 @@ def main():
             c0 = rr[0]
             t.append((PRETTY[tag], c0["T"], c0["K"], c0["R"], "; ".join(vals)))
     out.append(md(t, ["Model", "T", "K", "R", "r: AR win / LOOP win"]))
-    out.append("Ouro-1.4B used T=300 K=16 with 16 directions; Inkling-2-Mini used T=100 K=8. "
+    out.append("Ouro-1.4B used T=300 K=16; Inkling-2-Mini used T=100 K=8. "
                "Inkling-2-Mini's T=300 K=16 long-horizon sweep (`sweep_lh`) is reported in the text and Fig. 3.\n")
     out.append("")
 
-    # 3. fits table
-    out.append("### Table 3. Fits (curvefit.py)\n")
+    # 3. fits tables (compact enough for an A4 report)
+    out.append("### Table 3a. BIC-selected fits of window divergence versus radius\n")
     t = []
     for tag in TAGS:
         for mode in ("ar", "loop"):
-            for q in ("win_frac", "dh0"):
-                fs = [f for f in fits if f["tag"] == tag and f["mode"] == mode and f["quantity"] == q]
-                if not fs:
-                    continue
-                f = fs[0]
-                if q == "win_frac":
-                    t.append((PRETTY[tag], mode.upper(), f["best"],
-                              f["params"], f["r2"], f.get("r50", ""),
-                              (f.get("note", "").split(";rc=")[-1] if "rc=" in f.get("note", "") else "")))
-    out.append(md(t, ["Model", "mode", "win_frac best", "params", "R2", "r50", "r_c"]))
-    out.append("")
+            fs = [f for f in fits if f["tag"] == tag and f["mode"] == mode and f["quantity"] == "win_frac"]
+            if not fs:
+                continue
+            f = fs[0]
+            rc = f.get("note", "").split(";rc=")[-1] if "rc=" in f.get("note", "") else ""
+            t.append((PRETTY[tag], mode.upper(), f["best"], f["params"], f["r2"],
+                      f.get("r50", ""), rc))
+    out.append(md(t, ["Model", "mode", "family", "parameters", "R2", "r50", "r_c"]))
+    out.append("For Hill: $y=c+a r^b/(k^b+r^b)$; for loglogistic0: $y=a/[1+(r/k)^b]$. "
+               "$r_c=k$ is the half-rise radius. Saturated or flat curves are not given a threshold interpretation.\n")
+    out.append("### Table 3b. Fits of initial readout response dh0 versus radius\n")
     t = []
     for tag in TAGS:
-        fs = [f for f in fits if f["tag"] == tag and f["mode"] == "ar" and f["quantity"] == "dh0"]
-        fl = [f for f in fits if f["tag"] == tag and f["mode"] == "loop" and f["quantity"] == "dh0"]
-        if fs:
-            def note(f):
-                n = f.get("note", "")
-                return n.split("power+offset[")[-1].rstrip("]") if "power+offset[" in n else ""
-            t.append((PRETTY[tag], fs[0]["best"], fs[0]["params"], fs[0]["r2"], note(fs[0]),
-                      fl[0]["best"] if fl else "-", fl[0]["params"] if fl else "-",
-                      fl[0]["r2"] if fl else "-", note(fl[0]) if fl else ""))
-    out.append(md(t, ["Model", "AR dh0 family", "AR params", "AR R2", "AR power+offset",
-                      "LOOP family", "LOOP params", "LOOP R2", "LOOP power+offset"]))
+        for mode in ("ar", "loop"):
+            fs = [f for f in fits if f["tag"] == tag and f["mode"] == mode and f["quantity"] == "dh0"]
+            if not fs:
+                continue
+            f = fs[0]
+            n = f.get("note", "")
+            po = n.split("power+offset[")[-1].rstrip("]") if "power+offset[" in n else ""
+            t.append((PRETTY[tag], mode.upper(), f["best"], f["params"], f["r2"], po or "-"))
+    out.append(md(t, ["Model", "mode", "family", "parameters", "R2", "power+offset parameters"]))
+    out.append("Linear: $y=a+br$; power: $y=ar^b$; power+offset: $y=c+ar^b$. "
+               "A nonzero offset is consistent with a numerical floor, but is not by itself proof of one.\n")
     out.append("")
 
-    # 4. main table (one table per model, modes rows)
-    out.append("### Table 4. Main five-mode results (T=400, K=16)\n")
+    # 4a. main divergence table, one row per model/mode
+    out.append("### Table 4a. Main five-mode divergence and readout response (T=400, K=16)\n")
+    t = []
     for tag in TAGS:
-        rs = [r for r in rows if r["phase"] == "main" and r["tag"] == tag]
-        if not rs:
-            continue
-        t = []
         for m in MODES:
-            r = next((x for x in rs if x["mode"] == m), None)
+            r = next((x for x in rows if x["phase"] == "main" and x["tag"] == tag and x["mode"] == m), None)
             if not r:
                 continue
-            t.append((m.upper(), fnum(r["any_frac"]), fnum(r["win_frac"]), fint(r["med_first"]),
+            t.append((PRETTY[tag], m.upper(), fnum(r["any_frac"]), fnum(r["win_frac"]), fint(r["med_first"]),
                       fnum(r["dh_t0"]), fnum(r["dh_tend"]), fnum(r["amp_end0"]),
-                      fnum(r.get("pass_growth_geom_t0"), 3), fnum(r.get("pass_growth_geom_tend"), 3),
-                      fnum(r.get("href_cos_firstlast"), 3), fint(r["uniq_top1"]),
-                      f"{r.get('loop_detected', '0')}/{r.get('loop_period', '') or '-'}",
-                      fnum(r.get("rqa_det"))))
-        out.append(f"**{PRETTY[tag]}**\n")
-        out.append(md(t, ["mode", "any", "win", "med 1st flip", "dh0", "dh(T)", "dh(T)/dh0",
-                          "pass growth t0", "pass growth t=T", "cos first-last pass",
-                          "unique top-1", "loop p", "DET read"]))
-        out.append("")
+                      f"{r.get('loop_detected', '0')}/{r.get('loop_period', '') or '-'}", fnum(r.get("rqa_det"))))
+    out.append(md(t, ["Model", "mode", "any", "win", "med first", "dh0", "dh(T)", "amp", "token loop", "read DET"]))
+    out.append("")
+    out.append("### Table 4b. Main within-token pass dynamics and token diversity\n")
+    t = []
+    for tag in TAGS:
+        for m in MODES:
+            r = next((x for x in rows if x["phase"] == "main" and x["tag"] == tag and x["mode"] == m), None)
+            if not r:
+                continue
+            t.append((PRETTY[tag], m.upper(), fnum(r.get("pass_growth_geom_t0"), 3),
+                      fnum(r.get("pass_growth_geom_tend"), 3), fnum(r.get("href_cos_firstlast"), 3),
+                      fnum(r.get("href_norm_growth"), 3), fint(r["uniq_top1"])))
+    out.append(md(t, ["Model", "mode", "pass growth t0", "pass growth t=T", "cos p0,pLast",
+                      "norm growth", "unique top-1"]))
+    out.append("")
 
     # 5. random-init matched horizon
     out.append("### Table 5. Trained vs random-init, matched first 250 steps (window-diverged fraction)\n")

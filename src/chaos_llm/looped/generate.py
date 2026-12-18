@@ -36,6 +36,22 @@ from chaos_llm.looped.adapters import (BaseAdapter, OuroAdapter, HuginnAdapter, 
 from transformers import AutoTokenizer, AutoModelForCausalLM, AutoConfig  # noqa: E402
 
 
+def _restore_inkling_fp32_modules(model):
+    """Match from_pretrained's fp32-module policy for from_config random models.
+
+    Inkling's router explicitly computes in float32. A blanket model.to(bfloat16)
+    otherwise casts its weight and makes random initialization fail at prefill.
+    """
+    keep = set(getattr(model, "_keep_in_fp32_modules_strict", []) or [])
+    keep |= set(getattr(model, "_keep_in_fp32_modules", []) or [])
+    if not keep:
+        return
+    for name, module in model.named_modules():
+        dotted = "." + name + "."
+        if any(name == k or name.endswith("." + k) or ("." + k + ".") in dotted for k in keep):
+            module.float()
+
+
 def load_adapter(model_path, family="auto", dtype="bfloat16", R=None, random_init=False,
                  attn="sdpa"):
     path = os.path.expanduser(model_path)
@@ -48,6 +64,7 @@ def load_adapter(model_path, family="auto", dtype="bfloat16", R=None, random_ini
         if random_init:
             cfg = AutoConfig.from_pretrained(path, trust_remote_code=True, local_files_only=True)
             model = Inkling2LoopForConditionalGeneration(cfg).to(device="cuda", dtype=td).eval()
+            _restore_inkling_fp32_modules(model)
         else:
             kw = dict(local_files_only=True, low_cpu_mem_usage=True)
             try:
