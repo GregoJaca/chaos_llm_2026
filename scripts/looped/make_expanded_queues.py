@@ -34,6 +34,11 @@ def main():
         rows = []
         for r in c["radii"]:
             for mode in ("ar", "loop"):
+                # The ultrafine grid already covers the interesting small-r
+                # LOOP transition for Ouro/Huginn. Avoid re-measuring the same
+                # saturated LOOP corner at every larger fine-grid radius.
+                if mode == "loop" and tag in ("ouro14_fp32", "ouro26_fp32", "huginn_fp32") and r not in (0.0, max(c["radii"])):
+                    continue
                 out = f"{RUNS}/{tag}/p0/fine_r/r{fmt(r)}/{mode}"
                 rows.append(base_job(tag, mode, out, r=r, R=c["R"], steps=c["steps"],
                                      dirs=c["dirs"], prompt_index=c["prompt_index"]))
