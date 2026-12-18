@@ -64,7 +64,10 @@ def load_adapter(model_path, family="auto", dtype="bfloat16", R=None, random_ini
         if not hasattr(cfg, "pad_token_id"):
             cfg.pad_token_id = None
         if random_init:
-            model = AutoModelForCausalLM.from_config(cfg, trust_remote_code=True, dtype=td)
+            try:
+                model = AutoModelForCausalLM.from_config(cfg, trust_remote_code=True, dtype=td)
+            except TypeError:
+                model = AutoModelForCausalLM.from_config(cfg, trust_remote_code=True, torch_dtype=td)
             model = model.to("cuda").eval()
         else:
             kw = dict(config=cfg, trust_remote_code=True, local_files_only=True,

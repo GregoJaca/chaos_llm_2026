@@ -1,0 +1,2 @@
+{"mode": "ar", "prompt": "@prompts_long2.txt", "prompt_index": 0, "steps": 5, "dirs": 2, "R": 4, "r": 1.0, "seed": 7101, "temp": 1.0, "no_lp": true, "save_states": true, "save_layers": "0,2,4", "out": "/home/grego/LLM/looped_runs/ouro14_fp32/rand_smoke/ar"}
+{"mode": "loop", "prompt": "@prompts_long2.txt", "prompt_index": 0, "steps": 5, "dirs": 2, "R": 4, "r": 1.0, "seed": 7101, "temp": 1.0, "no_lp": true, "save_states": true, "save_layers": "0,2,4", "out": "/home/grego/LLM/looped_runs/ouro14_fp32/rand_smoke/loop"}
