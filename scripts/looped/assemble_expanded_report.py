@@ -27,7 +27,7 @@ PRETTY = {
     "inkling_base_fp32": "Inkling-2-Mini-Base",
 }
 FIGURES = [
-    "exp_fine_ar_horizon.png", "exp_fine_loop_horizon.png", "exp_fine_zero_floor.png", "exp_fine_effective_radius.png", "exp_fine_loop_latency.png",
+    "exp_fine_ar_horizon.png", "exp_fine_loop_horizon.png", "exp_fine_zero_floor.png", "exp_fine_effective_radius.png", "exp_fine_dh0_plateaus.png", "exp_fine_loop_latency.png",
     "exp_fine_window_ecdf.png", "exp_fine_firstflip_ecdf.png", "exp_fine_selected_dh.png", "exp_fine_selected_dh_normalized.png",
     "exp_fine_hidden_vs_token.png", "exp_fine_growth_timescales.png", "exp_fine_pass_growth.png", "exp_rR_phase_maps.png", "exp_rR_pass_growth.png",
     "exp_rR_lines.png", "exp_rR_exit.png", "exp_rp_ouro_loop_R.png", "exp_pca_ouro_ar_loop.png",
@@ -66,17 +66,19 @@ def main():
     shutil.copy2(REPO / "looped_expanded_methods.md", OUT_DIR / "looped_expanded_methods.md")
 
     selected = {}
-    table = ["| Model | selected r | LOOP win T=800 | LOOP median first flip | LOOP median window completion | AR win T=800 |",
-             "|---|---|---|---|---|---|"]
+    table = ["| Model | selected r | LOOP win T=800 | LOOP median first flip | LOOP median window completion | AR win T=800 | same-response radii |",
+             "|---|---|---|---|---|---|---|"]
     for tag in TAGS:
         cand = [r for r in fine if r["tag"] == tag and r["mode"] == "loop" and float(r["r"]) > 0]
         if not cand:
             continue
-        r = min(cand, key=lambda x: abs(float(x["win_T800"]) - .5))
+        unique = [r for r in cand if sum(1 for x in fine if x["tag"] == tag and x["mode"] == "loop" and x["response_sig"] == r["response_sig"]) == 1]
+        r = min(unique or cand, key=lambda x: abs(float(x["win_T800"]) - .5))
         selected[tag] = r
         ar = [x for x in fine if x["tag"] == tag and x["mode"] == "ar" and x["r"] == r["r"]]
+        plateau = sum(1 for x in fine if x["tag"] == tag and x["mode"] == "loop" and x["response_sig"] == r["response_sig"])
         table.append(f"| {PRETTY[tag]} | {float(r['r']):g} | {f(r['win_T800'])} | {f(r['med_first'], 1)} | "
-                     f"{f(r['med_window_end'], 1)} | {f(ar[0]['win_T800']) if ar else '-'} |")
+                     f"{f(r['med_window_end'], 1)} | {f(ar[0]['win_T800']) if ar else '-'} | {plateau} |")
 
     synth = []
     intermediate = [t for t, r in selected.items() if .15 <= float(r["win_T800"]) <= .85]
@@ -90,6 +92,14 @@ def main():
         hi = max(float(r["med_window_end"]) for r in selected.values() if np.isfinite(float(r["med_window_end"])))
         synth.append(f"- Across the selected radii, the median time to complete a sustained window spans {lo:.0f}–{hi:.0f} steps. "
                      "This is the useful dynamic range that was mostly missing from the first report.")
+    plateau_tags = []
+    for tag, r in selected.items():
+        n = sum(1 for x in fine if x["tag"] == tag and x["mode"] == "loop" and x["response_sig"] == r["response_sig"])
+        if n > 1:
+            plateau_tags.append(f"{PRETTY[tag]} ({n} radii)")
+    if plateau_tags:
+        synth.append("- Some selected intermediate fractions lie on response plateaus: " + ", ".join(plateau_tags) +
+                     ". Those values are retained as measurements but are not interpreted as precisely tunable thresholds.")
     # Trained/Base contrasts at zero and positive radius.
     diffs0, diffs_pos = [], []
     for R in sorted(set(r["R"] for r in match)):

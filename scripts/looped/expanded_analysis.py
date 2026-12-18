@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import csv
 import glob
+import hashlib
 import json
 import os
 import re
@@ -128,6 +129,7 @@ def analyze(path, phase, tag, mode, r, R, pi):
     for t in [0, 1, 2, 5, 10, 20, 50, 100, 200, 400, 800, T - 1]:
         row[f"dh_{t}"] = med(dh[:, min(t, T - 1)])
     row["amp"] = row[f"dh_{T-1}"] / max(row["dh_0"], 1e-12)
+    row["response_sig"] = hashlib.sha1(dh.tobytes() + fl.tobytes()).hexdigest()[:12]
     for factor in (2, 10, 100):
         hit = np.flatnonzero(dm >= factor * max(dm[0], 1e-30))
         row[f"t_dh{factor}"] = int(hit[0] + 1) if hit.size else T
@@ -238,6 +240,26 @@ def fine_figures(rows, root, figdir, plt):
             if os.path.exists(p):
                 return p
         return os.path.join(root, tag, "p0", "fine_r", f"r{r:g}", mode, "softloop.npz")
+    def pick_radius(rr, tag):
+        unique = [r for r in rr if sum(1 for x in fine if x["tag"] == tag and x["mode"] == "loop" and x["response_sig"] == r["response_sig"]) == 1]
+        return min(unique or rr, key=lambda r: abs(r["win_T800"] - .5))
+    # Initial response plateaus reveal radii that are not independently resolved.
+    fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
+    for ax, tag in zip(axes.ravel(), TAGS):
+        sub = [r for r in fine if r["tag"] == tag and r["r"] > 0]
+        if not sub:
+            ax.text(.5, .5, "no data", ha="center", transform=ax.transAxes); continue
+        for mode in ("ar", "loop"):
+            ss = [r for r in sub if r["mode"] == mode]
+            radii = sorted(set(r["r"] for r in ss))
+            vals = [med([r["dh_0"] for r in ss if r["r"] == x]) for x in radii]
+            ax.plot(radii, vals, marker="o", ms=3.5, lw=1.3, color=COLORS[mode], label=mode.upper())
+        ax.set_xscale("log"); ax.set_yscale("symlog", linthresh=1e-8)
+        ax.set_xlabel("requested radius r"); ax.set_ylabel("median dh(0)")
+        ax.set_title(PRETTY[tag]); ax.legend(frameon=False, fontsize=7)
+    fig.suptitle("Initial hidden-state response — plateaus indicate unresolved radii", y=.995)
+    save(fig, os.path.join(figdir, "exp_fine_dh0_plateaus.png"))
+
     # Requested versus effective radius after embedding-dtype cast.
     fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
     for ax, tag in zip(axes.ravel(), TAGS):
@@ -368,7 +390,7 @@ def fine_figures(rows, root, figdir, plt):
         rr = [r for r in fine if r["tag"] == tag and r["mode"] == "loop" and r["r"] > 0]
         if not rr:
             ax.text(.5, .5, "no data", ha="center", transform=ax.transAxes); continue
-        cand = min(rr, key=lambda r: abs(r["win_T800"] - .5))
+        cand = pick_radius(rr, tag)
         rsel = cand["r"]
         for mode in ("ar", "loop"):
             p = run_path(tag, rsel, mode)
@@ -393,7 +415,7 @@ def fine_figures(rows, root, figdir, plt):
         rr = [r for r in fine if r["tag"] == tag and r["mode"] == "loop" and r["r"] > 0]
         if not rr:
             ax.text(.5, .5, "no data", ha="center", transform=ax.transAxes); continue
-        rsel = min(rr, key=lambda r: abs(r["win_T800"] - .5))["r"]
+        rsel = pick_radius(rr, tag)["r"]
         for mode in ("ar", "loop"):
             p = run_path(tag, rsel, mode)
             if not os.path.exists(p):
@@ -439,7 +461,7 @@ def fine_figures(rows, root, figdir, plt):
         rr = [r for r in fine if r["tag"] == tag and r["mode"] == "loop" and r["r"] > 0]
         if not rr:
             ax.text(.5, .5, "no data", ha="center", transform=ax.transAxes); continue
-        rsel = min(rr, key=lambda r: abs(r["win_T800"] - .5))["r"]
+        rsel = pick_radius(rr, tag)["r"]
         for mode in ("ar", "loop"):
             p = run_path(tag, rsel, mode)
             if not os.path.exists(p):
