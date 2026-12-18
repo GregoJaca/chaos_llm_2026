@@ -60,6 +60,7 @@ def main():
         raise FileNotFoundError(f"Missing expanded figures: {missing}")
     for name in FIGURES:
         shutil.copy2(FIG / name, OUT_FIG / name)
+    shutil.copy2(REPO / "looped_expanded_methods.md", OUT_DIR / "looped_expanded_methods.md")
 
     selected = {}
     table = ["| Model | selected r | LOOP win T=800 | LOOP median first flip | LOOP median window completion | AR win T=800 |",
