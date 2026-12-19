@@ -33,6 +33,10 @@ def main():
     for p in sorted(glob.glob(str(ROOT / "inkling_fp32/p0/ultrafine_r/r*/*/softloop.npz"))):
         parts = p.replace("\\", "/").split("/")
         ink_rows.append(ea.analyze(p, "ultrafine", "inkling_fp32", parts[-2], float(parts[-3][1:]), 3, 0))
+    base_rows = []
+    for p in sorted(glob.glob(str(ROOT / "inkling_base_fp32/p0/ultrafine_r/r*/*/softloop.npz"))):
+        parts = p.replace("\\", "/").split("/")
+        base_rows.append(ea.analyze(p, "ultrafine", "inkling_base_fp32", parts[-2], float(parts[-3][1:]), 3, 0))
     prompt_rows = []
     for p in sorted(glob.glob(str(ROOT / "ouro14_fp32/p0/temp_mp/T*/r*/p*/*/softloop.npz"))):
         parts = p.replace("\\", "/").split("/")
@@ -101,6 +105,34 @@ def main():
     ax.set_title("Inkling-2-Mini FP32 — r=1e-5")
     ax.legend(frameon=False)
     ea.save(fig, OUT_FIG / "interim_inkling_fp32_dh.png")
+
+    # Matched trained/Base Inkling FP32 comparison.
+    if base_rows:
+        radii_b = sorted(set(r["r"] for r in ink_rows + base_rows))
+        fig, axes = plt.subplots(1, 2, figsize=(12, 4.6))
+        for ax, mode in zip(axes, ("ar", "loop")):
+            for rows, color, label in ((ink_rows, "#1f77b4", "Inkling trained"),
+                                       (base_rows, "#d62728", "Inkling Base")):
+                vals = [med([r["win_T800"] for r in rows if r["mode"] == mode and r["r"] == x]) for x in radii_b]
+                ax.plot(radii_b, vals, marker="o", ms=4, lw=1.6, color=color, label=label)
+            ax.set_xscale("log"); ax.set_ylim(-.03, 1.03)
+            ax.set_xlabel("prompt-embedding radius r"); ax.set_ylabel("window-diverged fraction at T=800")
+            ax.set_title(f"Matched Inkling FP32 — {mode.upper()}"); ax.legend(frameon=False)
+        fig.suptitle("Trained versus Base Inkling on the same ultrafine grid", y=.995)
+        ea.save(fig, OUT_FIG / "interim_inkling_base_compare.png")
+
+        fig, ax = plt.subplots(figsize=(8.6, 4.6))
+        for rows, color, label in ((ink_rows, "#1f77b4", "Inkling trained"),
+                                   (base_rows, "#d62728", "Inkling Base")):
+            for quantity, ls, lab in (("med_first", "-", "first flip"),
+                                      ("med_window_end", "--", "window complete")):
+                vals = [med([r[quantity] for r in rows if r["mode"] == "loop" and r["r"] == x]) for x in radii_b]
+                ax.plot(radii_b, vals, marker="o", ms=4, lw=1.5, ls=ls, color=color, label=f"{label} {lab}")
+        ax.set_xscale("log"); ax.set_yscale("symlog", linthresh=10)
+        ax.set_xlabel("prompt-embedding radius r"); ax.set_ylabel("steps from prompt")
+        ax.set_title("Matched Inkling FP32 LOOP latency")
+        ax.legend(frameon=False, ncol=2, fontsize=7.5)
+        ea.save(fig, OUT_FIG / "interim_inkling_base_latency.png")
 
     # Prompt consistency in the Ouro-1.4B temperature grid.
     if prompt_rows:
@@ -171,13 +203,21 @@ This update adds two results that directly address the saturation problem. Ouro-
 
 **Figure 5.** Inkling FP32 hidden-state distance at \(r=10^{-5}\). The token-level divergence is slow even though hidden-state separation is already substantial.
 
+![Matched Inkling trained and Base](looped_report/figures/interim_inkling_base_compare.png)
+
+**Figure 6.** Matched Inkling trained/Base comparison at identical ultrafine radii. AR remains below the window criterion for Base, while trained Inkling has slow partial AR divergence. In LOOP, Base reaches 100% window divergence with median first flip around 30–48 steps; trained Inkling is much slower at \(r=10^{-5}\), with median first flip 444.
+
+![Matched Inkling latency](looped_report/figures/interim_inkling_base_latency.png)
+
+**Figure 7.** Matched LOOP latency. The Base checkpoint's closed-loop feedback is less stable than the trained checkpoint's in this regime, even though both are evaluated with the same architecture, radius, and horizon.
+
 ![Prompt dependence](looped_report/figures/interim_prompt_heatmap.png)
 
-**Figure 6.** Prompt dependence of the Ouro-1.4B temperature grid. Each panel is a fixed radius; rows are prompts and columns are temperatures. The same temperature can produce stable, partial, or saturated divergence depending on the prompt.
+**Figure 8.** Prompt dependence of the Ouro-1.4B temperature grid. Each panel is a fixed radius; rows are prompts and columns are temperatures. The same temperature can produce stable, partial, or saturated divergence depending on the prompt.
 
 ![Prompt consistency](looped_report/figures/interim_prompt_scatter.png)
 
-**Figure 7.** Prompt-to-prompt consistency across the temperature grid. Departures from the diagonal show why a single-prompt intermediate fraction should not be treated as a model-wide constant.
+**Figure 9.** Prompt-to-prompt consistency across the temperature grid. Departures from the diagonal show why a single-prompt intermediate fraction should not be treated as a model-wide constant.
 
 ## Interpretation
 

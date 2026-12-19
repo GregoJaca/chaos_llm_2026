@@ -22,13 +22,21 @@ This update adds two results that directly address the saturation problem. Ouro-
 
 **Figure 5.** Inkling FP32 hidden-state distance at \(r=10^{-5}\). The token-level divergence is slow even though hidden-state separation is already substantial.
 
+![Matched Inkling trained and Base](looped_report/figures/interim_inkling_base_compare.png)
+
+**Figure 6.** Matched Inkling trained/Base comparison at identical ultrafine radii. AR remains below the window criterion for Base, while trained Inkling has slow partial AR divergence. In LOOP, Base reaches 100% window divergence with median first flip around 30–48 steps; trained Inkling is much slower at \(r=10^{-5}\), with median first flip 444.
+
+![Matched Inkling latency](looped_report/figures/interim_inkling_base_latency.png)
+
+**Figure 7.** Matched LOOP latency. The Base checkpoint's closed-loop feedback is less stable than the trained checkpoint's in this regime, even though both are evaluated with the same architecture, radius, and horizon.
+
 ![Prompt dependence](looped_report/figures/interim_prompt_heatmap.png)
 
-**Figure 6.** Prompt dependence of the Ouro-1.4B temperature grid. Each panel is a fixed radius; rows are prompts and columns are temperatures. The same temperature can produce stable, partial, or saturated divergence depending on the prompt.
+**Figure 8.** Prompt dependence of the Ouro-1.4B temperature grid. Each panel is a fixed radius; rows are prompts and columns are temperatures. The same temperature can produce stable, partial, or saturated divergence depending on the prompt.
 
 ![Prompt consistency](looped_report/figures/interim_prompt_scatter.png)
 
-**Figure 7.** Prompt-to-prompt consistency across the temperature grid. Departures from the diagonal show why a single-prompt intermediate fraction should not be treated as a model-wide constant.
+**Figure 9.** Prompt-to-prompt consistency across the temperature grid. Departures from the diagonal show why a single-prompt intermediate fraction should not be treated as a model-wide constant.
 
 ## Interpretation
 
