@@ -1,6 +1,6 @@
 {
   "ouro14_fp32": {"model": "ByteDance_Ouro-1.4B", "family": "ouro", "dtype": "float32", "R": 4, "radii": [1e-11, 3e-11, 1e-10, 3e-10, 1e-9, 3e-9, 1e-8, 1e-6, 1e-5]},
-  "ouro26_fp32": {"model": "ByteDance_Ouro-2.6B", "family": "ouro", "dtype": "float32", "R": 4, "radii": [1e-9, 1e-7, 1e-5, 3e-5]},
+  "ouro26_fp32": {"model": "ByteDance_Ouro-2.6B", "family": "ouro", "dtype": "float32", "R": 4, "radii": [1e-11, 1e-10, 1e-9, 1e-8, 1e-7, 1e-6, 3e-6, 1e-5, 3e-5]},
   "huginn_fp32": {"model": "tomg-group-umd_huginn-0125", "family": "huginn", "dtype": "float32", "R": 4, "radii": [1e-8, 1e-6, 1e-4, 1e-3]},
   "sensenova_fp32": {"model": "sensenova_SenseNova-Loop-9B", "family": "sensenova", "dtype": "float32", "R": 2, "radii": [1e-5, 1e-4, 3e-4]},
   "inkling_fp32": {"model": "thinkingmachines_Inkling-2-Mini", "family": "inkling", "dtype": "float32", "R": 3, "radii": [1e-5, 1e-4, 3e-4]},
