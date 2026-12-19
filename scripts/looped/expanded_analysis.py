@@ -177,6 +177,7 @@ def discover(root):
         ("mp", "*/p0/mp/r*/p*/*/softloop.npz"),
         ("temp", "*/p0/temp_sweep/T*/r*/loop/softloop.npz"),
         ("temp_mp", "*/p0/temp_mp/T*/r*/p*/*/softloop.npz"),
+        ("temp_mp2", "*/p0/temp_mp2/T*/r*/p*/*/softloop.npz"),
         ("temp_seed", "*/p0/temp_seed/T*/r*/p*/s*/*/softloop.npz"),
         ("rR_extra", "*/p0/rR_extra/R*/r*/*/softloop.npz"),
     ]
@@ -196,7 +197,7 @@ def discover(root):
                 r = float(parts[3][1:]); R = None; pi = int(parts[4][1:])
             elif phase == "temp":
                 r = float(parts[4][1:]); R = None; pi = 0
-            elif phase == "temp_mp":
+            elif phase in ("temp_mp", "temp_mp2"):
                 r = float(parts[4][1:]); R = None; pi = int(parts[5][1:])
             elif phase == "temp_seed":
                 r = float(parts[4][1:]); R = None; pi = int(parts[5][1:])
@@ -695,7 +696,7 @@ def mp_figures(rows, figdir, plt):
 
 
 def temp_figures(rows, figdir, plt):
-    rr = [r for r in rows if r["phase"] in ("temp", "temp_mp")]
+    rr = [r for r in rows if r["phase"] in ("temp", "temp_mp", "temp_mp2")]
     if not rr:
         return
     tags = [t for t in ["ouro14_fp32", "ouro26_fp32", "huginn_fp32"] if any(r["tag"] == t for r in rr)]
@@ -730,7 +731,7 @@ def main():
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True); os.makedirs(args.fig_dir, exist_ok=True)
     runs = discover(args.runs_root)
-    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "ultrafine", "match", "rR", "rR_extra", "mp", "temp", "temp_mp", "temp_seed"]})
+    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "ultrafine", "match", "rR", "rR_extra", "mp", "temp", "temp_mp", "temp_mp2", "temp_seed"]})
     rows = []
     for i, r in enumerate(runs):
         try:
