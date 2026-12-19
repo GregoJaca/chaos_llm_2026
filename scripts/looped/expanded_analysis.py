@@ -114,7 +114,7 @@ def analyze(path, phase, tag, mode, r, R, pi):
     wend = window_end(fl)
     row = dict(phase=phase, tag=tag, mode=mode, r=float(r), R=int(R), prompt_idx=int(pi),
                T=T, K=K, dtype=meta.get("dtype", ""), temp=float(meta.get("temp", 1.0)),
-               any_frac=anyf, win_frac=winf,
+               seed=int(meta.get("seed", 0)), any_frac=anyf, win_frac=winf,
                r_eff=float(np.median(z["r_eff"])) if "r_eff" in z.files else float(r),
                med_first=med(first[first >= 0]), med_window_end=med(wend[wend >= 0]),
                first_q25=quant(first[first >= 0], .25), first_q75=quant(first[first >= 0], .75),
@@ -177,6 +177,8 @@ def discover(root):
         ("mp", "*/p0/mp/r*/p*/*/softloop.npz"),
         ("temp", "*/p0/temp_sweep/T*/r*/loop/softloop.npz"),
         ("temp_mp", "*/p0/temp_mp/T*/r*/p*/*/softloop.npz"),
+        ("temp_seed", "*/p0/temp_seed/T*/r*/p*/s*/*/softloop.npz"),
+        ("rR_extra", "*/p0/rR_extra/R*/r*/*/softloop.npz"),
     ]
     for phase, pat in patterns:
         for path in sorted(glob.glob(os.path.join(root, pat))):
@@ -194,8 +196,12 @@ def discover(root):
                 r = float(parts[3][1:]); R = None; pi = int(parts[4][1:])
             elif phase == "temp":
                 r = float(parts[4][1:]); R = None; pi = 0
-            else:
+            elif phase == "temp_mp":
                 r = float(parts[4][1:]); R = None; pi = int(parts[5][1:])
+            elif phase == "temp_seed":
+                r = float(parts[4][1:]); R = None; pi = int(parts[5][1:])
+            else:
+                r = float(parts[4][1:]); R = int(parts[3][1:]); pi = 0
             meta = json.load(open(os.path.join(os.path.dirname(path), "meta.json")))
             if R is None:
                 R = int(meta.get("R", 0))
@@ -724,7 +730,7 @@ def main():
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True); os.makedirs(args.fig_dir, exist_ok=True)
     runs = discover(args.runs_root)
-    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "ultrafine", "match", "rR", "mp", "temp", "temp_mp"]})
+    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "ultrafine", "match", "rR", "rR_extra", "mp", "temp", "temp_mp", "temp_seed"]})
     rows = []
     for i, r in enumerate(runs):
         try:
