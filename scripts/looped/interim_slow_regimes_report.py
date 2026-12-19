@@ -33,6 +33,10 @@ def main():
     for p in sorted(glob.glob(str(ROOT / "inkling_fp32/p0/ultrafine_r/r*/*/softloop.npz"))):
         parts = p.replace("\\", "/").split("/")
         ink_rows.append(ea.analyze(p, "ultrafine", "inkling_fp32", parts[-2], float(parts[-3][1:]), 3, 0))
+    prompt_rows = []
+    for p in sorted(glob.glob(str(ROOT / "ouro14_fp32/p0/temp_mp/T*/r*/p*/*/softloop.npz"))):
+        parts = p.replace("\\", "/").split("/")
+        prompt_rows.append(ea.analyze(p, "temp_mp", "ouro14_fp32", parts[-2], float(parts[-4][1:]), 4, int(parts[-3][1:])))
     OUT_FIG.mkdir(parents=True, exist_ok=True)
 
     # Ouro-2.6B temperature win curve.
@@ -98,6 +102,51 @@ def main():
     ax.legend(frameon=False)
     ea.save(fig, OUT_FIG / "interim_inkling_fp32_dh.png")
 
+    # Prompt consistency in the Ouro-1.4B temperature grid.
+    if prompt_rows:
+        temps_p = sorted(set(r["temp"] for r in prompt_rows)); radii_p = sorted(set(r["r"] for r in prompt_rows))
+        fig, axes = plt.subplots(1, 3, figsize=(13, 4.2))
+        for ax, r in zip(axes, radii_p):
+            M = np.full((3, len(temps_p)), np.nan)
+            for i, pi in enumerate((0, 1, 2)):
+                for j, t in enumerate(temps_p):
+                    vals = [x["win_T400"] for x in prompt_rows if x["r"] == r and x["temp"] == t and x["prompt_idx"] == pi]
+                    if pi == 0:
+                        vals += [x["win_T400"] for x in temp_rows if x["r"] == r and x["temp"] == t]
+                    if vals:
+                        M[i, j] = med(vals)
+            im = ax.imshow(M, aspect="auto", origin="lower", cmap="viridis", vmin=0, vmax=1)
+            ax.set_xticks(range(len(temps_p))); ax.set_xticklabels([f"{t:g}" for t in temps_p], rotation=45)
+            ax.set_yticks(range(3)); ax.set_yticklabels(["prompt 0", "prompt 1", "prompt 2"])
+            ax.set_xlabel("feedback temperature"); ax.set_title(f"Ouro-1.4B — r={r:g}")
+            for i in range(3):
+                for j in range(len(temps_p)):
+                    if np.isfinite(M[i, j]):
+                        ax.text(j, i, f"{M[i,j]:.2f}", ha="center", va="center", fontsize=7,
+                                color="white" if M[i,j] < .55 else "black")
+            fig.colorbar(im, ax=ax, fraction=.046, pad=.02)
+        fig.suptitle("Prompt dependence of the temperature-induced divergence regime", y=.995)
+        ea.save(fig, OUT_FIG / "interim_prompt_heatmap.png")
+
+        fig, ax = plt.subplots(figsize=(6.4, 5.2))
+        for pi, color, label in ((1, "#1f77b4", "prompt 1 vs 0"), (2, "#d62728", "prompt 2 vs 0")):
+            xs, ys = [], []
+            for t in temps_p:
+                for r in radii_p:
+                    a = [x["win_T400"] for x in prompt_rows if x["prompt_idx"] == 0 and x["temp"] == t and x["r"] == r]
+                    a += [x["win_T400"] for x in temp_rows if x["temp"] == t and x["r"] == r]
+                    b = [x["win_T400"] for x in prompt_rows if x["prompt_idx"] == pi and x["temp"] == t and x["r"] == r]
+                    if a and b:
+                        xs.append(med(a)); ys.append(med(b))
+            ax.scatter(xs, ys, s=38, alpha=.8, color=color, label=label)
+        ax.plot([0, 1], [0, 1], "k--", lw=.8, alpha=.5)
+        ax.set_xlim(-.03, 1.03); ax.set_ylim(-.03, 1.03)
+        ax.set_xlabel("prompt 0 window-diverged fraction")
+        ax.set_ylabel("replicated-prompt window-diverged fraction")
+        ax.set_title("Ouro-1.4B temperature-grid prompt consistency")
+        ax.legend(frameon=False)
+        ea.save(fig, OUT_FIG / "interim_prompt_scatter.png")
+
     md = """# Looped language models: slow regimes in temperature and FP32 Inkling
 
 This update adds two results that directly address the saturation problem. Ouro-2.6B has delayed and partial LOOP divergence at intermediate feedback temperature. Inkling-2-Mini in FP32 has slow token divergence at ultrafine radii, while the earlier bfloat16 runs were dominated by a numerical floor.
@@ -121,6 +170,14 @@ This update adds two results that directly address the saturation problem. Ouro-
 ![Inkling FP32 hidden-state curves](looped_report/figures/interim_inkling_fp32_dh.png)
 
 **Figure 5.** Inkling FP32 hidden-state distance at \(r=10^{-5}\). The token-level divergence is slow even though hidden-state separation is already substantial.
+
+![Prompt dependence](looped_report/figures/interim_prompt_heatmap.png)
+
+**Figure 6.** Prompt dependence of the Ouro-1.4B temperature grid. Each panel is a fixed radius; rows are prompts and columns are temperatures. The same temperature can produce stable, partial, or saturated divergence depending on the prompt.
+
+![Prompt consistency](looped_report/figures/interim_prompt_scatter.png)
+
+**Figure 7.** Prompt-to-prompt consistency across the temperature grid. Departures from the diagonal show why a single-prompt intermediate fraction should not be treated as a model-wide constant.
 
 ## Interpretation
 

@@ -22,6 +22,14 @@ This update adds two results that directly address the saturation problem. Ouro-
 
 **Figure 5.** Inkling FP32 hidden-state distance at \(r=10^{-5}\). The token-level divergence is slow even though hidden-state separation is already substantial.
 
+![Prompt dependence](looped_report/figures/interim_prompt_heatmap.png)
+
+**Figure 6.** Prompt dependence of the Ouro-1.4B temperature grid. Each panel is a fixed radius; rows are prompts and columns are temperatures. The same temperature can produce stable, partial, or saturated divergence depending on the prompt.
+
+![Prompt consistency](looped_report/figures/interim_prompt_scatter.png)
+
+**Figure 7.** Prompt-to-prompt consistency across the temperature grid. Departures from the diagonal show why a single-prompt intermediate fraction should not be treated as a model-wide constant.
+
 ## Interpretation
 
 The saturated first report was a property of the chosen precision, radius, and temperature regime, not a universal lack of slow dynamics. FP32 removes the bfloat16 floor in Inkling, and temperature provides a second control axis in Ouro. The expanded data now contain delayed, partial, direction-resolved divergence that can be compared across loop counts and checkpoints.
