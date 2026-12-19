@@ -176,6 +176,7 @@ def discover(root):
         ("rR", "*/p0/rR/r*/R*/*/softloop.npz"),
         ("mp", "*/p0/mp/r*/p*/*/softloop.npz"),
         ("temp", "*/p0/temp_sweep/T*/r*/loop/softloop.npz"),
+        ("temp_mp", "*/p0/temp_mp/T*/r*/p*/*/softloop.npz"),
     ]
     for phase, pat in patterns:
         for path in sorted(glob.glob(os.path.join(root, pat))):
@@ -191,8 +192,10 @@ def discover(root):
                 r = float(parts[3][1:]); R = int(parts[4][1:]); pi = 0
             elif phase == "mp":
                 r = float(parts[3][1:]); R = None; pi = int(parts[4][1:])
-            else:
+            elif phase == "temp":
                 r = float(parts[4][1:]); R = None; pi = 0
+            else:
+                r = float(parts[4][1:]); R = None; pi = int(parts[5][1:])
             meta = json.load(open(os.path.join(os.path.dirname(path), "meta.json")))
             if R is None:
                 R = int(meta.get("R", 0))
@@ -686,7 +689,7 @@ def mp_figures(rows, figdir, plt):
 
 
 def temp_figures(rows, figdir, plt):
-    rr = [r for r in rows if r["phase"] == "temp"]
+    rr = [r for r in rows if r["phase"] in ("temp", "temp_mp")]
     if not rr:
         return
     tags = [t for t in ["ouro14_fp32", "ouro26_fp32", "huginn_fp32"] if any(r["tag"] == t for r in rr)]
@@ -721,7 +724,7 @@ def main():
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True); os.makedirs(args.fig_dir, exist_ok=True)
     runs = discover(args.runs_root)
-    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "ultrafine", "match", "rR", "mp", "temp"]})
+    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "ultrafine", "match", "rR", "mp", "temp", "temp_mp"]})
     rows = []
     for i, r in enumerate(runs):
         try:
