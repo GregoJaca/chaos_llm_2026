@@ -128,11 +128,12 @@ def analyze(path, phase, tag, mode, r, R, pi):
     dm = np.median(dh, axis=0)
     for t in [0, 1, 2, 5, 10, 20, 50, 100, 200, 400, 800, T - 1]:
         row[f"dh_{t}"] = med(dh[:, min(t, T - 1)])
-    row["amp"] = row[f"dh_{T-1}"] / max(row["dh_0"], 1e-12)
+    row["amp"] = row[f"dh_{T-1}"] / row["dh_0"] if row["dh_0"] > 1e-30 else float("nan")
     row["response_sig"] = hashlib.sha1(dh.tobytes() + fl.tobytes()).hexdigest()[:12]
+    row["floor_flag"] = int((row["dh_0"] <= 1e-30 or row["r_eff"] <= 1e-14) and winf > 0)
     for factor in (2, 10, 100):
         hit = np.flatnonzero(dm >= factor * max(dm[0], 1e-30))
-        row[f"t_dh{factor}"] = int(hit[0] + 1) if hit.size else T
+        row[f"t_dh{factor}"] = int(hit[0] + 1) if hit.size and dm[0] > 1e-30 else (T if dm[0] > 1e-30 else float("nan"))
     tr = z["top1_ref"]
     row["uniq_top1"] = int(np.unique(tr).size)
     if "exit_exp_rows" in z.files and z["exit_exp_rows"].size:
@@ -241,8 +242,9 @@ def fine_figures(rows, root, figdir, plt):
                 return p
         return os.path.join(root, tag, "p0", "fine_r", f"r{r:g}", mode, "softloop.npz")
     def pick_radius(rr, tag):
-        unique = [r for r in rr if sum(1 for x in fine if x["tag"] == tag and x["mode"] == "loop" and x["response_sig"] == r["response_sig"]) == 1]
-        return min(unique or rr, key=lambda r: abs(r["win_T800"] - .5))
+        clean = [r for r in rr if not int(r.get("floor_flag", 0) or 0)]
+        unique = [r for r in clean if sum(1 for x in fine if x["tag"] == tag and x["mode"] == "loop" and x["response_sig"] == r["response_sig"]) == 1]
+        return min(unique or clean or rr, key=lambda r: abs(r["win_T800"] - .5))
     # Initial response plateaus reveal radii that are not independently resolved.
     fig, axes = plt.subplots(2, 3, figsize=(13, 7.4))
     for ax, tag in zip(axes.ravel(), TAGS):

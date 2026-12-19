@@ -17,6 +17,8 @@ The first campaign used one prompt and often selected the first radius that alre
 
 {{SLOW_TABLE}}
 
+`floor flag = 1` means the run has token divergence but no resolved first-step hidden-state response; it is not treated as a clean slow regime.
+
 ![Figure 1. AR window-diverged fraction versus radius at five horizons. Each curve is a prefix of the same T=800 run. A flat curve at 1.00 means the selected radius is already saturated; a rising curve means the horizon materially changes the conclusion.](looped_report_v2/figures/exp_fine_ar_horizon.png)
 
 **Figure 1.** AR calibration with horizon made explicit. The \(r=0\) runs are omitted from the log axis and are used separately to measure the numerical floor.

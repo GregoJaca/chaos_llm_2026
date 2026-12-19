@@ -66,19 +66,20 @@ def main():
     shutil.copy2(REPO / "looped_expanded_methods.md", OUT_DIR / "looped_expanded_methods.md")
 
     selected = {}
-    table = ["| Model | selected r | LOOP win T=800 | LOOP median first flip | LOOP median window completion | AR win T=800 | same-response radii |",
-             "|---|---|---|---|---|---|---|"]
+    table = ["| Model | selected r | LOOP win T=800 | LOOP median first flip | LOOP median window completion | AR win T=800 | same-response radii | floor flag |",
+             "|---|---|---|---|---|---|---|---|"]
     for tag in TAGS:
         cand = [r for r in fine if r["tag"] == tag and r["mode"] == "loop" and float(r["r"]) > 0]
         if not cand:
             continue
-        unique = [r for r in cand if sum(1 for x in fine if x["tag"] == tag and x["mode"] == "loop" and x["response_sig"] == r["response_sig"]) == 1]
-        r = min(unique or cand, key=lambda x: abs(float(x["win_T800"]) - .5))
+        clean = [r for r in cand if not int(r.get("floor_flag", 0) or 0)]
+        unique = [r for r in clean if sum(1 for x in fine if x["tag"] == tag and x["mode"] == "loop" and x["response_sig"] == r["response_sig"]) == 1]
+        r = min(unique or clean or cand, key=lambda x: abs(float(x["win_T800"]) - .5))
         selected[tag] = r
         ar = [x for x in fine if x["tag"] == tag and x["mode"] == "ar" and x["r"] == r["r"]]
         plateau = sum(1 for x in fine if x["tag"] == tag and x["mode"] == "loop" and x["response_sig"] == r["response_sig"])
         table.append(f"| {PRETTY[tag]} | {float(r['r']):g} | {f(r['win_T800'])} | {f(r['med_first'], 1)} | "
-                     f"{f(r['med_window_end'], 1)} | {f(ar[0]['win_T800']) if ar else '-'} | {plateau} |")
+                     f"{f(r['med_window_end'], 1)} | {f(ar[0]['win_T800']) if ar else '-'} | {plateau} | {r.get('floor_flag', '0')} |")
 
     synth = []
     intermediate = [t for t, r in selected.items() if .15 <= float(r["win_T800"]) <= .85]
@@ -104,6 +105,10 @@ def main():
     if plateau_tags:
         synth.append("- Some radii lie on unresolved response plateaus: " + ", ".join(plateau_tags) +
                      ". Those values are retained as measurements but are not interpreted as precisely tunable thresholds.")
+    floor_tags = sorted(set(PRETTY[r["tag"]] for r in fine if int(r.get("floor_flag", 0) or 0)))
+    if floor_tags:
+        synth.append("- Floor-flagged LOOP runs have token divergence without a resolved first-step hidden response: " +
+                     ", ".join(floor_tags) + ". They are excluded from slow-regime selection when cleaner radii are available.")
     # Trained/Base contrasts at zero and positive radius.
     diffs0, diffs_pos = [], []
     for R in sorted(set(r["R"] for r in match)):

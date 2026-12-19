@@ -104,6 +104,7 @@ Output: `<tag>/p0/temp_sweep/T<temp>/r<r>/loop/`.
 - **Readout distance:** median over directions of the L2 distance between each perturbed readout state and the unperturbed row at the same step.
 - **Effective radius:** actual L2 norm of the embedding difference after casting to the model embedding dtype. Runs generated after this diagnostic was added save it as `r_eff`.
 - **Response signature:** a short hash of the saved `dh_read` and `flips` arrays. Identical signatures across radii flag unresolved response plateaus; those radii are not interpreted as distinct dynamical regimes.
+- **Floor flag:** set when a LOOP run has token divergence but either \(dh(0)=0\) or an effective radius below \(10^{-14}\). Such runs are excluded from slow-regime selection when cleaner radii are available.
 - **Pass growth:** geometric mean over pass boundaries of the median per-direction ratio \(dh_{\mathrm{pass}}(p+1)/dh_{\mathrm{pass}}(p)\).
 - **Reference RQA:** cosine recurrence plot, RR = 0.03, Theiler = 1; DET and LAM are computed on the unperturbed reference trajectory.
 
