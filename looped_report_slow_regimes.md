@@ -1,0 +1,27 @@
+# Looped language models: slow regimes in temperature and FP32 Inkling
+
+This update adds two results that directly address the saturation problem. Ouro-2.6B has delayed and partial LOOP divergence at intermediate feedback temperature. Inkling-2-Mini in FP32 has slow token divergence at ultrafine radii, while the earlier bfloat16 runs were dominated by a numerical floor.
+
+![Ouro-2.6B temperature win fractions](looped_report/figures/interim_slow_temp_win.png)
+
+**Figure 1.** Ouro-2.6B LOOP window-diverged fraction at \(T=300\) versus temperature. Low temperature suppresses sustained token divergence; intermediate temperature produces delayed or partial divergence; temperature 1.0 is already fast at the larger radii.
+
+![Ouro-2.6B temperature latency](looped_report/figures/interim_slow_temp_latency.png)
+
+**Figure 2.** Ouro-2.6B first-flip and sustained-window latency. At temperature 0.5 and \(r=0.001\), the median first flip is step 252 and the median 25-in-50 window completes at step 278. This is a genuinely slow closed-loop regime.
+
+![Inkling FP32 horizon curves](looped_report/figures/interim_inkling_fp32_horizon.png)
+
+**Figure 3.** Inkling-2-Mini FP32 window divergence versus ultrafine radius. At \(r=10^{-5}\), LOOP reaches 87.5% window divergence and AR reaches 37.5%, but only near the end of the \(T=800\) horizon.
+
+![Inkling FP32 latency](looped_report/figures/interim_inkling_fp32_latency.png)
+
+**Figure 4.** Inkling FP32 latency. At \(r=10^{-5}\), median first flip is step 444 for LOOP and step 657 for AR; LOOP's median sustained window completes at step 471.
+
+![Inkling FP32 hidden-state curves](looped_report/figures/interim_inkling_fp32_dh.png)
+
+**Figure 5.** Inkling FP32 hidden-state distance at \(r=10^{-5}\). The token-level divergence is slow even though hidden-state separation is already substantial.
+
+## Interpretation
+
+The saturated first report was a property of the chosen precision, radius, and temperature regime, not a universal lack of slow dynamics. FP32 removes the bfloat16 floor in Inkling, and temperature provides a second control axis in Ouro. The expanded data now contain delayed, partial, direction-resolved divergence that can be compared across loop counts and checkpoints.
