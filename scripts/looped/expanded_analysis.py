@@ -439,9 +439,9 @@ def fine_figures(rows, root, figdir, plt):
         rr = [r for r in fine if r["tag"] == tag and r["mode"] == "loop" and r["r"] > 0]
         if not rr:
             ax.text(.5, .5, "no data", ha="center", transform=ax.transAxes); continue
-        # Choose the radius whose T=800 LOOP win fraction is closest to 0.5,
-        # breaking ties toward the larger latency.
-        cand = min(rr, key=lambda r: abs(r["win_T800"] - .5) + (1e-6 * r["med_window_end"] if np.isfinite(r["med_window_end"]) else 0))
+        # Choose the closest-to-intermediate radius, preferring a response
+        # that is not shared with another requested radius.
+        cand = pick_radius(rr, tag)
         rsel = cand["r"]
         for mode in ("ar", "loop"):
             p = run_path(tag, rsel, mode)
