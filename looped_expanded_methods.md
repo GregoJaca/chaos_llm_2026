@@ -94,6 +94,8 @@ After the radius result showed that even \(r=10^{-10}\) can be strongly amplifie
 
 Output: `<tag>/p0/temp_sweep/T<temp>/r<r>/loop/`.
 
+The Ouro temperature and radius × \(R\) queues are executed on the idle x11 Tesla T4 to run in parallel with spark. Because of the T4's 16 GB memory, the x11 companion queues use \(K=8\), \(T=500\) for Ouro-1.4B temperature runs, and more conservative \(K=4\), \(T=400\) / \(T=300\) settings for Ouro-2.6B. The spark queues retain the larger \(K=16\), \(T=800\) / \(T=400\) settings for the models that remain on spark.
+
 ## 7. Metrics
 
 - **Any flip:** at least one argmax-token difference from the unperturbed row.
