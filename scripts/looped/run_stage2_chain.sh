@@ -27,8 +27,6 @@ run_mp() {
   echo "=== $tag MP DONE $(date) ===" >> "$LOG"
 }
 
-run_rR ouro14_fp32 ByteDance_Ouro-1.4B ouro float32 "$OLD"
-run_rR ouro26_fp32 ByteDance_Ouro-2.6B ouro float32 "$OLD"
 run_rR huginn_fp32 tomg-group-umd_huginn-0125 huginn float32 "$OLD"
 run_mp ouro14_fp32 ByteDance_Ouro-1.4B ouro float32 "$OLD"
 run_mp ouro26_fp32 ByteDance_Ouro-2.6B ouro float32 "$OLD"

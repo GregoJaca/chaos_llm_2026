@@ -17,7 +17,5 @@ run_temp() {
       --queue scripts/looped/temp_${tag}.jsonl >> "$LOG" 2>&1
   echo "=== $tag TEMP DONE $(date) ===" >> "$LOG"
 }
-run_temp ouro14_fp32 ByteDance_Ouro-1.4B ouro
-run_temp ouro26_fp32 ByteDance_Ouro-2.6B ouro
 run_temp huginn_fp32 tomg-group-umd_huginn-0125 huginn
 echo "=== STAGE3 CHAIN ALL DONE $(date) ===" >> "$LOG"
