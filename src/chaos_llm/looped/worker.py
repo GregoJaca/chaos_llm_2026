@@ -32,11 +32,16 @@ def main():
     ap.add_argument("--family", default="auto")
     ap.add_argument("--dtype", default="float32")
     ap.add_argument("--random-init", action="store_true")
+    ap.add_argument("--init-seed", type=int, default=None,
+                    help="optional torch seed for random weight initialization")
     ap.add_argument("--queue", required=True)
     ap.add_argument("--skip-existing", action="store_true", default=True)
     args = ap.parse_args()
 
     t0 = time.time()
+    if args.random_init and args.init_seed is not None:
+        torch.manual_seed(args.init_seed)
+        torch.cuda.manual_seed_all(args.init_seed)
     print(f"[worker] loading {args.model} {args.dtype} family={args.family} "
           f"random_init={args.random_init}", flush=True)
     ad, family = load_adapter(args.model, args.family, args.dtype, None, args.random_init)
