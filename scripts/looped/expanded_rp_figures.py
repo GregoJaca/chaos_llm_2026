@@ -85,7 +85,7 @@ def main():
                 ax.set_title(f"R={R}"); ax.set_xticks([]); ax.set_yticks([])
                 if j == 0:
                     ax.set_ylabel(f"{tag}\nr={r:g}")
-        fig.suptitle("LOOP readout recurrence plots across loop count at an intermediate radius", y=.995)
+        fig.suptitle("LOOP readout recurrence plots across loop count at fixed low radius", y=.995)
         save(fig, os.path.join(args.fig_dir, "exp_rp_ouro_loop_R.png"), plt)
 
         fig, axes = plt.subplots(2, 4, figsize=(13, 6.8))

@@ -139,6 +139,10 @@ The final report adds three data waves:
 
 The x11 queues use smaller direction counts and horizons because of the T4's 16 GB memory. Ouro-1.4B temperature runs use at most \(T=500\), \(K=8\); Ouro-2.6B companion runs use at most \(T=400\), \(K=4\), with the most memory-intensive grids reduced further. Failed x11 jobs are not silently treated as zero-divergence runs; they are absent from the analysis CSV.
 
+A final x11 control queue uses `--random-init --init-seed 7101` for Ouro-1.4B and Ouro-2.6B at selected slow-regime cells. The seed fixes the random weight draw; the control is still not a clean training ablation because random weights change the output distribution and internal dynamics together. Ouro-2.6B random-init and prompt-radius retries use \(T=200\), \(K=2\) after the larger queues reached the T4 memory limit.
+
+A final Spark queue independently repeats selected Ouro temperature cells with \(K=16\): \(T=400\) for Ouro-2.6B and \(T=500\) for Ouro-1.4B. These `temp_confirm` runs test whether the x11 small-\(K\) regimes replicate with more perturbation directions. A final x11 seed-replication queue tests the high-temperature suppression boundary with seeds 7102 and 7103 on prompts 0 and 1.
+
 ## 11. Relation to `writing/Chaos_in_LLM/main.tex`
 
 The earlier manuscript established the AR/TF/replay/closed-loop comparison in standard Transformers and Mamba. The looped-model campaign reuses the same perturbation and window-divergence definitions and adds recurrence depth \(R\), feedback temperature \(\theta\), precision, prompt, and checkpoint as independent controls.

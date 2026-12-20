@@ -129,6 +129,12 @@ def analyze(path, phase, tag, mode, r, R, pi):
     for t in [0, 1, 2, 5, 10, 20, 50, 100, 200, 400, 800, T - 1]:
         row[f"dh_{t}"] = med(dh[:, min(t, T - 1)])
     row["amp"] = row[f"dh_{T-1}"] / row["dh_0"] if row["dh_0"] > 1e-30 else float("nan")
+    if "m_ref" in z.files:
+        mnorm = z["m_ref"].astype(float) / max(float(meta.get("temp", 1.0)), 1e-12)
+        row["margin_low_frac"] = float(np.mean(mnorm < 1))
+        row["margin_med_norm"] = med(mnorm)
+    else:
+        row["margin_low_frac"] = row["margin_med_norm"] = float("nan")
     row["response_sig"] = hashlib.sha1(dh.tobytes() + fl.tobytes()).hexdigest()[:12]
     row["floor_flag"] = int((row["dh_0"] <= 1e-30 or row["r_eff"] <= 1e-14) and winf > 0)
     for factor in (2, 10, 100):
@@ -161,8 +167,13 @@ def analyze(path, phase, tag, mode, r, R, pi):
         Rp, _ = threshold_matrix(D, target_rr=.03, method="quantile", theiler=1)
         q = compute_rqa(Rp, theiler=1)
         row["rqa_det"], row["rqa_lam"] = q["det"], q["lam"]
+        row["rqa_entr"] = q["entr_norm"]
+        row["rqa_lmean"] = q["l_mean"]
+        row["rqa_tt"] = q["tt"]
+        row["rqa_rr"] = q["rr"]
     else:
-        row["rqa_det"] = row["rqa_lam"] = float("nan")
+        row["rqa_det"] = row["rqa_lam"] = row["rqa_entr"] = float("nan")
+        row["rqa_lmean"] = row["rqa_tt"] = row["rqa_rr"] = float("nan")
     row["path"] = str(path)
     return row
 
@@ -177,9 +188,11 @@ def discover(root):
         ("mp", "*/p0/mp/r*/p*/*/softloop.npz"),
         ("mp_radius", "*/p0/mp_radius/r*/p*/*/softloop.npz"),
         ("temp", "*/p0/temp_sweep/T*/r*/loop/softloop.npz"),
+        ("temp_confirm", "*/p0/temp_confirm/T*/r*/loop/softloop.npz"),
         ("temp_mp", "*/p0/temp_mp/T*/r*/p*/*/softloop.npz"),
         ("temp_mp2", "*/p0/temp_mp2/T*/r*/p*/*/softloop.npz"),
         ("temp_seed", "*/p0/temp_seed/T*/r*/p*/s*/*/softloop.npz"),
+        ("rand_init", "*/p0/rand_init/T*/r*/p*/*/softloop.npz"),
         ("rR_extra", "*/p0/rR_extra/R*/r*/*/softloop.npz"),
         ("rR_extra2", "*/p0/rR_extra2/R*/r*/*/softloop.npz"),
         ("temp_R2", "*/p0/temp_R2/T*/r*/*/softloop.npz"),
@@ -198,9 +211,9 @@ def discover(root):
                 r = float(parts[3][1:]); R = int(parts[4][1:]); pi = 0
             elif phase in ("mp", "mp_radius"):
                 r = float(parts[3][1:]); R = None; pi = int(parts[4][1:])
-            elif phase in ("temp", "temp_R2"):
+            elif phase in ("temp", "temp_R2", "temp_confirm"):
                 r = float(parts[4][1:]); R = None; pi = 0
-            elif phase in ("temp_mp", "temp_mp2"):
+            elif phase in ("temp_mp", "temp_mp2", "rand_init"):
                 r = float(parts[4][1:]); R = None; pi = int(parts[5][1:])
             elif phase == "temp_seed":
                 r = float(parts[4][1:]); R = None; pi = int(parts[5][1:])
@@ -734,7 +747,7 @@ def main():
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True); os.makedirs(args.fig_dir, exist_ok=True)
     runs = discover(args.runs_root)
-    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "ultrafine", "match", "rR", "rR_extra", "rR_extra2", "mp", "mp_radius", "temp", "temp_R2", "temp_mp", "temp_mp2", "temp_seed"]})
+    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "ultrafine", "match", "rR", "rR_extra", "rR_extra2", "mp", "mp_radius", "temp", "temp_confirm", "temp_R2", "temp_mp", "temp_mp2", "temp_seed", "rand_init"]})
     rows = []
     for i, r in enumerate(runs):
         try:

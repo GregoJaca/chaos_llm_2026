@@ -92,15 +92,21 @@ def main():
         "final_fine_hidden_vs_token.png", "final_fine_growth_timescales.png", "final_fine_first_ecdf.png",
         "final_fine_window_ecdf.png", "final_fine_selected_dh.png", "final_fine_selected_dh_normalized.png",
         "final_fine_pass_growth.png", "final_temp_win.png", "final_temp_first.png", "final_temp_window.png",
-        "final_temp_pass.png", "final_temp_prompt_heatmap.png", "final_temp_seed_scatter.png",
-        "final_temp_R_interaction.png",
+        "final_temp_pass.png", "final_temp_horizon.png", "final_temp_margin_geometry.png", "final_temp_prompt_heatmap.png", "final_temp_seed_scatter.png",
+        "final_temp_R_interaction.png", "final_rand_init_compare.png",
         "final_rR_phase_maps.png", "final_rR_latency_maps.png", "final_rR_lines.png",
-        "final_rR_pass_growth.png", "final_rR_exit.png", "final_match_win_phase.png",
+        "final_rR_pass_growth.png", "final_rR_hidden_gain.png", "final_rR_exit.png", "final_match_win_phase.png",
         "final_match_latency_phase.png", "final_match_trained_base_win.png", "final_match_prompt_consistency.png",
         "final_match_pass_growth.png", "final_match_layer_pass.png", "final_match_token_rqa.png",
+        "final_inkling_zero_radius_floor.png", "final_match_zero_radius_maps.png",
         "final_inkling_fp32_horizon.png", "final_inkling_fp32_latency.png", "final_mp_radius_prompts.png",
         "final_margin_regulation.png", "final_fsle.png",
     ]
+    missing = [x for x in required if not (FIG / x).exists()]
+    if any(r["phase"] == "temp_confirm" for r in rows):
+        required += ["final_temp_confirm.png", "final_temp_confirm_latency.png"]
+    if any(r["phase"] == "temp" and r["tag"] == "huginn_fp32" for r in rows):
+        required += ["final_huginn_temp.png"]
     missing = [x for x in required if not (FIG / x).exists()]
     if missing:
         raise FileNotFoundError(f"Missing final figures: {missing}")
@@ -120,13 +126,14 @@ def main():
         shutil.copy2(FIG / src, OUT_FIG / dst)
 
     summary = [
-        "- The AR threshold is real but not a single number: it moves with horizon, prompt, precision, and loop count. Ouro-1.4B transitions between \(r=0.03\) and \(r=1\), Ouro-2.6B between \(r=1\) and \(r=3\), and Huginn between \(r=30\) and \(r=100\).",
-        "- Ouro-2.6B has a clean ultrafine partial regime at \(r=3\times10^{-10}\): 81.25% window divergence, median first flip 45, median window completion 83, with a resolved \(dh(0)\). The nearby \(r=10^{-10}\) point is floor-flagged and is not treated as a clean threshold.",
-        "- FP32 removes the bfloat16 floor in Inkling. At \(r=0.001\), trained Inkling LOOP has 46.9% window divergence with median first flip 630 and median window completion 663; AR has 50% with median first flip 657.",
-        "- The pretrained Inkling Base checkpoint is not a random initialization and is not more stable in LOOP: at \(r=10^{-5}\), Base reaches 100% window divergence with median first flip around 30, while trained Inkling is still partial and slow.",
-        "- Temperature is a second stability axis. Ouro can move from stable to delayed/partial to fast saturated LOOP divergence by changing \(\theta\), and the transition depends strongly on prompt and seed.",
-        "- Loop count \(R\) is a genuine control parameter, but not a monotonic dial: Ouro-1.4B AR is non-monotonic in \(R\), and LOOP can jump from 0 to 1 between particular pass counts.",
-        "- The results extend `main.tex`: AR/TF/replay and margin regulation are confirmed, but looped models add slow regimes, precision-hidden dynamics, and a trained/Base contrast that differs from the earlier random-control behavior.",
+        r"- The AR threshold is real but not a single number: it moves with horizon, prompt, precision, and loop count. Ouro-1.4B transitions over \(r=0.1\)–\(1\), Ouro-2.6B over \(r=1\)–\(3\), and Huginn over \(r=30\)–\(100\).",
+        r"- Ouro-2.6B has a clean ultrafine partial regime at \(r=3\times10^{-10}\): 81.25% window divergence, median first flip 45, median window completion 83, with a resolved \(dh(0)\). The nearby \(r=10^{-10}\) point is floor-flagged and is not treated as a clean threshold.",
+        r"- FP32 removes the bfloat16 floor in Inkling. At \(r=0.001\), trained Inkling LOOP has 46.9% window divergence with median first flip 630 and median window completion 663; AR has 50% with median first flip 657. The matched bfloat16 grid diverges even at \(r=0\), so those zero-radius runs are treated as numerical-floor artifacts.",
+        r"- The pretrained Inkling Base checkpoint is not a random initialization and is not more stable in LOOP: at \(r=0.001\), Base reaches 100% window divergence with median first flip 32, while trained Inkling is still partial and slow.",
+        r"- Temperature is a second stability axis. Ouro can move from stable to delayed/partial to fast saturated LOOP divergence by changing \(\theta\), and high temperature can suppress divergence again. The transition depends strongly on prompt, seed, and direction count.",
+        r"- Seeded random-initialization Ouro-1.4B controls diverge quickly at the selected slow cells. The earlier random-Transformer control's slow amplification is therefore checkpoint-specific, not a generic consequence of random weights; Ouro-2.6B controls are more variable.",
+        r"- Loop count \(R\) is a genuine control parameter, but not a monotonic dial: Ouro-1.4B AR is non-monotonic in \(R\), and Huginn LOOP at \(r=0.1\) is stable at \(R=2\), fully divergent at \(R=4\), stable again at \(R=8\), and divergent at \(R=16\).",
+        r"- The results extend `main.tex`: the AR threshold remains useful, but margin regulation is conditional rather than sufficient—high temperature gives low normalized margin with collapsing feedback gain. Looped models also add slow regimes, precision-hidden dynamics, and a trained/Base contrast that differs from the earlier random-control behavior.",
     ]
 
     old_new = md([
@@ -138,12 +145,12 @@ def main():
     ], ["Topic", "Earlier main.tex", "New looped-model result"])
 
     protocol = md([
-        ("Ouro-1.4B", "FP32", "24", "2048", "4", "fine + ultrafine, T=800 K=32; x11 T<=500 K<=8"),
-        ("Ouro-2.6B", "FP32", "48", "2048", "4", "fine + ultrafine, T=800 K=32; x11 T<=400 K<=4"),
-        ("Huginn-0125", "FP32", "8", "5280", "4", "fine + ultrafine, T=800 K=32"),
-        ("SenseNova-Loop-9B", "FP32", "32", "4096", "2", "fine + ultrafine, T=800 K=32"),
-        ("Inkling-2-Mini", "FP32 / bf16", "24", "2304", "3", "FP32 fine/ultrafine; bf16 matched grid"),
-        ("Inkling-2-Mini-Base", "FP32 / bf16", "24", "2304", "3", "FP32 fine/ultrafine; bf16 matched grid"),
+        ("Ouro-1.4B", "FP32", "24", "2048", "4", "fine K=32 + ultrafine K=16, T=800; x11 T<=500 K<=8"),
+        ("Ouro-2.6B", "FP32", "48", "2048", "4", "fine K=32 + ultrafine K=16, T=800; x11 T<=400 K<=4"),
+        ("Huginn-0125", "FP32", "8", "5280", "4", "fine K=32 + ultrafine K=16, T=800"),
+        ("SenseNova-Loop-9B", "FP32", "32", "4096", "2", "fine K=32 + ultrafine K=16, T=800"),
+        ("Inkling-2-Mini", "FP32 / bf16", "24", "2304", "3", "FP32 fine K=32 + ultrafine K=16; bf16 matched grid"),
+        ("Inkling-2-Mini-Base", "FP32 / bf16", "24", "2304", "3", "FP32 fine K=32 + ultrafine K=16; bf16 matched grid"),
     ], ["Model", "dtype", "layers", "hidden", "selected R", "main grid"])
 
     slow_specs = [

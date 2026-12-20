@@ -201,9 +201,10 @@ def fine_figures(rows, root, figdir, plt):
                 z = np.load(p, allow_pickle=True)
                 fl = z["flips"].astype(bool)
                 if kind == "first":
-                    v = np.sort(fl.argmax(axis=1)[fl.any(axis=1)])
+                    v = np.where(fl.any(axis=1), fl.argmax(axis=1), fl.shape[1] + 1)
                 else:
-                    v = np.sort(window_end(fl)); v = v[v >= 0]
+                    v = window_end(fl); v = np.where(v >= 0, v, fl.shape[1] + 1)
+                v = np.sort(v)
                 if v.size:
                     ax.step(np.r_[0, v], np.arange(len(v) + 1) / len(v), where="post",
                             color=COLORS[mode], lw=1.7, label=mode.upper())
@@ -255,7 +256,7 @@ def temp_figures(rows, figdir, plt):
             rr = [r for r in rows if r["tag"] == tag and r["phase"] == "temp"]
             temps = sorted(set(float(r["temp"]) for r in rr)); radii = sorted(set(float(r["r"]) for r in rr))
             for r in radii:
-                vals = [med([x[quantity] for x in rr if x["temp"] == t and x["r"] == r]) for t in temps]
+                vals = [med([x[quantity] for x in rr if float(x["temp"]) == t and float(x["r"]) == r]) for t in temps]
                 ax.plot(temps, vals, marker="o", ms=4, lw=1.6, label=f"r={r:g}")
             ax.set_xscale("log"); ax.set_xlabel("feedback temperature theta")
             ax.set_ylabel(ylabel); ax.set_title(PRETTY[tag]); ax.legend(frameon=False, ncol=3, fontsize=7.5)
@@ -265,6 +266,65 @@ def temp_figures(rows, figdir, plt):
                 ax.set_yscale("symlog", linthresh=10)
         fig.suptitle(f"Ouro feedback-temperature sweep — {ylabel}", y=.995)
         ea.save(fig, figdir / f"final_{name}.png")
+
+    # Horizon-resolved view at the most informative radius for each model.
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
+    for ax, tag, rsel in zip(axes, tags, (.01, .001)):
+        rr = [r for r in rows if r["tag"] == tag and r["phase"] == "temp" and float(r["r"]) == rsel]
+        temps = sorted(set(float(r["temp"]) for r in rr))
+        for H, alpha, label in zip((50, 100, 200, 400, 800), (.35, .5, .7, .85, 1.0),
+                                   ("T=50", "T=100", "T=200", "T=400", "full run")):
+            vals = [med([x[f"win_T{H}"] for x in rr if float(x["temp"]) == t]) for t in temps]
+            ax.plot(temps, vals, marker="o", ms=3.5, lw=1.4, alpha=alpha, label=label)
+        ax.set_xscale("log"); ax.set_ylim(-.03, 1.03)
+        ax.set_xlabel("feedback temperature theta"); ax.set_ylabel("window-diverged fraction")
+        ax.set_title(f"{PRETTY[tag]} — r={rsel:g}"); ax.legend(frameon=False, ncol=2, fontsize=7)
+    fig.suptitle("Horizon-resolved temperature transitions", y=.995)
+    ea.save(fig, figdir / "final_temp_horizon.png")
+
+    # Direct test of the earlier margin-regulation argument across temperature.
+    fig, axes = plt.subplots(2, 2, figsize=(12, 7.6))
+    for j, tag in enumerate(tags):
+        rr = [r for r in rows if r["tag"] == tag and r["phase"] == "temp"]
+        temps = sorted(set(float(r["temp"]) for r in rr))
+        for r in sorted(set(float(x["r"]) for x in rr)):
+            sub = [x for x in rr if float(x["r"]) == r]
+            low = [med([x["margin_low_frac"] for x in sub if float(x["temp"]) == t]) for t in temps]
+            amp = [med([x["amp"] for x in sub if float(x["temp"]) == t]) for t in temps]
+            axes[0, j].plot(temps, low, marker="o", ms=3.5, lw=1.4, label=f"r={r:g}")
+            axes[1, j].plot(temps, amp, marker="o", ms=3.5, lw=1.4, label=f"r={r:g}")
+        axes[0, j].set_ylim(-.03, 1.03)
+        axes[1, j].set_yscale("log")
+        axes[0, j].set_ylabel("fraction of steps with margin / theta < 1")
+        axes[1, j].set_ylabel("hidden-state amplification dh(T-1)/dh(0)")
+        for ax in axes[:, j]:
+            ax.set_xscale("log"); ax.set_xlabel("feedback temperature theta")
+            ax.legend(frameon=False, fontsize=7, ncol=3)
+        axes[0, j].set_title(PRETTY[tag])
+    fig.suptitle("Margin regulation is not sufficient at high feedback temperature", y=.995)
+    ea.save(fig, figdir / "final_temp_margin_geometry.png")
+
+    # Huginn provides a third architecture for the temperature control.
+    hh = [r for r in rows if r["tag"] == "huginn_fp32" and r["phase"] == "temp"]
+    if hh:
+        fig, axes = plt.subplots(1, 3, figsize=(15, 4.6))
+        temps = sorted(set(float(r["temp"]) for r in hh))
+        for r in sorted(set(float(x["r"]) for x in hh)):
+            sub = [x for x in hh if float(x["r"]) == r]
+            for ax, quantity in zip(axes, ("win_T400", "med_first", "amp")):
+                vals = [med([x[quantity] for x in sub if float(x["temp"]) == t]) for t in temps]
+                ax.plot(temps, vals, marker="o", ms=3.5, lw=1.4, label=f"r={r:g}")
+        axes[0].set_ylim(-.03, 1.03); axes[0].set_ylabel("window-diverged fraction")
+        axes[1].set_yscale("symlog", linthresh=10); axes[1].set_ylabel("median first flip")
+        axes[2].set_yscale("log"); axes[2].set_ylabel("hidden-state amplification")
+        for ax in axes:
+            ax.set_xscale("log"); ax.set_xlabel("feedback temperature theta")
+            ax.legend(frameon=False, fontsize=7, ncol=3)
+        axes[0].set_title("Huginn-0125 — token divergence")
+        axes[1].set_title("Huginn-0125 — latency")
+        axes[2].set_title("Huginn-0125 — hidden growth")
+        fig.suptitle("Temperature control in a third looped architecture", y=.995)
+        ea.save(fig, figdir / "final_huginn_temp.png")
 
     # Temperature x loop-count interaction (R=2 companion versus main R=4).
     rr = [r for r in rows if r["phase"] in ("temp", "temp_R2")]
@@ -276,7 +336,7 @@ def temp_figures(rows, figdir, plt):
                 sub = [r for r in rr if r["tag"] == tag and int(r["R"]) == R]
                 temps = sorted(set(float(r["temp"]) for r in sub)); radii = sorted(set(float(r["r"]) for r in sub))
                 for r in radii:
-                    vals = [med([x["win_T400"] for x in sub if x["temp"] == t and x["r"] == r]) for t in temps]
+                    vals = [med([x["win_T400"] for x in sub if float(x["temp"]) == t and float(x["r"]) == r]) for t in temps]
                     ax.plot(temps, vals, marker="o", ms=3.5, lw=1.4, label=f"r={r:g}")
                 ax.set_xscale("log"); ax.set_ylim(-.03, 1.03)
                 ax.set_xlabel("feedback temperature theta"); ax.set_ylabel("window-diverged fraction")
@@ -330,6 +390,77 @@ def temp_figures(rows, figdir, plt):
         ax.set_title(PRETTY[tag]); ax.legend(frameon=False)
     fig.suptitle("Seed-to-seed variability at selected slow-regime cells", y=.995)
     ea.save(fig, figdir / "final_temp_seed_scatter.png")
+
+    # Seeded random-initialization controls at the same selected cells.
+    rand = [r for r in rows if r["phase"] == "rand_init"]
+    if rand:
+        fig, axes = plt.subplots(1, 2, figsize=(12, 5.2))
+        for ax, tag in zip(axes, tags):
+            for mode, color in (("ar", "#1f77b4"), ("loop", "#2ca02c")):
+                xs, ys = [], []
+                for r in rand:
+                    if r["tag"] != tag or r["mode"] != mode:
+                        continue
+                    base = []
+                    for ph in ("temp", "temp_mp", "temp_mp2"):
+                        base += [x for x in rows if x["phase"] == ph and x["tag"] == tag and x["mode"] == mode
+                                 and int(x["seed"]) == 7101 and int(x["prompt_idx"]) == int(r["prompt_idx"])
+                                 and np.isclose(float(x["temp"]), float(r["temp"]))
+                                 and np.isclose(float(x["r"]), float(r["r"]))]
+                    if base:
+                        xs.append(med([x["win_T400"] for x in base])); ys.append(float(r["win_T400"]))
+                ax.scatter(xs, ys, s=42, alpha=.8, color=color, label=mode.upper())
+            ax.plot([0, 1], [0, 1], "k--", lw=.8, alpha=.5)
+            ax.set_xlim(-.03, 1.03); ax.set_ylim(-.03, 1.03)
+            ax.set_xlabel("trained window-diverged fraction")
+            ax.set_ylabel("random-init window-diverged fraction")
+            ax.set_title(PRETTY[tag]); ax.legend(frameon=False)
+        fig.suptitle("Seeded random-initialization controls at selected slow-regime cells", y=.995)
+        ea.save(fig, figdir / "final_rand_init_compare.png")
+    # Independent higher-direction Spark confirmation of selected temperature cells.
+    confirm = [r for r in rows if r["phase"] == "temp_confirm"]
+    if confirm:
+        fig, axes = plt.subplots(1, 2, figsize=(12, 5.2))
+        for ax, tag in zip(axes, tags):
+            sub = [r for r in confirm if r["tag"] == tag]
+            for r in sub:
+                base = next((x for x in rows if x["phase"] == "temp" and x["tag"] == tag
+                             and np.isclose(float(x["temp"]), float(r["temp"]))
+                             and np.isclose(float(x["r"]), float(r["r"]))), None)
+                if base is None:
+                    continue
+                ax.scatter(float(base["win_T400"]), float(r["win_T400"]), s=48,
+                           color=plt.cm.viridis(np.log10(float(r["temp"]) / .05) / np.log10(4 / .05)),
+                           edgecolor="black", linewidth=.4, zorder=3)
+                ax.annotate(f"θ={float(r['temp']):g}, r={float(r['r']):g}",
+                            (float(base["win_T400"]), float(r["win_T400"])),
+                            textcoords="offset points", xytext=(4, 4), fontsize=6.5)
+            ax.plot([0, 1], [0, 1], "k--", lw=.8, alpha=.5)
+            ax.set_xlim(-.03, 1.03); ax.set_ylim(-.03, 1.03)
+            ax.set_xlabel("x11 companion window-diverged fraction")
+            ax.set_ylabel("Spark K=16 window-diverged fraction")
+            ax.set_title(PRETTY[tag])
+        fig.suptitle("Independent higher-direction confirmation of temperature regimes (T=400 prefix)", y=.995)
+        ea.save(fig, figdir / "final_temp_confirm.png")
+
+        fig, ax = plt.subplots(figsize=(7.2, 5.2))
+        for r in confirm:
+            base = next((x for x in rows if x["phase"] == "temp" and x["tag"] == r["tag"]
+                         and np.isclose(float(x["temp"]), float(r["temp"]))
+                         and np.isclose(float(x["r"]), float(r["r"]))), None)
+            if base is None or not np.isfinite(float(base["med_first"])) or not np.isfinite(float(r["med_first"])):
+                continue
+            x, y = float(base["med_first"]), float(r["med_first"])
+            ax.scatter(x, y, s=48, edgecolor="black", linewidth=.4, zorder=3)
+            ax.annotate(f"{r['tag'].split('_')[0]} θ={float(r['temp']):g}, r={float(r['r']):g}",
+                        (x, y), textcoords="offset points", xytext=(4, 4), fontsize=6.5)
+        lim = [1, 1000]
+        ax.plot(lim, lim, "k--", lw=.8, alpha=.5)
+        ax.set_xscale("log"); ax.set_yscale("log"); ax.set_xlim(lim); ax.set_ylim(lim)
+        ax.set_xlabel("x11 median first-flip step")
+        ax.set_ylabel("Spark K=16 median first-flip step")
+        ax.set_title("Latency replication at finite first-flip cells")
+        ea.save(fig, figdir / "final_temp_confirm_latency.png")
 
 
 def rR_figures(rows, figdir, plt):
@@ -391,6 +522,23 @@ def rR_figures(rows, figdir, plt):
         ax.set_title(PRETTY[tag]); ax.legend(frameon=False, fontsize=6.2, ncol=2)
     fig.suptitle("Within-token amplification over radius and loop count", y=.995)
     ea.save(fig, figdir / "final_rR_pass_growth.png")
+
+    # End-to-end hidden-state gain, to distinguish token resets from contraction.
+    fig, axes = plt.subplots(3, 2, figsize=(12, 11.2))
+    for i, tag in enumerate(tags):
+        for j, mode in enumerate(("ar", "loop")):
+            ax = axes[i, j]
+            sub = [r for r in rr if r["tag"] == tag and r["mode"] == mode]
+            for r in sorted(set(float(x["r"]) for x in sub)):
+                Rs = sorted(set(int(x["R"]) for x in sub if float(x["r"]) == r))
+                vals = [med([x["amp"] for x in sub if float(x["r"]) == r and int(x["R"]) == R]) for R in Rs]
+                ax.plot(Rs, vals, marker="o", ms=3.5, lw=1.4, label=f"r={r:g}")
+            ax.set_yscale("log"); ax.set_xlabel("loop count R")
+            ax.set_ylabel("hidden-state amplification dh(T-1)/dh(0)")
+            ax.set_title(f"{PRETTY[tag]} — {mode.upper()}")
+            ax.legend(frameon=False, fontsize=6.5, ncol=2)
+    fig.suptitle("End-to-end hidden-state gain over radius and loop count", y=.995)
+    ea.save(fig, figdir / "final_rR_hidden_gain.png")
 
     # Ouro exit diagnostics.
     ouro = ["ouro14_fp32", "ouro26_fp32"]
@@ -500,6 +648,57 @@ def match_figures(rows, root, figdir, plt):
     fig.suptitle("Matched layer-by-pass response at token 0", y=.995)
     ea.save(fig, figdir / "final_match_layer_pass.png")
 
+    # Zero-radius bfloat16 floor across loop count and prompt.
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
+    for ax, tag in zip(axes, tags):
+        sub = [r for r in rr if r["tag"] == tag and r["mode"] == "loop" and float(r["r"]) == 0]
+        Rs = sorted(set(int(r["R"]) for r in sub)); prompts = sorted(set(int(r["prompt_idx"]) for r in sub))
+        M = np.full((len(Rs), len(prompts)), np.nan)
+        for i, R in enumerate(Rs):
+            for j, pi in enumerate(prompts):
+                M[i, j] = med([x["win_frac"] for x in sub if int(x["R"]) == R and int(x["prompt_idx"]) == pi])
+        im = ax.imshow(M, aspect="auto", origin="lower", cmap="viridis", vmin=0, vmax=1)
+        ax.set_xticks(range(len(prompts))); ax.set_xticklabels([f"p{p}" for p in prompts])
+        ax.set_yticks(range(len(Rs))); ax.set_yticklabels(Rs)
+        ax.set_xlabel("prompt"); ax.set_ylabel("loop count R")
+        ax.set_title(MATCH_PRETTY[tag])
+        for i in range(len(Rs)):
+            for j in range(len(prompts)):
+                if np.isfinite(M[i, j]):
+                    ax.text(j, i, f"{M[i,j]:.2f}", ha="center", va="center", fontsize=8,
+                            color="white" if M[i, j] < .55 else "black")
+        fig.colorbar(im, ax=ax, fraction=.046, pad=.02)
+    fig.suptitle("Zero-radius bfloat16 divergence is pervasive across R and prompt", y=.995)
+    ea.save(fig, figdir / "final_match_zero_radius_maps.png")
+
+    # Zero-radius bfloat16 numerical floor versus resolved FP32 perturbations.
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
+    specs = [
+        ("Inkling trained bf16 r=0", root / "inkling_bf16" / "p0" / "match" / "r0" / "R3" / "p0" / "loop" / "softloop.npz", "#1f77b4", "-"),
+        ("Inkling Base bf16 r=0", root / "inkling_base_bf16" / "p0" / "match" / "r0" / "R3" / "p0" / "loop" / "softloop.npz", "#d62728", "-"),
+        ("Inkling trained FP32 r=.001", root / "inkling_fp32" / "p0" / "fine_r" / "r0.001" / "loop" / "softloop.npz", "#1f77b4", "--"),
+        ("Inkling Base FP32 r=.001", root / "inkling_base_fp32" / "p0" / "fine_r" / "r0.001" / "loop" / "softloop.npz", "#d62728", "--"),
+    ]
+    for label, p, color, ls in specs:
+        if not p.exists():
+            continue
+        z = np.load(p, allow_pickle=True)
+        dh = np.median(z["dh_read"].astype(float), axis=0)
+        axes[0].plot(np.arange(1, len(dh) + 1), dh, color=color, ls=ls, lw=1.5, label=label)
+        fl = z["flips"].astype(bool)
+        first = np.sort(np.where(fl.any(axis=1), fl.argmax(axis=1), fl.shape[1] + 1))
+        if first.size:
+            axes[1].step(np.r_[0, first], np.arange(len(first) + 1) / len(first), where="post",
+                         color=color, ls=ls, lw=1.5, label=label)
+    axes[0].set_xscale("symlog", linthresh=10); axes[0].set_yscale("log")
+    axes[0].set_xlabel("generated-token step"); axes[0].set_ylabel("median readout distance dh(t)")
+    axes[1].set_xscale("symlog", linthresh=10); axes[1].set_ylim(0, 1.03)
+    axes[1].set_xlabel("first flip step"); axes[1].set_ylabel("fraction of perturbation rows")
+    axes[0].set_title("Hidden-state separation"); axes[1].set_title("First-flip ECDF")
+    axes[0].legend(frameon=False, fontsize=6.8); axes[1].legend(frameon=False, fontsize=6.8)
+    fig.suptitle("Zero-radius bfloat16 floor versus resolved FP32 perturbations", y=.995)
+    ea.save(fig, figdir / "final_inkling_zero_radius_floor.png")
+
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.8))
     for ax, quantity, ylabel in ((axes[0], "uniq_top1", "unique reference top-1 tokens"),
                                   (axes[1], "rqa_det", "readout RP DET")):
@@ -561,7 +760,7 @@ def mp_radius_figures(rows, figdir, plt):
             vals = [med([r["win_T800"] for r in ss if float(r["r"]) == x]) for x in radii]
             ax.plot(radii, vals, marker=marker, ms=3.5, lw=1.3, label=f"prompt {pi}")
         ax.set_xscale("log"); ax.set_ylim(-.03, 1.03)
-        ax.set_xlabel("radius r"); ax.set_ylabel("window-diverged fraction at T=800")
+        ax.set_xlabel("radius r"); ax.set_ylabel("window-diverged fraction at run horizon")
         ax.set_title(f"{PRETTY[tag]} — {mode.upper()}"); ax.legend(frameon=False, fontsize=7, ncol=2)
     fig.suptitle("Prompt replication of the radius threshold", y=.995)
     ea.save(fig, figdir / "final_mp_radius_prompts.png")
@@ -574,11 +773,13 @@ def margin_figures(rows, root, figdir, plt):
         ("ouro14_fp32", "temp_sweep/T1/r0.1", 1.0, "Ouro-1.4B theta=1 r=.1"),
         ("ouro26_fp32", "temp_sweep/T0.5/r0.001", 0.5, "Ouro-2.6B theta=.5 r=.001"),
         ("ouro26_fp32", "temp_sweep/T1/r0.001", 1.0, "Ouro-2.6B theta=1 r=.001"),
+        ("ouro14_fp32", "temp_sweep/T2/r0.1", 2.0, "Ouro-1.4B theta=2 r=.1"),
+        ("ouro26_fp32", "temp_sweep/T2/r0.001", 2.0, "Ouro-2.6B theta=2 r=.001"),
         ("inkling_fp32", "fine_r/r0.001", 1.0, "Inkling trained r=.001"),
         ("inkling_base_fp32", "fine_r/r0.001", 1.0, "Inkling Base r=.001"),
         ("huginn_fp32", "ultrafine_r/r1e-08", 1.0, "Huginn r=1e-8"),
     ]
-    fig, axes = plt.subplots(2, 4, figsize=(14, 6.8))
+    fig, axes = plt.subplots(2, 5, figsize=(17, 6.8))
     for ax, (tag, sub, temp, title) in zip(axes.ravel(), selections):
         p = root / tag / "p0" / sub / "loop" / "softloop.npz"
         if not p.exists():

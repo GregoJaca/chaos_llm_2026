@@ -19,19 +19,23 @@ The earlier manuscript studied standard Transformers, Mamba, and a random Transf
 3. A random control can remain in a low-margin, slowly amplifying regime.
 4. Recurrence plots are descriptive: high DET or LAM can arise from simple repetition and is not standalone evidence of chaos.
 
-The looped-model campaign **confirms the core AR/TF/replay distinction**, but adds three qualitatively new facts:
+The looped-model campaign is consistent with the core AR/TF/replay distinction established earlier, and its expanded AR/LOOP measurements add three qualitatively new facts:
 
 - **Recurrence depth is a control parameter.** Changing the number of loop passes \(R\) can move a model from no sustained divergence to full divergence at fixed radius, and the response is not monotonic in every model.
-- **Temperature is a second stability axis.** In Ouro, lowering the soft-embedding temperature can suppress or delay sustained token divergence; raising it again can restore fast divergence. The transition is prompt-dependent.
-- **Precision can hide the interesting regime.** In bfloat16, Inkling appeared to diverge quickly. In FP32, the same checkpoint has slow, partial divergence with median first flips around 630–657 steps at small radii. The pretrained Base checkpoint is much faster in LOOP than the trained checkpoint, opposite to the earlier random-Transformer control.
+- **Temperature is a second stability axis.** In Ouro, lowering the soft-embedding temperature can suppress or delay sustained token divergence; an intermediate temperature can restore fast divergence, while sufficiently high temperature suppresses it again. The transition is prompt-dependent.
+- **Precision can hide the interesting regime.** In bfloat16, Inkling appeared to diverge quickly. In FP32, the same checkpoint has slow, partial divergence with median first flips around 630–657 steps at \(r=0.001\). The pretrained Base checkpoint is much faster in LOOP than the trained checkpoint, opposite to the earlier random-Transformer control.
+
+**Table 1.** Direct mapping from the earlier manuscript to the expanded looped-model evidence.
 
 {{OLD_NEW_TABLE}}
 
 ## 2. Models, precision, and experimental grid
 
+**Table 2.** Checkpoints, precision, architecture scale, and principal grids. Exact queue-level settings are in the methods note.
+
 {{PROTOCOL_TABLE}}
 
-All models use the same prompt family and perturbation construction. The main fine/ultrafine sweeps use \(T=800\), \(K=32\) on spark. The x11 companion queues use smaller \(K\) and \(T\) because of the 16 GB T4 memory limit; those settings are stated in the methods note and are not mixed silently with the spark runs.
+All models use the same prompt family and perturbation construction. The main fine/ultrafine sweeps use \(T=800\) on spark: \(K=32\) for the fine grids and \(K=16\) for the ultrafine grids. The x11 companion queues use smaller \(K\) and \(T\) because of the 16 GB T4 memory limit; those settings are stated in the methods note and are not mixed silently with the spark runs.
 
 The six tags below are used throughout the figures:
 
@@ -44,7 +48,16 @@ The six tags below are used throughout the figures:
 
 The bfloat16 matched Inkling grid is reported separately as `inkling_bf16` and `inkling_base_bf16`.
 
-## 3. Quantities used in the figures
+## 3. Experimental modes and quantities used in the figures
+
+For each generated step \(t\), let \(z_k(t)\in\mathbb R^V\) be the logits produced from the perturbed prompt and the preceding \(t\) generated inputs, and let \(W\in\mathbb R^{V\times D}\) be the model's input-embedding matrix. Row \(k=0\) is the unperturbed reference; the remaining \(K\) rows use independent Gaussian perturbations. \(T\) is the number of generated steps.
+
+- **AR:** \(x_k(t+1)=W_{\arg\max z_k(t)}\), the greedy discrete-feedback mode.
+- **LOOP:** \(p_k(t)=\operatorname{softmax}(z_k(t)/\theta)\) and \(x_k(t+1)=\sum_{v=1}^V p_{k,v}(t)W_v\), the continuous expected-embedding feedback mode. \(R\) is the total number of recurrent passes used to evaluate each token; it is not the number of generated tokens.
+- **TF:** every row receives the reference token, \(x_k(t+1)=W_{z_0(t)_{\arg\max}}\).
+- **Replay:** every row receives the reference run's saved embedding \(x_0(t+1)\).
+
+The expanded campaign primarily measures AR and LOOP. TF and replay are discussed where the earlier `main.tex` results supply the matched comparison. Temperature \(\theta\) is applied only to the LOOP feedback distribution, not to the argmax used for scoring flips.
 
 Let \(E\in\mathbb{R}^{P\times D}\) be the unperturbed prompt embedding matrix. For direction \(k\),
 
@@ -66,20 +79,29 @@ $$
 - **Window-completion time \(t^{(w)}\):** first step at which a trailing 50-step window contains 25 flips. Because the window has length 50, this time is at least 49.
 - **Readout distance \(dh(t)\):** median over directions of \(\lVert h_k(t)-h_0(t)\rVert_2\), where \(h\) is the final readout hidden state after generated step \(t\).
 - **Amplification \(A\):** \(dh(T-1)/dh(0)\). It is not reported as meaningful when \(dh(0)=0\).
-- **Pass growth \(g_p\):** median over directions of \(dh_{\mathrm{pass}}(p+1,t)/dh_{\mathrm{pass}}(p,t)\). The summary is the geometric mean over pass boundaries.
+- **Pass growth \(g_p\):** at a fixed generated step, the median over directions of \(dh_{\mathrm{pass}}(p+1,t)/dh_{\mathrm{pass}}(p,t)\). The reported \(g_0\) or \(g_T\) is the geometric mean of these per-boundary medians at the first or last generated step.
 - **Reference margin \(m_t\):** top-1 minus top-2 logit of the unperturbed row. The normalized margin is \(m_t/\theta\), where \(\theta\) is feedback temperature.
 - **Finite-scale exponent:** \(\log S/t_S\), where \(t_S\) is the first step reaching \(S\times dh(0)\). This is the same diagnostic used in `main.tex`; it is not an asymptotic Lyapunov exponent.
-- **Precision floor / plateau:** a run is floor-flagged when token divergence occurs without a resolved first-step response, or when the effective radius is below \(10^{-14}\). Identical response signatures across radii flag unresolved plateaus.
+- **Precision floor / plateau:** a run is floor-flagged when it has window divergence and either no resolved first-step response (\(dh(0)\approx0\)) or an effective radius at most \(10^{-14}\). Identical response signatures across radii flag unresolved plateaus.
 
-Recurrence plots use cosine distance, one global threshold per trajectory giving RR = 0.03, and Theiler = 1. DET is the fraction of recurrence points on diagonal lines of length at least 2; LAM is the fraction on vertical lines of length at least 2. These are descriptive statistics, not chaos classifiers.
+Equivalently, for a run of length \(T\ge50\), the direction-level window criterion and its population fraction are
+
+$$
+w_k=\mathbf 1\!\left[\max_{\tau=0,\ldots,T-50}\sum_{t=\tau}^{\tau+49}f_k(t)\ge25\right],
+\qquad w=\frac1K\sum_{k=1}^K w_k .
+$$
+
+Recurrence plots use cosine distance, one global threshold per trajectory giving RR = 0.03, and Theiler = 1. RR is the fraction of valid off-Theiler state pairs inside the threshold. DET is the fraction of recurrence points on diagonal lines of length at least 2; LAM is the fraction on vertical lines of length at least 2. ENTR is the normalized Shannon entropy of diagonal-line lengths, \(L\) is mean diagonal-line length, and TT is mean vertical-line length. These are descriptive statistics, not chaos classifiers.
 
 ## 4. Fine radius calibration: finding the transition instead of the saturated corner
+
+**Table 3.** Selected non-saturated and slow regimes. `win` is the window-diverged fraction at the run horizon; `first` and `window` are median steps; `floor` marks precision-limited cases.
 
 {{SLOW_TABLE}}
 
 ![AR horizon-resolved divergence](looped_report/figures/final_fine_ar_horizon.png)
 
-**Figure 1.** AR window-diverged fraction versus requested radius at five horizons. Each curve is a prefix of the same \(T=800\) run. The AR threshold is sharp but horizon-dependent: Ouro-1.4B moves between \(r=0.03\) and \(r=1\), Ouro-2.6B between \(r=1\) and \(r=3\), and Huginn between \(r=30\) and \(r=100\).
+**Figure 1.** AR window-diverged fraction versus requested radius at five horizons. Each curve is a prefix of the same \(T=800\) run. The AR transition occupies \(r=0.1\)–\(1\) for Ouro-1.4B, \(r=1\)–\(3\) for Ouro-2.6B, and \(r=30\)–\(100\) for Huginn, with substantial horizon dependence.
 
 ![LOOP horizon-resolved divergence](looped_report/figures/final_fine_loop_horizon.png)
 
@@ -111,11 +133,11 @@ Recurrence plots use cosine distance, one global threshold per trajectory giving
 
 ![First-flip ECDF](looped_report/figures/final_fine_first_ecdf.png)
 
-**Figure 9.** Direction-level ECDF of first-flip time at the selected intermediate radius for each model. A vertical rise means many directions flip at nearly the same step; a curve that never reaches one means some directions never flip.
+**Figure 9.** Direction-level ECDF of first-flip time at the selected intermediate radius for each model. Directions that never flip are censored at \(T+1\). A vertical rise means many directions flip at nearly the same step; a curve that never reaches one means some directions never flip.
 
 ![Window-completion ECDF](looped_report/figures/final_fine_window_ecdf.png)
 
-**Figure 10.** Direction-level ECDF of sustained-window completion at the same selected radii. The 50-step window imposes a minimum completion time of 49 steps.
+**Figure 10.** Direction-level ECDF of sustained-window completion at the same selected radii. Directions without a qualifying window are censored at \(T+1\). The 50-step window imposes a minimum completion time of 49 steps.
 
 ![Selected absolute hidden-state response](looped_report/figures/final_fine_selected_dh.png)
 
@@ -135,7 +157,7 @@ The original looped runs used \(\theta=1\). The expanded Ouro sweeps vary \(\the
 
 ![Temperature and window divergence](looped_report/figures/final_temp_win.png)
 
-**Figure 14.** LOOP window-diverged fraction versus temperature. The transition is not monotonic in every regime: low temperature can suppress sustained divergence, intermediate temperature can produce delayed partial divergence, and \(\theta=1\) is often already fast.
+**Figure 14.** LOOP window-diverged fraction versus temperature. The response is non-monotonic: both low and high temperature can suppress sustained divergence, while intermediate temperature produces delayed, partial, or fast regimes. Instability occupies a bounded temperature window rather than increasing monotonically with \(\theta\).
 
 ![Temperature and first-flip latency](looped_report/figures/final_temp_first.png)
 
@@ -161,11 +183,35 @@ The original looped runs used \(\theta=1\). The expanded Ouro sweeps vary \(\the
 
 **Figure 19b.** Temperature response at \(R=2\) versus the main \(R=4\) setting. Loop depth and temperature are not independent stability controls.
 
+![Seeded random-initialization controls](looped_report/figures/final_rand_init_compare.png)
+
+**Figure 19c.** Seeded random-initialization controls at the same selected cells. Random weights change the output distribution and internal dynamics together, so this is a control rather than a clean training ablation. The Ouro-1.4B controls diverge quickly even where trained weights produce slow or partial regimes; Ouro-2.6B is more variable. The earlier `main.tex` random-control behavior is therefore not universal across architectures.
+
+![Higher-direction temperature confirmation](looped_report/figures/final_temp_confirm.png)
+
+**Figure 19d.** Independent Spark confirmation with \(K=16\), compared with the x11 companion runs at the same \(T=400\) prefix. Agreement or disagreement here separates a repeatable regime from a small-\(K\) artifact.
+
+![Temperature latency replication](looped_report/figures/final_temp_confirm_latency.png)
+
+**Figure 19e.** First-flip latency for the same confirmed cells. Only cells with finite latency in both runs are shown; missing points are not converted to zero.
+
+![Horizon-resolved temperature transitions](looped_report/figures/final_temp_horizon.png)
+
+**Figure 19f.** Horizon-resolved temperature transitions at \(r=0.01\) for Ouro-1.4B and \(r=0.001\) for Ouro-2.6B. A cell that looks stable at one horizon can be partially divergent at a longer horizon.
+
+![Temperature, margin, and feedback gain](looped_report/figures/final_temp_margin_geometry.png)
+
+**Figure 19g.** Direct test of the earlier margin-regulation argument across temperature. At high \(\theta\), the reference margin divided by temperature is small, yet hidden-state amplification collapses and token divergence disappears. Low normalized margin is therefore not sufficient for instability; the gain and geometry of the expected-embedding feedback also matter.
+
+![Huginn temperature control](looped_report/figures/final_huginn_temp.png)
+
+**Figure 19h.** The same temperature control in Huginn-0125. Agreement with Ouro would support a general bounded instability window; disagreement would show that the temperature response is architecture-specific.
+
 ## 6. Radius × loop count: recurrence depth as a control parameter
 
 ![Radius × R phase maps](looped_report/figures/final_rR_phase_maps.png)
 
-**Figure 20.** Window-diverged fraction over radius and loop count for Ouro-1.4B, Ouro-2.6B, and Huginn. Rows are \(R\); columns are \(r\). The LOOP maps show the direct 0-to-1 progression that motivated the expanded \(R\)-sweeps.
+**Figure 20.** Window-diverged fraction over radius and loop count for Ouro-1.4B, Ouro-2.6B, and Huginn. Rows are \(R\); columns are \(r\). Ouro shows a direct low-\(R\) to high-\(R\) transition, while Huginn is strongly non-monotonic: at fixed \(r=0.1\), LOOP is stable at \(R=2\), fully divergent at \(R=4\), stable again at \(R=8\), and divergent at \(R=16\).
 
 ![Radius × R latency maps](looped_report/figures/final_rR_latency_maps.png)
 
@@ -173,11 +219,15 @@ The original looped runs used \(\theta=1\). The expanded Ouro sweeps vary \(\the
 
 ![Divergence versus R at fixed radius](looped_report/figures/final_rR_lines.png)
 
-**Figure 22.** Line-plot view of the phase maps. Non-monotonic AR behavior is visible in Ouro-1.4B, so loop depth cannot be treated as a simple monotonic instability dial.
+**Figure 22.** Line-plot view of the phase maps. Non-monotonic behavior is visible in Ouro-1.4B AR and, more strikingly, in Huginn LOOP, so loop depth cannot be treated as a simple monotonic instability dial.
 
 ![Pass growth over radius and R](looped_report/figures/final_rR_pass_growth.png)
 
 **Figure 23.** Within-token pass growth over the same grid. The \(R=2\) and \(R=4\) regimes can have very different amplification even when their token-level divergence fractions are similar.
+
+![Hidden-state gain over radius and R](looped_report/figures/final_rR_hidden_gain.png)
+
+**Figure 23b.** End-to-end hidden-state amplification over the same grid. In Huginn LOOP, the stable \(R=8\) regime has much less hidden-state gain than \(R=4\), but gain generally remains above one. Sustained token divergence therefore resets even while hidden states continue to separate; hidden-state amplification alone is not a sufficient token-instability criterion.
 
 ![Ouro exit diagnostics](looped_report/figures/final_rR_exit.png)
 
@@ -189,7 +239,7 @@ The Base checkpoint is a pretrained base model, not a random initialization. The
 
 ![Matched bfloat16 window-divergence maps](looped_report/figures/final_match_win_phase.png)
 
-**Figure 25.** Matched Inkling trained/Base window-divergence maps in bfloat16. The \(r=0\) column is the direct floor comparison.
+**Figure 25.** Matched Inkling trained/Base window-divergence maps in bfloat16. The \(r=0\) column is the direct numerical-floor comparison; divergence there is floor-flagged and must not be read as a finite-radius threshold.
 
 ![Matched bfloat16 latency maps](looped_report/figures/final_match_latency_phase.png)
 
@@ -215,13 +265,23 @@ The Base checkpoint is a pretrained base model, not a random initialization. The
 
 **Figure 31.** Reference-token diversity and readout RP DET at \(R=3\). High DET is not interpreted as chaos; it can arise from periodicity or repeated tokens.
 
+![Zero-radius bfloat16 floor](looped_report/figures/final_inkling_zero_radius_floor.png)
+
+**Figure 31b.** The bfloat16 matched grid diverges even at exactly \(r=0\), with nonzero initial readout separation. These zero-radius runs are floor-flagged and are not evidence of finite-radius sensitivity. The FP32 \(r=0.001\) runs provide a resolved perturbation scale for the trained/Base comparison.
+
+![Zero-radius floor across R and prompt](looped_report/figures/final_match_zero_radius_maps.png)
+
+**Figure 31c.** Zero-radius bfloat16 window-divergence maps over loop count and prompt. The effect is pervasive rather than isolated to one checkpoint or prompt, which is why the \(r=0\) column is excluded from finite-radius threshold claims.
+
 ![Inkling FP32 horizon-resolved comparison](looped_report/figures/final_inkling_fp32_horizon.png)
 
 **Figure 32.** FP32 trained/Base comparison over the fine and ultrafine grids. Trained Inkling has slow partial AR and LOOP divergence; Base LOOP is fast and saturated at the smallest tested radii.
 
 ![Inkling FP32 latency comparison](looped_report/figures/final_inkling_fp32_latency.png)
 
-**Figure 33.** FP32 trained/Base latency. At \(r=10^{-5}\), trained Inkling LOOP has median first flip 444 and median window completion 471; Base LOOP has median first flip around 30 and window completion around 55.
+**Figure 33.** FP32 trained/Base latency over the fine/ultrafine grids. At \(r=0.001\), trained Inkling LOOP has median first flip 630 and median window completion 663; trained AR has median first flip 657 and window completion 682. The Base comparison is read from the same plotted radii rather than mixed in from the separate prompt-replication grid.
+
+**Table 4.** Matched bfloat16 Inkling trained/Base results at \(R=3\), prompt 0. `g0` and `gT` are first- and last-token geometric-mean pass growth; `unique` is the number of distinct reference top-1 tokens.
 
 {{MATCH_TABLE}}
 
@@ -229,7 +289,9 @@ The Base checkpoint is a pretrained base model, not a random initialization. The
 
 ![Prompt replication of radius calibration](looped_report/figures/final_mp_radius_prompts.png)
 
-**Figure 34.** Window-divergence fraction at \(T=800\) versus radius for prompts 0–4. The AR threshold moves with prompt, and the LOOP ultrafine transition is also prompt-dependent.
+**Figure 34.** Window-divergence fraction at each run's horizon versus radius for prompts 0–4. Spark prompts use \(T=800\); the x11 Ouro-2.6B prompt-3/4 retry uses \(T=200,K=2\) and is interpreted cautiously. The AR threshold moves with prompt, and the LOOP ultrafine transition is also prompt-dependent.
+
+**Table 5.** Prompt dependence at selected temperature/radius cells. Entries are window-diverged fractions at \(T=400\); a dash means no run was available.
 
 {{PROMPT_TABLE}}
 
@@ -239,7 +301,7 @@ The Base checkpoint is a pretrained base model, not a random initialization. The
 
 **Figure 35.** Reference margin \(m_t/\theta\) and median \(dh(t)\) for selected slow regimes. The fraction of steps with \(m_t/\theta<1\) is printed in each panel. This is the direct looped-model counterpart of the margin-regulation argument in `main.tex`.
 
-The earlier manuscript found that trained models saturate when the reference margin becomes large relative to temperature. The new figures show that the same mechanism is present, but **temperature can move the system into and out of the low-margin regime**. A run can therefore be slow because it stays in a low-margin soft-feedback regime, not because the network has stopped amplifying.
+The earlier manuscript found that trained models saturate when the reference margin becomes large relative to temperature. The new figures support that mechanism in selected \(\theta=1\) slow regimes, but they also reveal its limit: at high feedback temperature, \(m_t/\theta\) is small while hidden-state amplification collapses and token divergence disappears. **Low normalized margin is therefore not sufficient for instability.** Temperature changes both the margin scale and the gain/geometry of the expected-embedding feedback; the non-monotonic temperature response requires both effects.
 
 ![Finite-scale growth](looped_report/figures/final_fsle.png)
 
@@ -249,7 +311,7 @@ The earlier manuscript found that trained models saturate when the reference mar
 
 ![Ouro LOOP recurrence across R](looped_report/figures/final_rp_ouro_loop_R.png)
 
-**Figure 37.** LOOP readout recurrence plots across loop count at an intermediate radius for Ouro-1.4B and Ouro-2.6B.
+**Figure 37.** LOOP readout recurrence plots across loop count at fixed low radius for Ouro-1.4B and Ouro-2.6B. The gallery includes stable and saturated regimes rather than selecting only an intermediate fraction.
 
 ![Ouro AR/LOOP phase portraits](looped_report/figures/final_pca_ouro_ar_loop.png)
 
@@ -257,7 +319,7 @@ The earlier manuscript found that trained models saturate when the reference mar
 
 ![Huginn LOOP recurrence across R](looped_report/figures/final_rp_huginn_loop_R.png)
 
-**Figure 39.** Huginn LOOP readout recurrence plots across loop count at an intermediate radius.
+**Figure 39.** Huginn LOOP readout recurrence plots across loop count at \(r=0.1\). The \(R=4\) and \(R=16\) divergent regimes are separated by a stable \(R=8\) regime.
 
 ![Huginn AR/LOOP phase portraits](looped_report/figures/final_pca_huginn_ar_loop.png)
 
@@ -271,6 +333,8 @@ The earlier manuscript found that trained models saturate when the reference mar
 
 **Figure 42.** Matched trained/Base phase portraits with color encoding time.
 
+**Table 6.** Descriptive recurrence and token-loop diagnostics for selected LOOP runs. These statistics are not chaos classifiers.
+
 {{RP_TABLE}}
 
 ## 11. What is established, and what is not
@@ -280,8 +344,11 @@ The earlier manuscript found that trained models saturate when the reference mar
 - AR divergence is threshold-like, but the threshold depends on horizon, prompt, precision, and recurrence depth.
 - TF and replay remain strong controls: in the original main runs they removed sustained token divergence even when hidden states separated.
 - Closed-loop feedback is a genuine instability mechanism, but it is not always fast or saturated. Temperature and \(R\) provide controllable slow regimes.
+- Instability occupies a bounded temperature window: high temperature suppresses divergence even when \(m_t/\theta<1\), so normalized margin alone is not a sufficient stability criterion.
+- Hidden-state amplification is also not sufficient for sustained token divergence: Huginn's stable \(R=8\) LOOP regime still has hidden-state gain above one.
 - FP32 can reveal dynamics hidden by the bfloat16 floor, especially in Inkling.
 - The pretrained Inkling Base checkpoint is not equivalent to a random initialization and is not uniformly more stable than the trained checkpoint.
+- Seeded random-initialization Ouro controls do not reproduce one universal random-control regime; their behavior is checkpoint-specific.
 - Prompt and seed variability are large enough that single-run intermediate fractions must be interpreted cautiously.
 
 **Not established:**
@@ -295,6 +362,14 @@ The earlier manuscript found that trained models saturate when the reference mar
 
 ## 12. Bottom line
 
-The first looped report answered “does closed-loop feedback amplify?” The expanded campaign answers the more useful question: **under what conditions is the amplification slow, partial, or absent?** The answer is a control landscape rather than a single critical radius. Recurrence depth, feedback temperature, precision, prompt, and checkpoint choice all move the system between regimes. The most important new result is that the interesting dynamics often live just below the saturated corner, and that bfloat16 or a short horizon can hide them entirely.
+The first looped report answered “does closed-loop feedback amplify?” The expanded campaign answers the more useful question: **under what conditions is the amplification slow, partial, or absent?** The answer is a control landscape rather than a single critical radius. Recurrence depth, feedback temperature, precision, prompt, and checkpoint choice all move the system between regimes. Two results especially qualify a simple instability picture: Huginn LOOP is non-monotonic in loop count, and Ouro's high-temperature suppression occurs despite low normalized logit margin. The most important new result is that the interesting dynamics often live just below the saturated corner, and that bfloat16, a short horizon, or a single prompt can hide them entirely.
 
-All numerical claims are tied to the saved run directories and analysis CSVs. The separate methods note lists the exact queues, horizons, direction counts, and output paths.
+## 13. Reproducibility and data delivery
+
+- Master analysis table: `results/looped_expanded/analysis/expanded_summary.csv`.
+- Figure suite: `results/looped_expanded/final_figures/`.
+- Exact recipes and queue conventions: `looped_expanded_methods.md`.
+- Report source: `scripts/looped/final_report_template.md` with `assemble_final_report.py`.
+- Final PDF: `looped_report/looped_report.pdf`.
+
+The root `unified.md` and `unified.pdf` are not modified by this report. Every plotted run records its model tag, mode, radius, loop count, prompt, temperature, seed, horizon, direction count, dtype, and source path in the analysis table or its companion metadata.
