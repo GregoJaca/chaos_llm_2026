@@ -1,6 +1,6 @@
 # Expanded looped-LM campaign: methods and reproduction
 
-This note accompanies `looped_report_v2.md`. It is intentionally separate from the figure-first report.
+This note accompanies `looped_report_final.md`. It is intentionally separate from the figure-first report.
 
 ## 1. Why the campaign was expanded
 
@@ -106,7 +106,7 @@ The Ouro temperature and radius × \(R\) queues are executed on the idle x11 Tes
 - **Readout distance:** median over directions of the L2 distance between each perturbed readout state and the unperturbed row at the same step.
 - **Effective radius:** actual L2 norm of the embedding difference after casting to the model embedding dtype. Runs generated after this diagnostic was added save it as `r_eff`.
 - **Response signature:** a short hash of the saved `dh_read` and `flips` arrays. Identical signatures across radii flag unresolved response plateaus; those radii are not interpreted as distinct dynamical regimes.
-- **Floor flag:** set when a LOOP run has token divergence but either \(dh(0)=0\) or an effective radius below \(10^{-14}\). Such runs are excluded from slow-regime selection when cleaner radii are available.
+- **Floor flag:** set when a run has token divergence but either \(dh(0)=0\) or an effective radius below \(10^{-14}\). Such runs are excluded from slow-regime selection when cleaner radii are available.
 - **Pass growth:** geometric mean over pass boundaries of the median per-direction ratio \(dh_{\mathrm{pass}}(p+1)/dh_{\mathrm{pass}}(p)\).
 - **Reference RQA:** cosine recurrence plot, RR = 0.03, Theiler = 1; DET and LAM are computed on the unperturbed reference trajectory.
 
@@ -119,17 +119,21 @@ python scripts/looped/expanded_analysis.py \
   --runs-root results/looped_expanded \
   --out-dir results/looped_expanded/analysis \
   --fig-dir results/looped_expanded/figures
-python scripts/looped/expanded_rp_figures.py --runs-root results/looped_expanded
-python scripts/looped/assemble_expanded_report.py
-python scripts/build_looped_pdf.py \
-  --src looped_report_v2.md \
-  --out-dir looped_report_v2 \
-  --title "Looped language models II: slow divergence and matched controls"
+python scripts/looped/final_analysis.py \
+  --runs-root results/looped_expanded \
+  --summary results/looped_expanded/analysis/expanded_summary.csv \
+  --fig-dir results/looped_expanded/final_figures
+python scripts/looped/expanded_rp_figures.py \
+  --runs-root results/looped_expanded \
+  --summary results/looped_expanded/analysis/expanded_summary.csv \
+  --fig-dir results/looped_expanded/final_figures
+python scripts/looped/assemble_final_report.py
+python scripts/looped/validate_final_report.py
 ```
 
-GPU runners: `scripts/looped/run_expanded_chain.sh`, `scripts/looped/run_stage2_chain.sh`, and `scripts/looped/run_stage3_chain.sh`. Logs on spark: `~/LLM/looped_runs/expanded_chain.log`, `~/LLM/looped_runs/stage2_chain.log`, and `~/LLM/looped_runs/stage3_chain.log`.
+GPU runners: `scripts/looped/run_expanded_chain.sh`, `scripts/looped/run_stage2_chain.sh`, and `scripts/looped/run_stage3_chain.sh`. Logs on spark: `~/LLM/looped_runs/expanded_chain.log`, `~/LLM/looped_runs/stage2_chain.log`, `~/LLM/looped_runs/stage3_chain.log`, and `~/LLM/looped_runs/stage4b_chain.log`. Companion x11 logs are under `~/LLM/looped_runs_x11/stage6.log` through `stage14.log`.
 
-## 10. Final campaign additions
+## 9. Final campaign additions
 
 The final report adds three data waves:
 
@@ -143,7 +147,7 @@ A final x11 control queue uses `--random-init --init-seed 7101` for Ouro-1.4B an
 
 A final Spark queue independently repeats selected Ouro temperature cells with \(K=16\): \(T=400\) for Ouro-2.6B and \(T=500\) for Ouro-1.4B. These `temp_confirm` runs test whether the x11 small-\(K\) regimes replicate with more perturbation directions. A final x11 seed-replication queue tests the high-temperature suppression boundary with seeds 7102 and 7103 on prompts 0 and 1. Companion x11 queues complete the Ouro-2.6B temperature grid on prompts 1 and 2, so all five prompts are available for the full temperature/radius grid. The x11 \(R=2\) queues are also completed over the full temperature/radius grid, allowing a direct \(R=2\) versus \(R=4\) comparison rather than a three-temperature slice. Ouro-1.4B and Ouro-2.6B prompts 1 and 2 are additionally run over the full \(R=2\) temperature/radius grid to separate loop-count effects from prompt effects.
 
-## 11. Relation to `writing/Chaos_in_LLM/main.tex`
+## 10. Relation to `writing/Chaos_in_LLM/main.tex`
 
 The earlier manuscript established the AR/TF/replay/closed-loop comparison in standard Transformers and Mamba. The looped-model campaign reuses the same perturbation and window-divergence definitions and adds recurrence depth \(R\), feedback temperature \(\theta\), precision, prompt, and checkpoint as independent controls.
 
@@ -155,7 +159,7 @@ The direct comparisons in the final report are:
 - **Random control:** `main.tex` used a randomly initialized Transformer. The new study uses the pretrained Inkling Base checkpoint and finds a different, checkpoint-specific contrast; it is not treated as equivalent to random initialization.
 - **Recurrence:** DET/LAM and phase portraits remain descriptive. No high-DET or periodic RP is promoted to evidence of chaos.
 
-## 12. Interpretation limits
+## 11. Interpretation limits
 
 - One fixed prompt is no longer the only evidence, but the prompt set is still small.
 - FP32 reruns remove bfloat16 roundoff as a confound but do not make architectures or training histories identical.

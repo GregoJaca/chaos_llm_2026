@@ -131,7 +131,7 @@ def main():
         shutil.copy2(FIG / src, OUT_FIG / dst)
 
     summary = [
-        r"- The AR threshold is real but not a single number: it moves with horizon, prompt, precision, and loop count. Ouro-1.4B transitions over \(r=0.1\)–\(1\), Ouro-2.6B over \(r=1\)–\(3\), and Huginn over \(r=30\)–\(100\).",
+        r"- The AR threshold is real but not a single number: it moves with horizon, prompt, and loop count, and precision can hide its location. Ouro-1.4B transitions over \(r=0.1\)–\(1\), Ouro-2.6B over \(r=1\)–\(3\), and Huginn over \(r=30\)–\(100\).",
         r"- Ouro-2.6B has a clean ultrafine partial regime at \(r=3\times10^{-10}\): 81.25% window divergence, median first flip 45, median window completion 83, with a resolved \(dh(0)\). The nearby \(r=10^{-10}\) point is floor-flagged and is not treated as a clean threshold.",
         r"- FP32 removes the bfloat16 floor in Inkling. At \(r=0.001\), trained Inkling LOOP has 46.9% window divergence with median first flip 630 and median window completion 663; AR has 50% with median first flip 657. The matched bfloat16 grid diverges even at \(r=0\), so those zero-radius runs are treated as numerical-floor artifacts.",
         r"- The pretrained Inkling Base checkpoint is not a random initialization and is not more stable in LOOP: at \(r=0.001\), Base reaches 100% window divergence with median first flip 32, while trained Inkling is still partial and slow.",
@@ -248,6 +248,11 @@ def main():
         zf.write(OUT_MD, "looped_report_final.md")
         zf.write(OUT_DIR / "looped_expanded_methods.md", "looped_expanded_methods.md")
         zf.write(OUT_DIR / "expanded_summary.csv", "expanded_summary.csv")
+        for rel in ("scripts/looped/expanded_analysis.py", "scripts/looped/final_analysis.py",
+                    "scripts/looped/expanded_rp_figures.py", "scripts/looped/assemble_final_report.py",
+                    "scripts/looped/validate_final_report.py", "scripts/looped/final_report_template.md",
+                    "scripts/build_looped_pdf.py"):
+            zf.write(REPO / rel, rel)
         for name in report_figs:
             zf.write(OUT_FIG / name, f"figures/{name}")
     print("updated", OUT_DIR / "looped_report.pdf")

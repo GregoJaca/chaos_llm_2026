@@ -443,6 +443,8 @@ def temp_figures(rows, figdir, plt):
         fig, axes = plt.subplots(1, 2, figsize=(12, 5.2))
         for ax, tag in zip(axes, tags):
             sub = [r for r in confirm if r["tag"] == tag]
+            if not sub:
+                ax.text(.5, .5, "no confirmation runs", ha="center", va="center", transform=ax.transAxes)
             for r in sub:
                 base = next((x for x in rows if x["phase"] == "temp" and x["tag"] == tag
                              and np.isclose(float(x["temp"]), float(r["temp"]))

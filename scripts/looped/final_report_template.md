@@ -161,7 +161,7 @@ The original looped runs used \(\theta=1\). The expanded Ouro and Huginn sweeps 
 
 ![Temperature and first-flip latency](looped_report/figures/final_temp_first.png)
 
-**Figure 15.** Median first-flip latency versus temperature. Ouro-2.6B at \(\theta=0.5\), \(r=0.001\) has a median first flip around step 252 in the x11 companion run; the independent Spark confirmation is shown separately.
+**Figure 15.** Median first-flip latency versus temperature. Ouro-2.6B at \(\theta=0.5\), \(r=0.001\) has median first flip 252 in the x11 \(K=2\) companion run and 111 in the independent Spark \(K=16\) confirmation; both remain slow relative to the \(\theta=1\) regime.
 
 ![Temperature and window completion](looped_report/figures/final_temp_window.png)
 
@@ -185,15 +185,15 @@ The original looped runs used \(\theta=1\). The expanded Ouro and Huginn sweeps 
 
 ![Seeded random-initialization controls](looped_report/figures/final_rand_init_compare.png)
 
-**Figure 19c.** Seeded random-initialization controls at the same selected cells. Random weights change the output distribution and internal dynamics together, so this is a control rather than a clean training ablation. The Ouro-1.4B controls diverge quickly even where trained weights produce slow or partial regimes; Ouro-2.6B is more variable. The earlier `main.tex` random-control behavior is therefore not universal across architectures.
+**Figure 19c.** Seeded random-initialization controls at the same selected cells. Random weights change the output distribution and internal dynamics together, so this is a control rather than a clean training ablation. The Ouro-1.4B controls diverge quickly even where trained weights produce slow or partial regimes; Ouro-2.6B is more variable and uses the reduced \(T=200,K=2\) retry. The earlier `main.tex` random-control behavior is therefore not universal across architectures.
 
 ![Higher-direction temperature confirmation](looped_report/figures/final_temp_confirm.png)
 
-**Figure 19d.** Independent Spark confirmation with \(K=16\), compared with the x11 companion runs at the same \(T=400\) prefix. Agreement or disagreement here separates a repeatable regime from a small-\(K\) artifact.
+**Figure 19d.** Independent Spark confirmation with \(K=16\), compared with the x11 companion runs at the same \(T=400\) prefix. The main divergence fractions replicate, including high-temperature suppression, so the broad temperature windows are not small-\(K\) artifacts.
 
 ![Temperature latency replication](looped_report/figures/final_temp_confirm_latency.png)
 
-**Figure 19e.** First-flip latency for the same confirmed cells. Only cells with finite latency in both runs are shown; missing points are not converted to zero.
+**Figure 19e.** First-flip latency for the same confirmed cells. Only cells with finite latency in both runs are shown; missing points are not converted to zero. Latency is more direction-count-sensitive than the final divergence fraction: Ouro-2.6B at \(\theta=0.5,r=0.001\) has median first flip 252 in the \(K=2\) x11 run and 111 in the \(K=16\) Spark run.
 
 ![Horizon-resolved temperature transitions](looped_report/figures/final_temp_horizon.png)
 
@@ -209,7 +209,7 @@ The original looped runs used \(\theta=1\). The expanded Ouro and Huginn sweeps 
 
 ![Prompt dependence at R=2](looped_report/figures/final_temp_R2_prompts.png)
 
-**Figure 19i.** Prompt dependence of the Ouro temperature response at \(R=2\). This separates a genuine loop-count interaction from a prompt-specific \(R=4\) transition.
+**Figure 19i.** Prompt dependence of the Ouro temperature response at \(R=2\). At Ouro-2.6B \(r=0.001\), prompts 1 and 2 diverge at temperatures where prompt 0 remains stable, so loop count changes not only the divergence fraction but which prompt is unstable.
 
 ## 6. Radius × loop count: recurrence depth as a control parameter
 
@@ -345,7 +345,7 @@ The earlier manuscript found that trained models saturate when the reference mar
 
 **Established by the expanded data:**
 
-- AR divergence is threshold-like, but the threshold depends on horizon, prompt, precision, and recurrence depth.
+- AR divergence is threshold-like, but the threshold depends on horizon, prompt, and recurrence depth; precision can obscure its location.
 - TF and replay remain strong controls: in the original main runs they removed sustained token divergence even when hidden states separated.
 - Closed-loop feedback is a genuine instability mechanism, but it is not always fast or saturated. Temperature and \(R\) provide controllable slow regimes.
 - Instability occupies a bounded temperature window in Ouro and Huginn. In Ouro, high temperature suppresses divergence even when \(m_t/\theta<1\), so normalized margin alone is not a sufficient stability criterion.
@@ -353,7 +353,7 @@ The earlier manuscript found that trained models saturate when the reference mar
 - FP32 can reveal dynamics hidden by the bfloat16 floor, especially in Inkling.
 - The pretrained Inkling Base checkpoint is not equivalent to a random initialization and is not uniformly more stable than the trained checkpoint.
 - Seeded random-initialization Ouro controls do not reproduce one universal random-control regime; their behavior is checkpoint-specific.
-- Prompt and seed variability are large enough that single-run intermediate fractions must be interpreted cautiously.
+- Prompt, seed, and direction-count variability are large enough that single-run intermediate fractions and latencies must be interpreted cautiously. Independent \(K=16\) Spark runs reproduce the broad Ouro temperature windows, but first-flip latency can shift substantially with \(K\).
 
 **Not established:**
 
@@ -375,6 +375,6 @@ The first looped report answered “does closed-loop feedback amplify?” The ex
 - Exact recipes and queue conventions: `looped_expanded_methods.md`.
 - Report source: `scripts/looped/final_report_template.md` with `assemble_final_report.py`.
 - Final PDF: `looped_report/looped_report.pdf`.
-- Compact analysis bundle: `looped_report/looped_expanded_analysis_bundle.zip` (summary CSV, final figures, methods, and report source; raw NPZ runs remain under `results/looped_expanded/`).
+- Compact analysis bundle: `looped_report/looped_expanded_analysis_bundle.zip` (summary CSV, final figures, methods, report source, and analysis/build scripts; raw NPZ runs remain under `results/looped_expanded/`).
 
 The root `unified.md` and `unified.pdf` are not modified by this report. Every plotted run records its model tag, mode, radius, loop count, prompt, temperature, seed, horizon, direction count, dtype, and source path in the analysis table or its companion metadata.
