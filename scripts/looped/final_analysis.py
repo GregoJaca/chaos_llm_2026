@@ -828,7 +828,7 @@ def inkling_fp32_figures(rows, figdir, plt):
                     axes[1, j].plot([x for x, _ in first], [y for _, y in first], marker="o", ms=4,
                                     lw=1.4, color=color, label=PRETTY[tag])
             axes[0, j].set_ylim(-.03, 1.03); axes[0, j].set_ylabel("window-diverged fraction")
-            axes[1, j].set_yscale("symlog", linthresh=10); axes[1, j].set_ylabel("median first flip")
+            axes[1, j].set_yscale("log"); axes[1, j].set_ylabel("median first flip")
             axes[0, j].set_title(mode.upper())
             for ax in axes[:, j]:
                 ax.set_xticks([7101, 7102, 7103]); ax.set_xlabel("perturbation seed")

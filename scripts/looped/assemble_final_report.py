@@ -62,7 +62,7 @@ def get(rows, phase, tag, mode, r=None, R=None, pi=None, temp=None, seed=None):
     for x in rows:
         if x["phase"] != phase or x["tag"] != tag or x["mode"] != mode:
             continue
-        if r is not None and not np.isclose(float(x["r"]), float(r)):
+        if r is not None and float(x["r"]) != float(r):
             continue
         if R is not None and int(x["R"]) != int(R):
             continue
@@ -137,9 +137,9 @@ def main():
         r"- The AR threshold is real but not a single number: it moves with horizon, prompt, and loop count, and precision can hide its location. Ouro-1.4B transitions over \(r=0.1\)–\(1\), Ouro-2.6B over \(r=1\)–\(3\), and Huginn over \(r=30\)–\(100\).",
         r"- Ouro-2.6B has a clean ultrafine partial regime at \(r=3\times10^{-10}\): 81.25% window divergence, median first flip 45, median window completion 83, with a resolved \(dh(0)\). The nearby \(r=10^{-10}\) point is floor-flagged and is not treated as a clean threshold.",
         r"- FP32 removes the bfloat16 floor in Inkling. At \(r=0.001\), trained Inkling LOOP has 46.9% window divergence with median first flip 630 and median window completion 663; AR has 50% with median first flip 657. Seeds 7102 and 7103 replicate the slow partial regime and its latency. The matched bfloat16 grid diverges even at \(r=0\), so those zero-radius runs are treated as numerical-floor artifacts.",
-        r"- The pretrained Inkling Base checkpoint is not a random initialization and is not more stable in LOOP: at \(r=0.001\), Base reaches 100% window divergence with median first flip 32, while trained Inkling is still partial and slow.",
+        r"- The pretrained Inkling Base checkpoint is not a random initialization and is not more stable in LOOP: at \(r=0.001\), Base reaches 100% window divergence with median first flip 32, while trained Inkling is still partial and slow. Seeds 7102 and 7103 replicate this contrast; Base AR remains stable.",
         r"- Temperature is a second stability axis. Ouro and Huginn occupy a bounded instability window rather than diverging monotonically with temperature; high temperature suppresses divergence again. The transition depends strongly on prompt, seed, and direction count: at Ouro-2.6B \(r=0.001\), \(\theta=0.25\) diverges on prompts 0, 3, and 4 but not on prompts 1 and 2.",
-        r"- Seeded random-initialization Ouro-1.4B controls diverge quickly at the selected slow cells and remain divergent at \(\theta=2\), where trained weights suppress divergence. High-temperature stabilization is therefore training-dependent rather than a generic property of expected-embedding feedback; Ouro-2.6B controls are more variable.",
+        r"- Seeded random-initialization controls are strongly checkpoint-specific. Ouro-1.4B random weights diverge quickly even at \(\theta=2\), where trained weights suppress divergence, whereas Ouro-2.6B random LOOP controls remain stable at the selected cells. High-temperature stabilization is training-dependent rather than a generic property of expected-embedding feedback.",
         r"- Loop count \(R\) is a genuine control parameter, but not a monotonic dial: Ouro-1.4B AR is non-monotonic in \(R\), and Huginn LOOP at \(r=0.1\) is stable at \(R=2\), fully divergent at \(R=4\), stable again at \(R=8\), and divergent at \(R=16\).",
         r"- The results extend `main.tex`: the AR threshold remains useful, but margin regulation is conditional rather than sufficient—high temperature gives low normalized margin with collapsing feedback gain. Looped models also add slow regimes, precision-hidden dynamics, and a trained/Base contrast that differs from the earlier random-control behavior.",
     ]

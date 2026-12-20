@@ -213,7 +213,7 @@ The original looped runs used \(\theta=1\). The expanded Ouro and Huginn sweeps 
 
 ![Random-weight seed replication](looped_report/figures/final_rand_init_seed.png)
 
-**Figure 19j.** Random-weight seed replication at selected cells, LOOP mode. Trained weights are shown alongside three independent random initializations. The Ouro-2.6B random controls use the reduced \(T=200,K=2\) setting, so this figure tests robustness of the qualitative control rather than precise latency. In Ouro-1.4B, random initializations remain highly divergent at \(\theta=2\) even though trained weights suppress divergence there: high-temperature stabilization is training-dependent.
+**Figure 19j.** Random-weight seed replication at selected cells, LOOP mode. Trained weights are shown alongside three independent random initializations. The Ouro-2.6B random controls use the reduced \(T=200,K=2\) setting, so this figure tests robustness of the qualitative control rather than precise latency. Ouro-1.4B random initializations remain highly divergent at \(\theta=2\) even though trained weights suppress divergence there, while Ouro-2.6B random LOOP controls remain stable at the selected cells. Random-control behavior is therefore strongly checkpoint-specific.
 
 ## 6. Radius × loop count: recurrence depth as a control parameter
 
@@ -291,7 +291,7 @@ The Base checkpoint is a pretrained base model, not a random initialization. The
 
 ![Inkling FP32 seed replication](looped_report/figures/final_inkling_seed_replication.png)
 
-**Figure 33b.** Seed replication at the resolved Inkling FP32 \(r=0.001\) regime. This tests whether the trained checkpoint's slow partial divergence and the Base checkpoint's fast LOOP divergence replicate across independent perturbation directions.
+**Figure 33b.** Seed replication at the resolved Inkling FP32 \(r=0.001\) regime. The trained checkpoint's slow partial AR/LOOP divergence and latency replicate almost exactly across seeds 7101–7103. Base LOOP remains saturated with median first flip 32, while Base AR remains stable.
 
 **Table 4.** Matched bfloat16 Inkling trained/Base results at \(R=3\), prompt 0. `g0` and `gT` are first- and last-token geometric-mean pass growth; `unique` is the number of distinct reference top-1 tokens. The \(r=0\) rows are numerical-floor controls, not finite-radius thresholds.
 
@@ -360,7 +360,7 @@ The earlier manuscript found that trained models saturate when the reference mar
 - Hidden-state amplification is also not sufficient for sustained token divergence: Huginn's stable \(R=8\) LOOP regime still has hidden-state gain above one.
 - FP32 can reveal dynamics hidden by the bfloat16 floor, especially in Inkling.
 - The pretrained Inkling Base checkpoint is not equivalent to a random initialization and is not uniformly more stable than the trained checkpoint.
-- Seeded random-initialization controls do not reproduce one universal random-control regime. Ouro-1.4B random weights remain divergent at \(\theta=2\), so the trained model's high-temperature suppression is training-dependent.
+- Seeded random-initialization controls do not reproduce one universal random-control regime. Ouro-1.4B random weights remain divergent at \(\theta=2\), while Ouro-2.6B random LOOP controls remain stable at the selected cells; the behavior is strongly checkpoint-specific.
 - Prompt, seed, and direction-count variability are large enough that single-run intermediate fractions and latencies must be interpreted cautiously. Independent \(K=16\) Spark runs reproduce the broad Ouro temperature windows, but first-flip latency can shift substantially with \(K\).
 
 **Not established:**
