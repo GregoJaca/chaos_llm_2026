@@ -105,7 +105,6 @@ def main():
         "final_inkling_fp32_horizon.png", "final_inkling_fp32_latency.png", "final_mp_radius_prompts.png",
         "final_margin_regulation.png", "final_fsle.png",
     ]
-    missing = [x for x in required if not (FIG / x).exists()]
     if any(r["phase"] == "temp_confirm" for r in rows):
         required += ["final_temp_confirm.png", "final_temp_confirm_latency.png"]
     if any(r["phase"] == "temp" and r["tag"] == "huginn_fp32" for r in rows):
@@ -142,7 +141,7 @@ def main():
     ]
 
     old_new = md([
-        ("AR divergence", "Threshold crossing at low-margin tokens; TF/replay remove sustained divergence", "Confirmed, but threshold depends on horizon, prompt, precision, and R"),
+        ("AR divergence", "Threshold crossing at low-margin tokens; TF/replay remove sustained divergence", "Confirmed, but threshold depends on horizon, prompt, and R; precision can obscure it"),
         ("Closed loop", "Amplifies, then saturates in trained models", "Can be fast, delayed, partial, or suppressed by temperature and R"),
         ("Random control", "randQwen stays low-margin and amplifies slowly", "Pretrained Inkling Base is faster than trained Inkling in LOOP; not equivalent to random init"),
         ("Precision", "Roundoff floor discussed", "FP32 reveals slow Inkling regimes hidden by bfloat16"),
