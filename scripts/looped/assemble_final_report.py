@@ -111,6 +111,8 @@ def main():
         required += ["final_huginn_temp.png"]
     if any(r["phase"] == "temp_R2_mp" for r in rows):
         required += ["final_temp_R2_prompts.png"]
+    if any(r["phase"] == "seed_rep" for r in rows):
+        required += ["final_inkling_seed_replication.png"]
     missing = [x for x in required if not (FIG / x).exists()]
     if missing:
         raise FileNotFoundError(f"Missing final figures: {missing}")

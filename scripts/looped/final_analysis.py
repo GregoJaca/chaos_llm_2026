@@ -768,6 +768,40 @@ def inkling_fp32_figures(rows, figdir, plt):
     fig.suptitle("Inkling FP32 trained versus Base — latency", y=.995)
     ea.save(fig, figdir / "final_inkling_fp32_latency.png")
 
+    # Seed replication at the resolved r=.001 FP32 regime.
+    reps = [r for r in rows if r["phase"] == "seed_rep"]
+    if reps:
+        fig, axes = plt.subplots(2, 2, figsize=(12, 7.6))
+        for j, mode in enumerate(("ar", "loop")):
+            for tag, color in (("inkling_fp32", "#1f77b4"), ("inkling_base_fp32", "#d62728")):
+                vals, first = [], []
+                for seed in (7101, 7102, 7103):
+                    if seed == 7101:
+                        x = next((r for r in rr if r["tag"] == tag and r["mode"] == mode
+                                  and float(r["r"]) == .001 and int(r["seed"]) == seed), None)
+                    else:
+                        x = next((r for r in reps if r["tag"] == tag and r["mode"] == mode
+                                  and int(r["seed"]) == seed), None)
+                    if x is None:
+                        continue
+                    vals.append((seed, float(x["win_T800"])))
+                    if np.isfinite(float(x["med_first"])):
+                        first.append((seed, float(x["med_first"])))
+                if vals:
+                    axes[0, j].plot([x for x, _ in vals], [y for _, y in vals], marker="o", ms=4,
+                                    lw=1.4, color=color, label=PRETTY[tag])
+                if first:
+                    axes[1, j].plot([x for x, _ in first], [y for _, y in first], marker="o", ms=4,
+                                    lw=1.4, color=color, label=PRETTY[tag])
+            axes[0, j].set_ylim(-.03, 1.03); axes[0, j].set_ylabel("window-diverged fraction")
+            axes[1, j].set_yscale("symlog", linthresh=10); axes[1, j].set_ylabel("median first flip")
+            axes[0, j].set_title(mode.upper())
+            for ax in axes[:, j]:
+                ax.set_xticks([7101, 7102, 7103]); ax.set_xlabel("perturbation seed")
+                ax.legend(frameon=False, fontsize=7)
+        fig.suptitle("Inkling FP32 seed replication at r=.001", y=.995)
+        ea.save(fig, figdir / "final_inkling_seed_replication.png")
+
 
 def mp_radius_figures(rows, figdir, plt):
     rr = [r for r in rows if r["phase"] in ("fine", "mp", "mp_radius")]

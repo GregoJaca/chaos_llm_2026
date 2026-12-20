@@ -285,6 +285,10 @@ The Base checkpoint is a pretrained base model, not a random initialization. The
 
 **Figure 33.** FP32 trained/Base latency over the fine/ultrafine grids. At \(r=0.001\), trained Inkling LOOP has median first flip 630 and median window completion 663; trained AR has median first flip 657 and window completion 682. Base LOOP at the same radius has median first flip 32 and window completion 68.
 
+![Inkling FP32 seed replication](looped_report/figures/final_inkling_seed_replication.png)
+
+**Figure 33b.** Seed replication at the resolved Inkling FP32 \(r=0.001\) regime. This tests whether the trained checkpoint's slow partial divergence and the Base checkpoint's fast LOOP divergence replicate across independent perturbation directions.
+
 **Table 4.** Matched bfloat16 Inkling trained/Base results at \(R=3\), prompt 0. `g0` and `gT` are first- and last-token geometric-mean pass growth; `unique` is the number of distinct reference top-1 tokens. The \(r=0\) rows are numerical-floor controls, not finite-radius thresholds.
 
 {{MATCH_TABLE}}

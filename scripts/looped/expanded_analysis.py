@@ -193,6 +193,7 @@ def discover(root):
         ("temp_mp2", "*/p0/temp_mp2/T*/r*/p*/*/softloop.npz"),
         ("temp_seed", "*/p0/temp_seed/T*/r*/p*/s*/*/softloop.npz"),
         ("rand_init", "*/p0/rand_init/T*/r*/p*/*/softloop.npz"),
+        ("seed_rep", "*/p0/seed_rep/r*/s*/*/softloop.npz"),
         ("rR_extra", "*/p0/rR_extra/R*/r*/*/softloop.npz"),
         ("rR_extra2", "*/p0/rR_extra2/R*/r*/*/softloop.npz"),
         ("temp_R2", "*/p0/temp_R2/T*/r*/*/softloop.npz"),
@@ -220,6 +221,8 @@ def discover(root):
                 r = float(parts[4][1:]); R = None; pi = int(parts[5][1:])
             elif phase == "temp_seed":
                 r = float(parts[4][1:]); R = None; pi = int(parts[5][1:])
+            elif phase == "seed_rep":
+                r = float(parts[3][1:]); R = None; pi = 0
             else:
                 r = float(parts[4][1:]); R = int(parts[3][1:]); pi = 0
             meta = json.load(open(os.path.join(os.path.dirname(path), "meta.json")))
@@ -750,7 +753,7 @@ def main():
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True); os.makedirs(args.fig_dir, exist_ok=True)
     runs = discover(args.runs_root)
-    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "ultrafine", "match", "rR", "rR_extra", "rR_extra2", "mp", "mp_radius", "temp", "temp_confirm", "temp_R2", "temp_R2_mp", "temp_mp", "temp_mp2", "temp_seed", "rand_init"]})
+    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "ultrafine", "match", "rR", "rR_extra", "rR_extra2", "mp", "mp_radius", "temp", "temp_confirm", "temp_R2", "temp_R2_mp", "temp_mp", "temp_mp2", "temp_seed", "rand_init", "seed_rep"]})
     rows = []
     for i, r in enumerate(runs):
         try:
