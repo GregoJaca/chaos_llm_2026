@@ -175,11 +175,14 @@ def discover(root):
         ("match", "*/p0/match/r*/R*/p*/*/softloop.npz"),
         ("rR", "*/p0/rR/r*/R*/*/softloop.npz"),
         ("mp", "*/p0/mp/r*/p*/*/softloop.npz"),
+        ("mp_radius", "*/p0/mp_radius/r*/p*/*/softloop.npz"),
         ("temp", "*/p0/temp_sweep/T*/r*/loop/softloop.npz"),
         ("temp_mp", "*/p0/temp_mp/T*/r*/p*/*/softloop.npz"),
         ("temp_mp2", "*/p0/temp_mp2/T*/r*/p*/*/softloop.npz"),
         ("temp_seed", "*/p0/temp_seed/T*/r*/p*/s*/*/softloop.npz"),
         ("rR_extra", "*/p0/rR_extra/R*/r*/*/softloop.npz"),
+        ("rR_extra2", "*/p0/rR_extra2/R*/r*/*/softloop.npz"),
+        ("temp_R2", "*/p0/temp_R2/T*/r*/*/softloop.npz"),
     ]
     for phase, pat in patterns:
         for path in sorted(glob.glob(os.path.join(root, pat))):
@@ -193,9 +196,9 @@ def discover(root):
                 r = float(parts[3][1:]); R = int(parts[4][1:]); pi = int(parts[5][1:])
             elif phase == "rR":
                 r = float(parts[3][1:]); R = int(parts[4][1:]); pi = 0
-            elif phase == "mp":
+            elif phase in ("mp", "mp_radius"):
                 r = float(parts[3][1:]); R = None; pi = int(parts[4][1:])
-            elif phase == "temp":
+            elif phase in ("temp", "temp_R2"):
                 r = float(parts[4][1:]); R = None; pi = 0
             elif phase in ("temp_mp", "temp_mp2"):
                 r = float(parts[4][1:]); R = None; pi = int(parts[5][1:])
@@ -731,7 +734,7 @@ def main():
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True); os.makedirs(args.fig_dir, exist_ok=True)
     runs = discover(args.runs_root)
-    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "ultrafine", "match", "rR", "rR_extra", "mp", "temp", "temp_mp", "temp_mp2", "temp_seed"]})
+    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "ultrafine", "match", "rR", "rR_extra", "rR_extra2", "mp", "mp_radius", "temp", "temp_R2", "temp_mp", "temp_mp2", "temp_seed"]})
     rows = []
     for i, r in enumerate(runs):
         try:
