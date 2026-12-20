@@ -107,6 +107,38 @@ def main():
         fig.suptitle("Reference readout phase portraits — AR versus LOOP", y=.995)
         save(fig, os.path.join(args.fig_dir, "exp_pca_ouro_ar_loop.png"), plt)
 
+    # Huginn LOOP R-gallery at the most intermediate R=4 radius.
+    tag = "huginn_fp32"
+    cand = [r for r in rows if r["phase"] == "rR" and r["tag"] == tag and r["mode"] == "loop" and r["R"] == "4"]
+    if cand:
+        r = float(min(cand, key=lambda x: abs(float(x["win_frac"]) - .5))["r"])
+        Rs = [2, 4, 8, 16]
+        fig, axes = plt.subplots(1, 4, figsize=(13, 3.8))
+        for ax, R in zip(axes, Rs):
+            p = os.path.join(args.runs_root, tag, "p0", "rR", f"r{r:g}", f"R{R}", "loop", "softloop.npz")
+            if not os.path.exists(p):
+                ax.text(.5, .5, "no data", ha="center", transform=ax.transAxes); continue
+            ax.imshow(rp(load(p)), cmap="binary", interpolation="nearest")
+            ax.set_title(f"R={R}"); ax.set_xticks([]); ax.set_yticks([])
+        fig.suptitle(f"Huginn LOOP readout recurrence across loop count (r={r:g})", y=.995)
+        save(fig, os.path.join(args.fig_dir, "exp_rp_huginn_loop_R.png"), plt)
+
+        fig, axes = plt.subplots(1, 4, figsize=(13, 3.8))
+        for ax, R in zip(axes, Rs):
+            for mode, color in (("ar", "#1f77b4"), ("loop", "#2ca02c")):
+                p = os.path.join(args.runs_root, tag, "p0", "rR", f"r{r:g}", f"R{R}", mode, "softloop.npz")
+                if not os.path.exists(p):
+                    continue
+                z = pca2(load(p))
+                ax.plot(z[:, 0], z[:, 1], color=color, lw=.8, alpha=.8, label=mode.upper())
+                ax.scatter(z[0, 0], z[0, 1], color=color, s=18)
+                ax.scatter(z[-1, 0], z[-1, 1], color=color, s=22, marker="x")
+            ax.set_title(f"R={R}"); ax.set_xlabel("PC1"); ax.set_ylabel("PC2")
+            if R == Rs[0]:
+                ax.legend(frameon=False, fontsize=7)
+        fig.suptitle(f"Huginn reference phase portraits — AR versus LOOP (r={r:g})", y=.995)
+        save(fig, os.path.join(args.fig_dir, "exp_pca_huginn_ar_loop.png"), plt)
+
     # Inkling trained/Base at r=0,30,100, R=3, prompt 0, LOOP.
     match_tags = ["inkling_bf16", "inkling_base_bf16"]
     radii = [0.0, 30.0, 100.0]

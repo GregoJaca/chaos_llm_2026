@@ -129,7 +129,29 @@ python scripts/build_looped_pdf.py \
 
 GPU runners: `scripts/looped/run_expanded_chain.sh`, `scripts/looped/run_stage2_chain.sh`, and `scripts/looped/run_stage3_chain.sh`. Logs on spark: `~/LLM/looped_runs/expanded_chain.log`, `~/LLM/looped_runs/stage2_chain.log`, and `~/LLM/looped_runs/stage3_chain.log`.
 
-## 9. Interpretation limits
+## 10. Final campaign additions
+
+The final report adds three data waves:
+
+1. **Spark expanded chain:** fine/ultrafine FP32 sweeps for all six checkpoints, plus matched bfloat16 Inkling trained/Base grids.
+2. **Spark stage 2:** radius × \(R\) grids for Ouro-2.6B and Huginn, plus prompt replication at low radii for all checkpoints.
+3. **x11 companion queues:** Ouro temperature sweeps over prompts 0–4, seed replication at selected slow cells, extra \(R=3,5,6,7\) grids, temperature × \(R=2\) interaction, and prompt replication of the radius threshold.
+
+The x11 queues use smaller direction counts and horizons because of the T4's 16 GB memory. Ouro-1.4B temperature runs use at most \(T=500\), \(K=8\); Ouro-2.6B companion runs use at most \(T=400\), \(K=4\), with the most memory-intensive grids reduced further. Failed x11 jobs are not silently treated as zero-divergence runs; they are absent from the analysis CSV.
+
+## 11. Relation to `writing/Chaos_in_LLM/main.tex`
+
+The earlier manuscript established the AR/TF/replay/closed-loop comparison in standard Transformers and Mamba. The looped-model campaign reuses the same perturbation and window-divergence definitions and adds recurrence depth \(R\), feedback temperature \(\theta\), precision, prompt, and checkpoint as independent controls.
+
+The direct comparisons in the final report are:
+
+- **AR threshold crossing:** `main.tex` linked greedy divergence to low-margin tokens. The looped models show the same threshold-like behavior, but the threshold moves with horizon, prompt, precision, and \(R\).
+- **Closed-loop saturation:** `main.tex` found saturation in high-margin regimes. The new margin-regulation figure tests the same mechanism in selected slow looped-model runs.
+- **Finite-scale growth:** the final report uses \(\log S/t_S\) with the same definition as `main.tex`, but only as a finite-horizon diagnostic.
+- **Random control:** `main.tex` used a randomly initialized Transformer. The new study uses the pretrained Inkling Base checkpoint and finds a different, checkpoint-specific contrast; it is not treated as equivalent to random initialization.
+- **Recurrence:** DET/LAM and phase portraits remain descriptive. No high-DET or periodic RP is promoted to evidence of chaos.
+
+## 12. Interpretation limits
 
 - One fixed prompt is no longer the only evidence, but the prompt set is still small.
 - FP32 reruns remove bfloat16 roundoff as a confound but do not make architectures or training histories identical.

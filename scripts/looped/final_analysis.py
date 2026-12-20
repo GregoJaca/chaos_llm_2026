@@ -103,6 +103,9 @@ def fine_figures(rows, root, figdir, plt):
                 vals = [med([r[key] for r in rr if float(r["r"]) == x]) for x in radii]
                 q1 = [med([r["first_q25"] if key == "med_first" else r["window_q25"] for r in rr if float(r["r"]) == x]) for x in radii]
                 q3 = [med([r["first_q75"] if key == "med_first" else r["window_q75"] for r in rr if float(r["r"]) == x]) for x in radii]
+                if not np.isfinite(vals).any():
+                    ax.text(.5, .5, "no token flips", ha="center", transform=ax.transAxes)
+                    continue
                 ax.plot(radii, vals, marker="o", ms=3.5, lw=1.5, color=color, label=label)
                 ax.fill_between(radii, q1, q3, color=color, alpha=.12)
             ax.set_xscale("log"); ax.set_yscale("symlog", linthresh=10)
@@ -262,6 +265,24 @@ def temp_figures(rows, figdir, plt):
                 ax.set_yscale("symlog", linthresh=10)
         fig.suptitle(f"Ouro feedback-temperature sweep — {ylabel}", y=.995)
         ea.save(fig, figdir / f"final_{name}.png")
+
+    # Temperature x loop-count interaction (R=2 companion versus main R=4).
+    rr = [r for r in rows if r["phase"] in ("temp", "temp_R2")]
+    if any(r["phase"] == "temp_R2" for r in rr):
+        fig, axes = plt.subplots(2, 2, figsize=(12, 7.6))
+        for i, tag in enumerate(tags):
+            for j, R in enumerate((2, 4)):
+                ax = axes[i, j]
+                sub = [r for r in rr if r["tag"] == tag and int(r["R"]) == R]
+                temps = sorted(set(float(r["temp"]) for r in sub)); radii = sorted(set(float(r["r"]) for r in sub))
+                for r in radii:
+                    vals = [med([x["win_T400"] for x in sub if x["temp"] == t and x["r"] == r]) for t in temps]
+                    ax.plot(temps, vals, marker="o", ms=3.5, lw=1.4, label=f"r={r:g}")
+                ax.set_xscale("log"); ax.set_ylim(-.03, 1.03)
+                ax.set_xlabel("feedback temperature theta"); ax.set_ylabel("window-diverged fraction")
+                ax.set_title(f"{PRETTY[tag]} — R={R}"); ax.legend(frameon=False, fontsize=7, ncol=3)
+        fig.suptitle("Temperature response depends on loop count", y=.995)
+        ea.save(fig, figdir / "final_temp_R_interaction.png")
 
     # Prompt heatmaps, prompts 0..4, seed 7101 only.
     heat = [r for r in rows if r["phase"] in ("temp", "temp_mp", "temp_mp2") and int(r["seed"]) == 7101]
