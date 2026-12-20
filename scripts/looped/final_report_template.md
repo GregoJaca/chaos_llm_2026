@@ -211,6 +211,10 @@ The original looped runs used \(\theta=1\). The expanded Ouro and Huginn sweeps 
 
 **Figure 19i.** Prompt dependence of the Ouro temperature response at \(R=2\). At Ouro-2.6B \(r=0.001\), prompts 1 and 2 diverge at temperatures where prompt 0 remains stable, so loop count changes not only the divergence fraction but which prompt is unstable.
 
+![Random-weight seed replication](looped_report/figures/final_rand_init_seed.png)
+
+**Figure 19j.** Random-weight seed replication at selected cells, LOOP mode. Trained weights are shown alongside three independent random initializations. The Ouro-2.6B random controls use the reduced \(T=200,K=2\) setting, so this figure tests robustness of the qualitative control rather than precise latency.
+
 ## 6. Radius × loop count: recurrence depth as a control parameter
 
 ![Radius × R phase maps](looped_report/figures/final_rR_phase_maps.png)

@@ -437,6 +437,40 @@ def temp_figures(rows, figdir, plt):
             ax.set_title(PRETTY[tag]); ax.legend(frameon=False)
         fig.suptitle("Seeded random-initialization controls at selected slow-regime cells", y=.995)
         ea.save(fig, figdir / "final_rand_init_compare.png")
+
+    # Random-weight seed replication at the same selected cells (LOOP only).
+    rseed = [r for r in rows if r["phase"] == "rand_init_seed" and r["mode"] == "loop"]
+    if rseed:
+        fig, axes = plt.subplots(1, 2, figsize=(14, 5.2))
+        for ax, tag in zip(axes, tags):
+            cells = sorted(set((float(r["temp"]), float(r["r"]), int(r["prompt_idx"])) for r in rseed if r["tag"] == tag))
+            xpos = np.arange(len(cells)); width = .2
+            for j, (label, color) in enumerate((("trained", "#4d4d4d"), ("random 7101", "#1f77b4"),
+                                                ("random 7102", "#d62728"), ("random 7103", "#2ca02c"))):
+                vals = []
+                for temp, r, pi in cells:
+                    if label == "trained":
+                        base = []
+                        for ph in ("temp", "temp_mp", "temp_mp2"):
+                            base += [x for x in rows if x["phase"] == ph and x["tag"] == tag and x["mode"] == "loop"
+                                     and int(x["seed"]) == 7101 and int(x["prompt_idx"]) == pi
+                                     and np.isclose(float(x["temp"]), temp) and np.isclose(float(x["r"]), r)]
+                        vals.append(med([x["win_T400"] for x in base]) if base else np.nan)
+                    else:
+                        seed = int(label.split()[-1])
+                        ph = "rand_init" if seed == 7101 else "rand_init_seed"
+                        base = [x for x in rows if x["phase"] == ph and x["tag"] == tag and x["mode"] == "loop"
+                                and int(x["seed"]) == seed and int(x["prompt_idx"]) == pi
+                                and np.isclose(float(x["temp"]), temp) and np.isclose(float(x["r"]), r)]
+                        vals.append(med([x["win_T400"] for x in base]) if base else np.nan)
+                ax.bar(xpos + (j - 1.5) * width, vals, width=width, color=color, label=label)
+            ax.set_xticks(xpos)
+            ax.set_xticklabels([f"θ={t:g}\nr={r:g}\np{pi}" for t, r, pi in cells], fontsize=7)
+            ax.set_ylim(0, 1.05); ax.set_ylabel("LOOP window-diverged fraction")
+            ax.set_title(PRETTY[tag]); ax.legend(frameon=False, fontsize=7, ncol=2)
+        fig.suptitle("Random-weight seed replication at selected cells", y=.995)
+        ea.save(fig, figdir / "final_rand_init_seed.png")
+
     # Independent higher-direction Spark confirmation of selected temperature cells.
     confirm = [r for r in rows if r["phase"] == "temp_confirm"]
     if confirm:
