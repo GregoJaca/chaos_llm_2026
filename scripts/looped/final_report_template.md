@@ -209,7 +209,7 @@ The original looped runs used \(\theta=1\). The expanded Ouro and Huginn sweeps 
 
 ![Prompt dependence at R=2](looped_report/figures/final_temp_R2_prompts.png)
 
-**Figure 19i.** Prompt dependence of the Ouro temperature response at \(R=2\). At Ouro-2.6B \(r=0.001\), prompts 1 and 2 diverge at temperatures where prompt 0 remains stable, so loop count changes not only the divergence fraction but which prompt is unstable.
+**Figure 19i.** Prompt dependence of the Ouro temperature response at \(R=2\). At Ouro-1.4B \(r=0.01\), prompt 1 is saturated over \(\theta=0.1\)–\(0.5\) while prompt 0 diverges only at \(\theta=1\). At Ouro-2.6B \(r=0.001\), prompts 1 and 2 diverge at temperatures where prompt 0 remains stable. Loop count therefore changes not only the divergence fraction but which prompt is unstable.
 
 ![Random-weight seed replication](looped_report/figures/final_rand_init_seed.png)
 
