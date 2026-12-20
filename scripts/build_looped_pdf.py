@@ -150,9 +150,9 @@ renderMathInElement(document.body, {{
         os.remove(tmp_pdf)
     file_url = "file:///" + html_out.replace("\\", "/")
     cmd = [exe, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
-           "--allow-file-access-from-files", "--virtual-time-budget=30000",
+           "--allow-file-access-from-files", "--virtual-time-budget=60000",
            f"--print-to-pdf={tmp_pdf}", file_url]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
     if os.path.exists(tmp_pdf) and os.path.getsize(tmp_pdf) > 20000:
         if os.path.exists(pdf_out):
             os.remove(pdf_out)

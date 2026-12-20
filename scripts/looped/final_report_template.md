@@ -173,15 +173,15 @@ The original looped runs used \(\theta=1\). The expanded Ouro sweeps vary \(\the
 
 ![Prompt dependence of temperature regimes](looped_report/figures/final_temp_prompt_heatmap.png)
 
-**Figure 18.** Window-divergence heatmaps over prompts 0–4 and temperature at fixed radius. The same temperature can be stable, partially divergent, or saturated depending on the prompt.
+**Figure 18.** Window-divergence heatmaps over prompts 0–4 and temperature at fixed radius. The same temperature can be stable, partially divergent, or saturated depending on the prompt. For example, at Ouro-2.6B \(r=0.001\), \(\theta=0.25\) diverges on prompts 0, 3, and 4 but not on prompts 1 and 2; \(\theta=0.05\) diverges only on prompt 3. High-temperature suppression at \(\theta=2,4\) is consistent across prompts.
 
 ![Seed-to-seed variability](looped_report/figures/final_temp_seed_scatter.png)
 
-**Figure 19.** Seed-7101 result versus seeds 7102 and 7103 at selected slow-regime cells. Departures from the diagonal quantify variability that a single seed hides.
+**Figure 19.** Seed-7101 result versus seeds 7102 and 7103 at selected slow-regime and suppression-boundary cells. Departures from the diagonal quantify variability that a single seed hides. The high-temperature \(\theta=2\) suppression replicates across the tested seeds and prompts, while intermediate boundary cells remain variable.
 
 ![Temperature and loop-count interaction](looped_report/figures/final_temp_R_interaction.png)
 
-**Figure 19b.** Temperature response at \(R=2\) versus the main \(R=4\) setting. Loop depth and temperature are not independent stability controls.
+**Figure 19b.** Temperature response at \(R=2\) versus the main \(R=4\) setting. Loop depth and temperature are not independent stability controls: Ouro-2.6B at \(r=0.01\) is only partially divergent at \(R=2,\theta=0.5\) but saturated at \(R=4\), while Ouro-1.4B at \(r=0.001\) has an intermediate-temperature partial regime at \(R=2\) that is absent at \(R=4\).
 
 ![Seeded random-initialization controls](looped_report/figures/final_rand_init_compare.png)
 
@@ -205,7 +205,11 @@ The original looped runs used \(\theta=1\). The expanded Ouro sweeps vary \(\the
 
 ![Huginn temperature control](looped_report/figures/final_huginn_temp.png)
 
-**Figure 19h.** The same temperature control in Huginn-0125. Agreement with Ouro would support a general bounded instability window; disagreement would show that the temperature response is architecture-specific.
+**Figure 19h.** The same temperature control in Huginn-0125. Huginn reproduces the bounded instability window: low temperature is stable, intermediate temperature saturates token divergence, and \(\theta=2\) suppresses divergence at all three radii. The high-temperature suppression therefore generalizes beyond Ouro, although the transition location and latency are architecture-specific.
+
+![Prompt dependence at R=2](looped_report/figures/final_temp_R2_prompts.png)
+
+**Figure 19i.** Prompt dependence of the Ouro-2.6B temperature response at \(R=2\). This separates a genuine loop-count interaction from a prompt-specific \(R=4\) transition.
 
 ## 6. Radius × loop count: recurrence depth as a control parameter
 
@@ -344,7 +348,7 @@ The earlier manuscript found that trained models saturate when the reference mar
 - AR divergence is threshold-like, but the threshold depends on horizon, prompt, precision, and recurrence depth.
 - TF and replay remain strong controls: in the original main runs they removed sustained token divergence even when hidden states separated.
 - Closed-loop feedback is a genuine instability mechanism, but it is not always fast or saturated. Temperature and \(R\) provide controllable slow regimes.
-- Instability occupies a bounded temperature window: high temperature suppresses divergence even when \(m_t/\theta<1\), so normalized margin alone is not a sufficient stability criterion.
+- Instability occupies a bounded temperature window in Ouro and Huginn: high temperature suppresses divergence even when \(m_t/\theta<1\), so normalized margin alone is not a sufficient stability criterion.
 - Hidden-state amplification is also not sufficient for sustained token divergence: Huginn's stable \(R=8\) LOOP regime still has hidden-state gain above one.
 - FP32 can reveal dynamics hidden by the bfloat16 floor, especially in Inkling.
 - The pretrained Inkling Base checkpoint is not equivalent to a random initialization and is not uniformly more stable than the trained checkpoint.
@@ -371,5 +375,6 @@ The first looped report answered “does closed-loop feedback amplify?” The ex
 - Exact recipes and queue conventions: `looped_expanded_methods.md`.
 - Report source: `scripts/looped/final_report_template.md` with `assemble_final_report.py`.
 - Final PDF: `looped_report/looped_report.pdf`.
+- Compact analysis bundle: `looped_report/looped_expanded_analysis_bundle.zip` (summary CSV, final figures, methods, and report source; raw NPZ runs remain under `results/looped_expanded/`).
 
 The root `unified.md` and `unified.pdf` are not modified by this report. Every plotted run records its model tag, mode, radius, loop count, prompt, temperature, seed, horizon, direction count, dtype, and source path in the analysis table or its companion metadata.

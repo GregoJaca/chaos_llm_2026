@@ -196,6 +196,7 @@ def discover(root):
         ("rR_extra", "*/p0/rR_extra/R*/r*/*/softloop.npz"),
         ("rR_extra2", "*/p0/rR_extra2/R*/r*/*/softloop.npz"),
         ("temp_R2", "*/p0/temp_R2/T*/r*/*/softloop.npz"),
+        ("temp_R2_mp", "*/p0/temp_R2_mp/T*/r*/p*/*/softloop.npz"),
     ]
     for phase, pat in patterns:
         for path in sorted(glob.glob(os.path.join(root, pat))):
@@ -213,6 +214,8 @@ def discover(root):
                 r = float(parts[3][1:]); R = None; pi = int(parts[4][1:])
             elif phase in ("temp", "temp_R2", "temp_confirm"):
                 r = float(parts[4][1:]); R = None; pi = 0
+            elif phase == "temp_R2_mp":
+                r = float(parts[4][1:]); R = None; pi = int(parts[5][1:])
             elif phase in ("temp_mp", "temp_mp2", "rand_init"):
                 r = float(parts[4][1:]); R = None; pi = int(parts[5][1:])
             elif phase == "temp_seed":
@@ -747,7 +750,7 @@ def main():
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True); os.makedirs(args.fig_dir, exist_ok=True)
     runs = discover(args.runs_root)
-    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "ultrafine", "match", "rR", "rR_extra", "rR_extra2", "mp", "mp_radius", "temp", "temp_confirm", "temp_R2", "temp_mp", "temp_mp2", "temp_seed", "rand_init"]})
+    print("discovered", len(runs), "runs", {p: sum(r["phase"] == p for r in runs) for p in ["fine", "ultrafine", "match", "rR", "rR_extra", "rR_extra2", "mp", "mp_radius", "temp", "temp_confirm", "temp_R2", "temp_R2_mp", "temp_mp", "temp_mp2", "temp_seed", "rand_init"]})
     rows = []
     for i, r in enumerate(runs):
         try:

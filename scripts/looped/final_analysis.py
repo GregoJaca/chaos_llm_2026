@@ -344,6 +344,25 @@ def temp_figures(rows, figdir, plt):
         fig.suptitle("Temperature response depends on loop count", y=.995)
         ea.save(fig, figdir / "final_temp_R_interaction.png")
 
+    # Prompt replication of the R=2 temperature response.
+    r2mp = [r for r in rows if r["phase"] == "temp_R2_mp"]
+    if r2mp:
+        fig, axes = plt.subplots(1, 3, figsize=(14, 4.4))
+        for ax, rsel in zip(axes, sorted(set(float(x["r"]) for x in r2mp))):
+            for pi, color in ((0, "#1f77b4"), (1, "#d62728"), (2, "#2ca02c")):
+                if pi == 0:
+                    sub = [x for x in rows if x["phase"] == "temp_R2" and x["tag"] == "ouro26_fp32" and float(x["r"]) == rsel]
+                else:
+                    sub = [x for x in r2mp if int(x["prompt_idx"]) == pi and float(x["r"]) == rsel]
+                temps = sorted(set(float(x["temp"]) for x in sub))
+                vals = [med([x["win_T400"] for x in sub if float(x["temp"]) == t]) for t in temps]
+                ax.plot(temps, vals, marker="o", ms=3.5, lw=1.4, color=color, label=f"prompt {pi}")
+            ax.set_xscale("log"); ax.set_ylim(-.03, 1.03)
+            ax.set_xlabel("feedback temperature theta"); ax.set_ylabel("window-diverged fraction")
+            ax.set_title(f"Ouro-2.6B R=2 — r={rsel:g}"); ax.legend(frameon=False, fontsize=7)
+        fig.suptitle("Prompt dependence of the temperature response at R=2", y=.995)
+        ea.save(fig, figdir / "final_temp_R2_prompts.png")
+
     # Prompt heatmaps, prompts 0..4, seed 7101 only.
     heat = [r for r in rows if r["phase"] in ("temp", "temp_mp", "temp_mp2") and int(r["seed"]) == 7101]
     fig, axes = plt.subplots(2, 3, figsize=(13, 7.6))

@@ -5,6 +5,7 @@ import csv
 import os
 import shutil
 import subprocess
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -86,6 +87,8 @@ def select_radius(rows, tag):
 def main():
     rows = list(csv.DictReader(open(ANALYSIS / "expanded_summary.csv", encoding="utf-8")))
     OUT_DIR.mkdir(parents=True, exist_ok=True); OUT_FIG.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ANALYSIS / "expanded_summary.csv", OUT_DIR / "expanded_summary.csv")
+    shutil.copy2(REPO / "looped_expanded_methods.md", OUT_DIR / "looped_expanded_methods.md")
     required = [
         "final_fine_ar_horizon.png", "final_fine_loop_horizon.png", "final_fine_ar_latency.png",
         "final_fine_loop_latency.png", "final_fine_dh0_plateaus.png", "final_fine_effective_radius.png",
@@ -107,6 +110,8 @@ def main():
         required += ["final_temp_confirm.png", "final_temp_confirm_latency.png"]
     if any(r["phase"] == "temp" and r["tag"] == "huginn_fp32" for r in rows):
         required += ["final_huginn_temp.png"]
+    if any(r["phase"] == "temp_R2_mp" for r in rows):
+        required += ["final_temp_R2_prompts.png"]
     missing = [x for x in required if not (FIG / x).exists()]
     if missing:
         raise FileNotFoundError(f"Missing final figures: {missing}")
@@ -130,7 +135,7 @@ def main():
         r"- Ouro-2.6B has a clean ultrafine partial regime at \(r=3\times10^{-10}\): 81.25% window divergence, median first flip 45, median window completion 83, with a resolved \(dh(0)\). The nearby \(r=10^{-10}\) point is floor-flagged and is not treated as a clean threshold.",
         r"- FP32 removes the bfloat16 floor in Inkling. At \(r=0.001\), trained Inkling LOOP has 46.9% window divergence with median first flip 630 and median window completion 663; AR has 50% with median first flip 657. The matched bfloat16 grid diverges even at \(r=0\), so those zero-radius runs are treated as numerical-floor artifacts.",
         r"- The pretrained Inkling Base checkpoint is not a random initialization and is not more stable in LOOP: at \(r=0.001\), Base reaches 100% window divergence with median first flip 32, while trained Inkling is still partial and slow.",
-        r"- Temperature is a second stability axis. Ouro can move from stable to delayed/partial to fast saturated LOOP divergence by changing \(\theta\), and high temperature can suppress divergence again. The transition depends strongly on prompt, seed, and direction count.",
+        r"- Temperature is a second stability axis. Ouro and Huginn occupy a bounded instability window rather than diverging monotonically with temperature; high temperature suppresses divergence again. The transition depends strongly on prompt, seed, and direction count: at Ouro-2.6B \(r=0.001\), \(\theta=0.25\) diverges on prompts 0, 3, and 4 but not on prompts 1 and 2.",
         r"- Seeded random-initialization Ouro-1.4B controls diverge quickly at the selected slow cells. The earlier random-Transformer control's slow amplification is therefore checkpoint-specific, not a generic consequence of random weights; Ouro-2.6B controls are more variable.",
         r"- Loop count \(R\) is a genuine control parameter, but not a monotonic dial: Ouro-1.4B AR is non-monotonic in \(R\), and Huginn LOOP at \(r=0.1\) is stable at \(R=2\), fully divergent at \(R=4\), stable again at \(R=8\), and divergent at \(R=16\).",
         r"- The results extend `main.tex`: the AR threshold remains useful, but margin regulation is conditional rather than sufficient—high temperature gives low normalized margin with collapsing feedback gain. Looped models also add slow regimes, precision-hidden dynamics, and a trained/Base contrast that differs from the earlier random-control behavior.",
@@ -186,8 +191,8 @@ def main():
     match_table = md(match, ["Checkpoint", "r", "mode", "win", "first", "window", "g0", "gT", "DET", "unique"])
 
     prompt = []
-    for tag, label, cells in (("ouro14_fp32", "Ouro-1.4B", [(0.05, .1), (0.1, .01), (0.25, .01)]),
-                               ("ouro26_fp32", "Ouro-2.6B", [(0.5, .001), (1.0, .001), (0.25, .01)])):
+    for tag, label, cells in (("ouro14_fp32", "Ouro-1.4B", [(0.05, .1), (0.1, .01), (0.25, .01), (2.0, .1)]),
+                               ("ouro26_fp32", "Ouro-2.6B", [(0.5, .001), (1.0, .001), (0.25, .01), (2.0, .001)])):
         for temp, r in cells:
             vals = []
             for pi in range(5):
@@ -237,7 +242,16 @@ def main():
     subprocess.run(["python", str(REPO / "scripts" / "build_looped_pdf.py"), "--src", str(OUT_MD),
                     "--out-dir", str(OUT_DIR), "--title", "Looped language models II: slow divergence and control"], check=True)
     shutil.copy2(OUT_DIR / "looped_report_final.pdf", OUT_DIR / "looped_report.pdf")
+    bundle = OUT_DIR / "looped_expanded_analysis_bundle.zip"
+    report_figs = sorted(set(required + list(rp_map.values())))
+    with zipfile.ZipFile(bundle, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.write(OUT_MD, "looped_report_final.md")
+        zf.write(OUT_DIR / "looped_expanded_methods.md", "looped_expanded_methods.md")
+        zf.write(OUT_DIR / "expanded_summary.csv", "expanded_summary.csv")
+        for name in report_figs:
+            zf.write(OUT_FIG / name, f"figures/{name}")
     print("updated", OUT_DIR / "looped_report.pdf")
+    print("wrote", bundle)
 
 
 if __name__ == "__main__":
