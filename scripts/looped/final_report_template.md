@@ -213,7 +213,7 @@ The original looped runs used \(\theta=1\). The expanded Ouro and Huginn sweeps 
 
 ![Random-weight seed replication](looped_report/figures/final_rand_init_seed.png)
 
-**Figure 19j.** Random-weight seed replication at selected cells, LOOP mode. Trained weights are shown alongside three independent random initializations. The Ouro-2.6B random controls use the reduced \(T=200,K=2\) setting, so this figure tests robustness of the qualitative control rather than precise latency.
+**Figure 19j.** Random-weight seed replication at selected cells, LOOP mode. Trained weights are shown alongside three independent random initializations. The Ouro-2.6B random controls use the reduced \(T=200,K=2\) setting, so this figure tests robustness of the qualitative control rather than precise latency. In Ouro-1.4B, random initializations remain highly divergent at \(\theta=2\) even though trained weights suppress divergence there: high-temperature stabilization is training-dependent.
 
 ## 6. Radius × loop count: recurrence depth as a control parameter
 
@@ -313,7 +313,7 @@ The Base checkpoint is a pretrained base model, not a random initialization. The
 
 **Figure 35.** Reference margin \(m_t/\theta\) and median \(dh(t)\) for selected slow regimes. The fraction of steps with \(m_t/\theta<1\) is printed in each panel. This is the direct looped-model counterpart of the margin-regulation argument in `main.tex`.
 
-The earlier manuscript found that trained models saturate when the reference margin becomes large relative to temperature. The new figures support that mechanism in selected \(\theta=1\) slow regimes, but they also reveal its limit: at high feedback temperature, \(m_t/\theta\) is small while hidden-state amplification collapses and token divergence disappears. **Low normalized margin is therefore not sufficient for instability.** Temperature changes both the margin scale and the gain/geometry of the expected-embedding feedback; the non-monotonic temperature response indicates that both effects matter.
+The earlier manuscript found that trained models saturate when the reference margin becomes large relative to temperature. The new figures support that mechanism in selected \(\theta=1\) slow regimes, but they also reveal its limit: at high feedback temperature, \(m_t/\theta\) is small while hidden-state amplification collapses and token divergence disappears. **Low normalized margin is therefore not sufficient for instability.** Temperature changes both the margin scale and the gain/geometry of the expected-embedding feedback; the non-monotonic temperature response indicates that both effects matter. The random-initialization controls strengthen the geometry interpretation: at \(\theta=2\), random Ouro-1.4B weights remain highly divergent even though trained weights suppress divergence. High-temperature stabilization is therefore a property of the learned system, not an automatic consequence of smoothing the feedback distribution.
 
 ![Finite-scale growth](looped_report/figures/final_fsle.png)
 
@@ -360,7 +360,7 @@ The earlier manuscript found that trained models saturate when the reference mar
 - Hidden-state amplification is also not sufficient for sustained token divergence: Huginn's stable \(R=8\) LOOP regime still has hidden-state gain above one.
 - FP32 can reveal dynamics hidden by the bfloat16 floor, especially in Inkling.
 - The pretrained Inkling Base checkpoint is not equivalent to a random initialization and is not uniformly more stable than the trained checkpoint.
-- Seeded random-initialization Ouro controls do not reproduce one universal random-control regime; their behavior is checkpoint-specific.
+- Seeded random-initialization controls do not reproduce one universal random-control regime. Ouro-1.4B random weights remain divergent at \(\theta=2\), so the trained model's high-temperature suppression is training-dependent.
 - Prompt, seed, and direction-count variability are large enough that single-run intermediate fractions and latencies must be interpreted cautiously. Independent \(K=16\) Spark runs reproduce the broad Ouro temperature windows, but first-flip latency can shift substantially with \(K\).
 
 **Not established:**
@@ -374,7 +374,7 @@ The earlier manuscript found that trained models saturate when the reference mar
 
 ## 12. Bottom line
 
-The first looped report answered “does closed-loop feedback amplify?” The expanded campaign answers the more useful question: **under what conditions is the amplification slow, partial, or absent?** The answer is a control landscape rather than a single critical radius. Recurrence depth, feedback temperature, precision, prompt, and checkpoint choice all move the system between regimes. Two results especially qualify a simple instability picture: Huginn LOOP is non-monotonic in loop count, and Ouro's high-temperature suppression occurs despite low normalized logit margin, while Huginn shares the high-temperature suppression. The most important new result is that the interesting dynamics often live just below the saturated corner, and that bfloat16, a short horizon, or a single prompt can hide them entirely.
+The first looped report answered “does closed-loop feedback amplify?” The expanded campaign answers the more useful question: **under what conditions is the amplification slow, partial, or absent?** The answer is a control landscape rather than a single critical radius. Recurrence depth, feedback temperature, precision, prompt, and checkpoint choice all move the system between regimes. Two results especially qualify a simple instability picture: Huginn LOOP is non-monotonic in loop count, and Ouro's high-temperature suppression occurs despite low normalized logit margin while Huginn shares the high-temperature suppression. Random-initialization controls show that this stabilization is training-dependent: random Ouro-1.4B weights remain divergent at the same high temperature. The most important new result is that the interesting dynamics often live just below the saturated corner, and that bfloat16, a short horizon, or a single prompt can hide them entirely.
 
 ## 13. Reproducibility and data delivery
 
