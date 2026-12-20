@@ -95,7 +95,7 @@ Recurrence plots use cosine distance, one global threshold per trajectory giving
 
 ## 4. Fine radius calibration: finding the transition instead of the saturated corner
 
-**Table 3.** Selected non-saturated and slow regimes. `win` is the window-diverged fraction at the run horizon; `first` and `window` are median steps; `floor` marks precision-limited cases.
+**Table 3.** Selected slow, partial, and contrast regimes. `win` is the window-diverged fraction at the run horizon; `first` and `window` are median steps; `floor` marks precision-limited cases.
 
 {{SLOW_TABLE}}
 
@@ -153,7 +153,7 @@ Recurrence plots use cosine distance, one global threshold per trajectory giving
 
 ## 5. Feedback temperature: a second stability axis
 
-The original looped runs used \(\theta=1\). The expanded Ouro sweeps vary \(\theta\) from 0.05 to 4 at fixed radius and \(R\). Lower temperature makes the expected embedding closer to a token embedding; higher temperature makes it smoother.
+The original looped runs used \(\theta=1\). The expanded Ouro and Huginn sweeps vary \(\theta\) from 0.05 to 4 at fixed radius and \(R\). Lower temperature makes the expected embedding closer to a token embedding; higher temperature makes it smoother.
 
 ![Temperature and window divergence](looped_report/figures/final_temp_win.png)
 
@@ -161,7 +161,7 @@ The original looped runs used \(\theta=1\). The expanded Ouro sweeps vary \(\the
 
 ![Temperature and first-flip latency](looped_report/figures/final_temp_first.png)
 
-**Figure 15.** Median first-flip latency versus temperature. Ouro-2.6B at \(\theta=0.5\), \(r=0.001\) has a median first flip around step 252 on spark.
+**Figure 15.** Median first-flip latency versus temperature. Ouro-2.6B at \(\theta=0.5\), \(r=0.001\) has a median first flip around step 252 in the x11 companion run; the independent Spark confirmation is shown separately.
 
 ![Temperature and window completion](looped_report/figures/final_temp_window.png)
 
@@ -205,11 +205,11 @@ The original looped runs used \(\theta=1\). The expanded Ouro sweeps vary \(\the
 
 ![Huginn temperature control](looped_report/figures/final_huginn_temp.png)
 
-**Figure 19h.** The same temperature control in Huginn-0125. Huginn reproduces the bounded instability window: low temperature is stable, intermediate temperature saturates token divergence, and \(\theta=2\) suppresses divergence at all three radii. The high-temperature suppression therefore generalizes beyond Ouro, although the transition location and latency are architecture-specific.
+**Figure 19h.** The same temperature control in Huginn-0125. Huginn reproduces the bounded instability window: low temperature is stable, intermediate temperature saturates token divergence, and \(\theta=2,4\) suppress divergence at all three radii. At \(\theta=2,r=0.1\), hidden-state amplification remains about \(10^2\) despite zero sustained token divergence. The high-temperature suppression therefore generalizes beyond Ouro, although the transition location and latency are architecture-specific.
 
 ![Prompt dependence at R=2](looped_report/figures/final_temp_R2_prompts.png)
 
-**Figure 19i.** Prompt dependence of the Ouro-2.6B temperature response at \(R=2\). This separates a genuine loop-count interaction from a prompt-specific \(R=4\) transition.
+**Figure 19i.** Prompt dependence of the Ouro temperature response at \(R=2\). This separates a genuine loop-count interaction from a prompt-specific \(R=4\) transition.
 
 ## 6. Radius × loop count: recurrence depth as a control parameter
 
@@ -283,9 +283,9 @@ The Base checkpoint is a pretrained base model, not a random initialization. The
 
 ![Inkling FP32 latency comparison](looped_report/figures/final_inkling_fp32_latency.png)
 
-**Figure 33.** FP32 trained/Base latency over the fine/ultrafine grids. At \(r=0.001\), trained Inkling LOOP has median first flip 630 and median window completion 663; trained AR has median first flip 657 and window completion 682. The Base comparison is read from the same plotted radii rather than mixed in from the separate prompt-replication grid.
+**Figure 33.** FP32 trained/Base latency over the fine/ultrafine grids. At \(r=0.001\), trained Inkling LOOP has median first flip 630 and median window completion 663; trained AR has median first flip 657 and window completion 682. Base LOOP at the same radius has median first flip 32 and window completion 68.
 
-**Table 4.** Matched bfloat16 Inkling trained/Base results at \(R=3\), prompt 0. `g0` and `gT` are first- and last-token geometric-mean pass growth; `unique` is the number of distinct reference top-1 tokens.
+**Table 4.** Matched bfloat16 Inkling trained/Base results at \(R=3\), prompt 0. `g0` and `gT` are first- and last-token geometric-mean pass growth; `unique` is the number of distinct reference top-1 tokens. The \(r=0\) rows are numerical-floor controls, not finite-radius thresholds.
 
 {{MATCH_TABLE}}
 
@@ -305,7 +305,7 @@ The Base checkpoint is a pretrained base model, not a random initialization. The
 
 **Figure 35.** Reference margin \(m_t/\theta\) and median \(dh(t)\) for selected slow regimes. The fraction of steps with \(m_t/\theta<1\) is printed in each panel. This is the direct looped-model counterpart of the margin-regulation argument in `main.tex`.
 
-The earlier manuscript found that trained models saturate when the reference margin becomes large relative to temperature. The new figures support that mechanism in selected \(\theta=1\) slow regimes, but they also reveal its limit: at high feedback temperature, \(m_t/\theta\) is small while hidden-state amplification collapses and token divergence disappears. **Low normalized margin is therefore not sufficient for instability.** Temperature changes both the margin scale and the gain/geometry of the expected-embedding feedback; the non-monotonic temperature response requires both effects.
+The earlier manuscript found that trained models saturate when the reference margin becomes large relative to temperature. The new figures support that mechanism in selected \(\theta=1\) slow regimes, but they also reveal its limit: at high feedback temperature, \(m_t/\theta\) is small while hidden-state amplification collapses and token divergence disappears. **Low normalized margin is therefore not sufficient for instability.** Temperature changes both the margin scale and the gain/geometry of the expected-embedding feedback; the non-monotonic temperature response indicates that both effects matter.
 
 ![Finite-scale growth](looped_report/figures/final_fsle.png)
 
@@ -348,7 +348,7 @@ The earlier manuscript found that trained models saturate when the reference mar
 - AR divergence is threshold-like, but the threshold depends on horizon, prompt, precision, and recurrence depth.
 - TF and replay remain strong controls: in the original main runs they removed sustained token divergence even when hidden states separated.
 - Closed-loop feedback is a genuine instability mechanism, but it is not always fast or saturated. Temperature and \(R\) provide controllable slow regimes.
-- Instability occupies a bounded temperature window in Ouro and Huginn: high temperature suppresses divergence even when \(m_t/\theta<1\), so normalized margin alone is not a sufficient stability criterion.
+- Instability occupies a bounded temperature window in Ouro and Huginn. In Ouro, high temperature suppresses divergence even when \(m_t/\theta<1\), so normalized margin alone is not a sufficient stability criterion.
 - Hidden-state amplification is also not sufficient for sustained token divergence: Huginn's stable \(R=8\) LOOP regime still has hidden-state gain above one.
 - FP32 can reveal dynamics hidden by the bfloat16 floor, especially in Inkling.
 - The pretrained Inkling Base checkpoint is not equivalent to a random initialization and is not uniformly more stable than the trained checkpoint.
@@ -366,7 +366,7 @@ The earlier manuscript found that trained models saturate when the reference mar
 
 ## 12. Bottom line
 
-The first looped report answered “does closed-loop feedback amplify?” The expanded campaign answers the more useful question: **under what conditions is the amplification slow, partial, or absent?** The answer is a control landscape rather than a single critical radius. Recurrence depth, feedback temperature, precision, prompt, and checkpoint choice all move the system between regimes. Two results especially qualify a simple instability picture: Huginn LOOP is non-monotonic in loop count, and Ouro's high-temperature suppression occurs despite low normalized logit margin. The most important new result is that the interesting dynamics often live just below the saturated corner, and that bfloat16, a short horizon, or a single prompt can hide them entirely.
+The first looped report answered “does closed-loop feedback amplify?” The expanded campaign answers the more useful question: **under what conditions is the amplification slow, partial, or absent?** The answer is a control landscape rather than a single critical radius. Recurrence depth, feedback temperature, precision, prompt, and checkpoint choice all move the system between regimes. Two results especially qualify a simple instability picture: Huginn LOOP is non-monotonic in loop count, and Ouro's high-temperature suppression occurs despite low normalized logit margin, while Huginn shares the high-temperature suppression. The most important new result is that the interesting dynamics often live just below the saturated corner, and that bfloat16, a short horizon, or a single prompt can hide them entirely.
 
 ## 13. Reproducibility and data delivery
 
