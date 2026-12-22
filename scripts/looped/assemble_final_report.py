@@ -64,6 +64,8 @@ def main() -> None:
         "deep_long_inkling.png", "deep_powerlaws.png", "deep_temp_geometry.png",
         "deep_temp_trained_random.png", "deep_trained_base_geometry.png",
     ]
+    if (DEEP / "deep_temp_switch.png").exists():
+        required.append("deep_temp_switch.png")
     missing = [name for name in required if not (DEEP / name).exists()]
     if missing:
         raise FileNotFoundError(f"Missing deep-dynamics figures: {missing}")

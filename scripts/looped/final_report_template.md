@@ -159,6 +159,10 @@ The useful question is not whether every curve can be fit by a power law. It is 
 
 The decoded sequences make the mechanism concrete: moderate temperature produces repetitive but structured text; large temperature produces a degenerate argmax fixed point. Ouro-1.4B repeats `<|endoftext|>`, while Ouro-2.6B repeats a short word fragment. This is not evidence that the hidden state has stopped moving.
 
+![Causal temperature switches](looped_report/figures/deep_temp_switch.png)
+
+**Figure 16b.** Causal temperature switches at step 600 using the same saved cache. These interventions test whether the high-temperature fixed point is absorbing or whether changing $T$ can return the trajectory to a different regime.
+
 ## 8. Precision floor and matched trained/Base controls
 
 ![Matched trained/Base geometry](looped_report/figures/deep_trained_base_geometry.png)

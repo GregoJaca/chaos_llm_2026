@@ -819,6 +819,47 @@ def collect_R_transition(root):
     return rows
 
 
+def figure_temp_switch(root, out, plt):
+    specs = [("T1_to_T2", "T: 1 → 2", "#d62728"), ("T2_to_T1", "T: 2 → 1", "#1f77b4"),
+             ("T1_to_T0.5", "T: 1 → 0.5", "#2ca02c"), ("T0.5_to_T1", "T: 0.5 → 1", "#9467bd")]
+    runs = {}
+    for key, label, color in specs:
+        p = root / "temp_switch" / "ouro14_fp32" / key
+        if p.exists():
+            runs[key] = load_run(p)
+    if not runs:
+        return []
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.6))
+    rows = []
+    for key, label, color in specs:
+        if key not in runs:
+            continue
+        z = runs[key]; n = len(z["top1_ref"]); t = np.arange(1, n+1)
+        ent = median_filter(np.asarray(z["ent_ref"], dtype=float), size=31, mode="nearest")
+        eos = np.asarray(z["top1_ref"]) == 0
+        eos_smooth = np.convolve(eos.astype(float), np.ones(51)/51, mode="same")
+        a = median_filter(response_curve(z), size=31, mode="nearest")
+        axes[0].semilogx(t, ent, color=color, lw=1.5, label=label)
+        axes[1].semilogx(t, eos_smooth, color=color, lw=1.5, label=label)
+        axes[2].semilogx(t, a, color=color, lw=1.5, label=label)
+        switch = n // 2
+        rows.append(dict(switch=key, n=n, entropy_before=float(np.mean(z["ent_ref"][switch-100:switch])),
+                         entropy_after=float(np.mean(z["ent_ref"][switch:switch+100])),
+                         eos_before=float(np.mean(eos[switch-100:switch])), eos_after=float(np.mean(eos[switch:switch+100])),
+                         response_before=float(a[switch-1]), response_after=float(a[-1])))
+    for ax in axes:
+        ax.axvline(600, color="0.4", ls="--", lw=.8)
+    axes[0].set_ylabel("token entropy"); axes[0].set_title("Predictive uncertainty")
+    axes[1].set_ylabel("EOS fraction (51-step mean)"); axes[1].set_title("EOS collapse")
+    axes[2].axhline(1, color="0.4", ls=":", lw=.8); axes[2].set_yscale("log")
+    axes[2].set_ylabel("a(t)"); axes[2].set_title("Hidden-state response")
+    for ax in axes:
+        ax.set_xlabel("generated-token step t"); ax.legend(frameon=False, fontsize=7)
+    fig.suptitle("Causal temperature switches at step 600", y=.995)
+    save(fig, out / "deep_temp_switch.png", plt)
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs-root", default=str(REPO / "results" / "looped_expanded"))
@@ -849,6 +890,10 @@ def main():
             w = csv.DictWriter(f, fieldnames=list(tb_rows[0])); w.writeheader(); w.writerows(tb_rows)
     long_rows = figure_long_inkling(root, out, plt)
     temp_rows = figure_temp_geometry(root, out, plt)
+    switch_rows = figure_temp_switch(root, out, plt)
+    if switch_rows:
+        with open(out / "deep_temp_switch.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(switch_rows[0])); w.writeheader(); w.writerows(switch_rows)
     tr_rows = figure_temp_trained_random(root, out, plt)
     if tr_rows:
         with open(out / "deep_temp_trained_random.csv", "w", newline="", encoding="utf-8") as f:
