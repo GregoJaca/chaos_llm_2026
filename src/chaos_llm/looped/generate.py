@@ -282,21 +282,37 @@ def run_job(ad, family, args):
         else:
             init_prompt = torch.zeros((B, P, D), device=device, dtype=ad.embed_dtype)
 
-    # ---- prefill ----
+    # ---- prefill or exact trajectory continuation ----
     mask = torch.ones((B, P), dtype=torch.long, device=device)
-    if family == "huginn":
-        out = ad.prefill(Eb, attention_mask=mask, init_states=init_prompt)
+    offset = 0
+    resume_meta = None
+    if args.resume_from:
+        try:
+            resume_meta = torch.load(args.resume_from, map_location=device, weights_only=False)
+        except TypeError:
+            resume_meta = torch.load(args.resume_from, map_location=device)
+        checks = {
+            "R": R, "r": float(args.r), "mode": args.mode,
+            "temp": float(args.temp), "seed": int(args.seed),
+            "prompt_index": int(args.prompt_index),
+        }
+        for key, value in checks.items():
+            if key in resume_meta and resume_meta[key] != value:
+                raise ValueError(f"resume mismatch for {key}: {resume_meta[key]} != {value}")
+        if not np.array_equal(np.asarray(resume_meta["prompt_ids"]), pids[0].cpu().numpy()):
+            raise ValueError("resume prompt_ids do not match the current prompt")
+        offset = int(resume_meta["offset"])
+        cache = resume_meta["cache"]
+        logits = resume_meta["logits"]
+        print(f"[resume] offset={offset} cache={args.resume_from}", flush=True)
     else:
-        out = ad.prefill(Eb, attention_mask=mask)
-    cache = out["cache"]
-    # readout hidden -> logits
-    if family == "ouro":
+        if family == "huginn":
+            out = ad.prefill(Eb, attention_mask=mask, init_states=init_prompt)
+        else:
+            out = ad.prefill(Eb, attention_mask=mask)
+        cache = out["cache"]
         readout = out["readout"][:, -1, :]
-    elif family == "huginn":
-        readout = out["readout"][:, -1, :]
-    else:
-        readout = out["readout"][:, -1, :]
-    logits = ad.logits_from_readout(readout)
+        logits = ad.logits_from_readout(readout)
 
     # arrays
     dh_lp = np.zeros((K, nl, R, steps), np.float32) if not args.no_lp else None
@@ -373,8 +389,8 @@ def run_job(ad, family, args):
             fed_ids[:, t] = ids.cpu().numpy()
             e_ref[t] = e_next[0, 0].float().cpu().numpy()
 
-        # ---------- forward one token at absolute position P + t ----------
-        pos = P + t
+        # ---------- forward one token at absolute position P + offset + t ----------
+        pos = P + offset + t
         if family == "huginn":
             if args.init_scale > 0:
                 s0 = torch.randn((1, 1, D), generator=huginn_gen, device=device, dtype=ad.embed_dtype)
@@ -530,7 +546,7 @@ def run_job(ad, family, args):
         logits = ad.logits_from_readout(readout)
 
         if t % 50 == 0:
-            print(f"step {t}/{steps} m={m_ref[t]:.3f} H={ent_ref[t]:.2f} "
+            print(f"step {offset+t}/{offset+steps} m={m_ref[t]:.3f} H={ent_ref[t]:.2f} "
                   f"dh={dh_read[:, t].max():.4g} dhpass_last={dh_pass[:, -1, t].max():.4g} "
                   f"({time.time()-t_start:.0f}s)", flush=True)
 
@@ -546,7 +562,7 @@ def run_job(ad, family, args):
         prompt_ids=pids[0].cpu().numpy(), layers=np.asarray(layers, dtype=np.int64),
         R=np.asarray(R), r=np.asarray(args.r, np.float32), r_eff=np.asarray(r_eff, np.float32),
         dirs=np.asarray(K),
-        steps=np.asarray(steps),
+        steps=np.asarray(steps), offset=np.asarray(offset),
     )
     if args.save_states:
         npz["h_ref_read"] = h_ref_read
@@ -564,10 +580,18 @@ def run_job(ad, family, args):
         mode=args.mode, temp=args.temp, ref_file=args.ref_file,
         sample_seed=args.sample_seed, layers=layers, no_lp=bool(args.no_lp),
         hidden_size=D, n_layers=n_layers, init_scale=args.init_scale,
+        offset=offset, resume_from=args.resume_from,
         wall_s=round(wall, 1),
     )
     with open(os.path.join(args.out, "meta.json"), "w") as f:
         json.dump(meta, f, indent=2)
+    if args.save_cache:
+        torch.save({
+            "cache": cache, "logits": logits, "offset": offset + steps,
+            "prompt_ids": pids[0].cpu().numpy(), "R": R, "r": float(args.r),
+            "mode": args.mode, "temp": float(args.temp), "seed": int(args.seed),
+            "prompt_index": int(args.prompt_index),
+        }, os.path.join(args.out, "trajectory_cache.pt"))
     print(f"saved {args.out} wall={wall:.1f}s", flush=True)
 
 
@@ -598,6 +622,10 @@ def build_argparser():
                     help="save reference-row hidden states for recurrence analysis")
     ap.add_argument("--save-all-rows", action="store_true",
                     help="with --save-states, also save readout states of all rows")
+    ap.add_argument("--save-cache", action="store_true",
+                    help="save KV/recurrent cache and logits for exact continuation")
+    ap.add_argument("--resume-from", default="",
+                    help="trajectory_cache.pt from an earlier segment of the same run")
     ap.add_argument("--out", required=True)
     return ap
 

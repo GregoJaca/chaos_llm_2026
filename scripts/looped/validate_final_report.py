@@ -17,9 +17,8 @@ REPO = HERE.parents[1]
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--markdown", default=str(REPO / "looped_report_final.md"))
+    ap.add_argument("--markdown", default=str(REPO / "looped_report.md"))
     ap.add_argument("--pdf", default=str(REPO / "looped_report" / "looped_report.pdf"))
-    ap.add_argument("--bundle", default=str(REPO / "looped_report" / "looped_expanded_analysis_bundle.zip"))
     ap.add_argument("--min-figures", type=int, default=40)
     args = ap.parse_args()
 
@@ -51,17 +50,6 @@ def main() -> None:
     for phrase in ("Looped language models II", "Margin regulation", "Zero-radius bfloat16"):
         if phrase not in pdf_text:
             raise RuntimeError(f"PDF text is missing expected phrase: {phrase}")
-    bundle = Path(args.bundle)
-    if not bundle.exists():
-        raise FileNotFoundError(bundle)
-    import zipfile
-    with zipfile.ZipFile(bundle) as zf:
-        bad = zf.testzip()
-        if bad:
-            raise RuntimeError(f"Corrupt bundle member: {bad}")
-        if len(zf.namelist()) < args.min_figures:
-            raise RuntimeError("Analysis bundle is missing figures")
-    print(f"bundle={bundle} bytes={bundle.stat().st_size:,} members={len(zf.namelist())}")
     doc.close()
 
 

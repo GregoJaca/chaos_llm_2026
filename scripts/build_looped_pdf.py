@@ -70,13 +70,21 @@ table { break-inside: auto; page-break-inside: auto; }
 
 
 def protect_math(text):
+    """Protect dollar and TeX-delimited math before Markdown escapes it."""
     store = []
 
     def repl(m):
-        store.append(m.group(0))
+        raw = m.group(0)
+        if raw.startswith("\\["):
+            raw = "$$" + raw[2:-2] + "$$"
+        elif raw.startswith("\\("):
+            raw = "$" + raw[2:-2] + "$"
+        store.append(raw)
         return "\u2063MATH%d\u2063" % (len(store) - 1)
 
     text = re.sub(r"\$\$.+?\$\$", repl, text, flags=re.S)
+    text = re.sub(r"\\\[.+?\\\]", repl, text, flags=re.S)
+    text = re.sub(r"\\\(.+?\\\)", repl, text, flags=re.S)
     text = re.sub(r"(?<![\\$])\$(?!\$)[^\n$]+?\$(?!\$)", repl, text)
     return text, store
 

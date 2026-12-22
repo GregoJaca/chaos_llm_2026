@@ -5,7 +5,6 @@ import csv
 import os
 import shutil
 import subprocess
-import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -17,7 +16,7 @@ ROOT = REPO / "results" / "looped_expanded"
 ANALYSIS = ROOT / "analysis"
 FIG = ROOT / "final_figures"
 TEMPLATE = HERE / "final_report_template.md"
-OUT_MD = REPO / "looped_report_final.md"
+OUT_MD = REPO / "looped_report.md"
 OUT_DIR = REPO / "looped_report"
 OUT_FIG = OUT_DIR / "figures"
 
@@ -241,25 +240,10 @@ def main():
     if leftover:
         raise RuntimeError(f"Unreplaced placeholders: {leftover}")
     OUT_MD.write_text(text, encoding="utf-8")
-    (OUT_DIR / "looped_report_final.md").write_text(text.replace("](looped_report/figures/", "](figures/"), encoding="utf-8")
+    (OUT_DIR / "looped_report.md").write_text(text.replace("](looped_report/figures/", "](figures/"), encoding="utf-8")
     subprocess.run(["python", str(REPO / "scripts" / "build_looped_pdf.py"), "--src", str(OUT_MD),
                     "--out-dir", str(OUT_DIR), "--title", "Looped language models II: slow divergence and control"], check=True)
-    shutil.copy2(OUT_DIR / "looped_report_final.pdf", OUT_DIR / "looped_report.pdf")
-    bundle = OUT_DIR / "looped_expanded_analysis_bundle.zip"
-    report_figs = sorted(set(required + list(rp_map.values())))
-    with zipfile.ZipFile(bundle, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        zf.write(OUT_MD, "looped_report_final.md")
-        zf.write(OUT_DIR / "looped_expanded_methods.md", "looped_expanded_methods.md")
-        zf.write(OUT_DIR / "expanded_summary.csv", "expanded_summary.csv")
-        for rel in ("scripts/looped/expanded_analysis.py", "scripts/looped/final_analysis.py",
-                    "scripts/looped/expanded_rp_figures.py", "scripts/looped/assemble_final_report.py",
-                    "scripts/looped/validate_final_report.py", "scripts/looped/final_report_template.md",
-                    "scripts/build_looped_pdf.py"):
-            zf.write(REPO / rel, rel)
-        for name in report_figs:
-            zf.write(OUT_FIG / name, f"figures/{name}")
     print("updated", OUT_DIR / "looped_report.pdf")
-    print("wrote", bundle)
 
 
 if __name__ == "__main__":
