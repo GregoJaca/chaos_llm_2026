@@ -99,6 +99,10 @@ The clearest new result comes from holding $r$ and prompt 0 fixed and sweeping $
 
 **Figure 8.** Return maps and recurrence plots for three representative LOOP runs. Ouro-1.4B $R=2$ shows slow near-identity drift; Ouro-1.4B $R=8$ shows a compact periodic regime; Huginn $R=8$ shows a one-dimensional drifting manifold. The methods are deliberately complementary: PCA geometry, lagged return maps, token periodicity, and RQA.
 
+![Perturbation subspace](looped_report/figures/deep_perturbation_subspace.png)
+
+**Figure 8b.** Dimensionality and alignment of the perturbation subspace for Ouro-1.4B at $R=2,8$. LOOP $R=2$ concentrates perturbation variance into a few directions and aligns successive perturbations; AR $R=2$ remains high-dimensional and unaligned. At $R=8$, LOOP still produces much larger norm growth, even though the subspace broadens.
+
 {{R_TABLE}}
 
 {{R8_PROMPT_TABLE}}

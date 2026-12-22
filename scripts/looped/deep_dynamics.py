@@ -184,16 +184,6 @@ def run_metrics(z):
     path_len = float(speed.sum())
     net_disp = float(np.linalg.norm(proj[-1, :3] - proj[0, :3]))
     closure = net_disp / max(path_len, 1e-30)
-    sv1 = local_map_singular_values(states, lag=1, dim=6, k=40)
-    sv4 = local_map_singular_values(states, lag=4, dim=6, k=40)
-    rng = np.random.default_rng(12345)
-    null_vals = []
-    for _ in range(5):
-        shuffled = states[rng.permutation(len(states))]
-        sv = local_map_singular_values(shuffled, lag=1, dim=6, k=30)
-        if len(sv):
-            null_vals.append(float(np.median(sv[:, 0])))
-    null_sv = float(np.median(null_vals)) if null_vals else float("nan")
     period, p = period_score(z["top1_ref"])
     rp, q = recurrence(states)
     a = response_curve(z)
@@ -210,11 +200,6 @@ def run_metrics(z):
         "closure_ratio": closure, "path_length": path_len, "net_displacement": net_disp,
         "pca_pr": participation_ratio(states),
         "pca2_var": float(np.var(proj[:, :2], axis=0).sum() / max(np.var(proj, axis=0).sum(), 1e-30)),
-        "local_sv1_median": float(np.median(sv1[:, 0])) if len(sv1) else float("nan"),
-        "local_sv1_q90": float(np.quantile(sv1[:, 0], .9)) if len(sv1) else float("nan"),
-        "local_sv1_null": null_sv,
-        "local_expansion_ratio": float(np.median(sv1[:, 0]) / null_sv) if len(sv1) and null_sv > 0 else float("nan"),
-        "local_sv4_median": float(np.median(sv4[:, 0])) if len(sv4) else float("nan"),
         "rqa_det": q["det"], "rqa_lam": q["lam"], "rqa_tt": q["tt"],
         "power_alpha": fit["alpha"], "power_r2": fit["r2"], "power_tmax": fit["t_max"],
     }
@@ -408,18 +393,6 @@ def figure_R_metrics(rows, out, plt):
         ax.set_title(labels[tag]); ax.legend(frameon=False)
     fig.suptitle("Trajectory closure in a common PCA basis", y=.995)
     save(fig, out / "deep_R_closure.png", plt)
-
-    fig, axes = plt.subplots(1, 3, figsize=(15, 4.6))
-    for ax, tag in zip(axes, tags):
-        for mode, color in (("ar", "#1f77b4"), ("loop", "#2ca02c")):
-            sub = sorted([r for r in rows if r["tag"] == tag and r["mode"] == mode], key=lambda x: x["R"])
-            if sub:
-                ax.plot([r["R"] for r in sub], [r["local_expansion_ratio"] for r in sub], marker="o", ms=4, lw=1.5, color=color, label=mode.upper())
-        ax.axhline(1, color="0.4", ls="--", lw=.8)
-        ax.set_yscale("log"); ax.set_xlabel("recurrence depth R"); ax.set_ylabel("observed / shuffled-state null")
-        ax.set_title(labels[tag]); ax.legend(frameon=False)
-    fig.suptitle("Local state-map expansion relative to a shuffled-state control (1 = null)", y=.995)
-    save(fig, out / "deep_R_local_expansion.png", plt)
 
 
 def figure_layer_pass(root, out, plt):
@@ -820,8 +793,7 @@ def collect_R_transition(root):
 
 
 def figure_temp_switch(root, out, plt):
-    specs = [("T1_to_T2", "T: 1 → 2", "#d62728"), ("T2_to_T1", "T: 2 → 1", "#1f77b4"),
-             ("T1_to_T0.5", "T: 1 → 0.5", "#2ca02c"), ("T0.5_to_T1", "T: 0.5 → 1", "#9467bd")]
+    specs = [("T1_to_T2", "T: 1 → 2", "#d62728"), ("T2_to_T1", "T: 2 → 1", "#1f77b4")]
     runs = {}
     for key, label, color in specs:
         p = root / "temp_switch" / "ouro14_fp32" / key
@@ -860,6 +832,42 @@ def figure_temp_switch(root, out, plt):
     return rows
 
 
+def figure_perturbation_subspace(root, out, plt):
+    specs = [("ar", 2, "AR R=2", "#1f77b4"), ("loop", 2, "LOOP R=2", "#2ca02c"),
+             ("ar", 8, "AR R=8", "#1f77b4"), ("loop", 8, "LOOP R=8", "#2ca02c")]
+    rows = []
+    for mode, R, label, color in specs:
+        p = root / "all_rows" / "ouro14_fp32" / f"R{R}" / mode / "softloop.npz"
+        if not p.exists():
+            continue
+        z = load_npz(p); h = np.asarray(z["h_rows_read"], dtype=np.float64)
+        d = h[1:] - h[0]
+        x = d.transpose(1, 0, 2).reshape(d.shape[1], -1)
+        _, s, _ = np.linalg.svd(x, full_matrices=False)
+        eig = s ** 2
+        norms = np.linalg.norm(d, axis=2)
+        cos = np.sum(d[:, :-1] * d[:, 1:], axis=2) / np.maximum(norms[:, :-1] * norms[:, 1:], 1e-12)
+        rows.append(dict(mode=mode, R=R, label=label, pr=float(eig.sum() ** 2 / np.sum(eig ** 2)),
+                         top1=float(eig[0] / eig.sum()), align=float(np.nanmedian(cos)),
+                         norm_growth=float(np.median(norms[:, -1] / np.maximum(norms[:, 0], 1e-12)))))
+    if not rows:
+        return []
+    fig, axes = plt.subplots(1, 4, figsize=(15, 3.8))
+    x = np.arange(len(rows)); colors = ["#1f77b4", "#2ca02c", "#1f77b4", "#2ca02c"]
+    for ax, key, ylabel in zip(axes, ("pr", "top1", "align", "norm_growth"),
+                               ("PCA participation ratio", "top variance fraction", "median step alignment", "median norm growth")):
+        ax.bar(x, [r[key] for r in rows], color=colors)
+        ax.set_xticks(x); ax.set_xticklabels([r["label"] for r in rows], fontsize=7)
+        ax.set_ylabel(ylabel)
+        if key in ("pr", "norm_growth"):
+            ax.set_yscale("log")
+        if key == "align":
+            ax.axhline(0, color="0.4", lw=.8)
+    fig.suptitle("Continuous feedback aligns perturbations onto a low-dimensional subspace", y=.995)
+    save(fig, out / "deep_perturbation_subspace.png", plt)
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs-root", default=str(REPO / "results" / "looped_expanded"))
@@ -882,6 +890,10 @@ def main():
         with open(out / "deep_R8_prompts.csv", "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=list(p8rows[0])); w.writeheader(); w.writerows(p8rows)
     figure_return_maps(root, out, plt)
+    ps_rows = figure_perturbation_subspace(root, out, plt)
+    if ps_rows:
+        with open(out / "deep_perturbation_subspace.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(ps_rows[0])); w.writeheader(); w.writerows(ps_rows)
     figure_layer_pass(root, out, plt)
     figure_layer_loc(root, out, plt)
     tb_rows = figure_trained_base_geometry(root, out, plt)

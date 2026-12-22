@@ -55,6 +55,7 @@ New dense $R$ sweeps test whether the earlier sparse maps hide transitions.
 - Selected $R=8$ regimes are continued to $N_{\mathrm{gen}}=3200$ with exact cache continuation.
 - Ouro $R=8$ prompt replication uses prompts 1–4.
 - Ouro-1.4B $R=6,7,8,9$ AR/LOOP runs at $N_{\mathrm{gen}}=1600$, $K=2$ test the neighborhood of the prompt-0 periodic transition.
+- Ouro-1.4B $R=2,8$ AR/LOOP runs with `--save-all-rows` at $N_{\mathrm{gen}}=400$, $K=4$ measure the dimensionality and alignment of the perturbation subspace.
 
 All dense runs save reference readout states for PCA, return maps, recurrence, and periodicity analysis.
 
@@ -88,6 +89,7 @@ A causal temperature-intervention queue resumes the same cache across $T=1\leftr
 - **RQA:** cosine recurrence plot at RR = 0.03, Theiler = 1; DET, LAM, and TT are descriptive.
 - **Power-law descriptor:** binned log-log fit of $a_t$ versus $t$ over a finite pre-saturation interval. It is not an asymptotic Lyapunov exponent.
 - **Local state maps:** exploratory kNN linear maps with shuffled-state controls. These are not used as stand-alone evidence in the final report.
+- **Perturbation subspace:** PCA participation ratio, leading variance fraction, median cosine alignment between successive perturbation vectors, and median norm growth from `h_rows_read`.
 
 ## 9. Controls and artifacts
 

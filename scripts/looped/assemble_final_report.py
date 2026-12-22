@@ -59,6 +59,7 @@ def main() -> None:
         "deep_ar_threshold.png",
         "deep_phase_ouro14_fp32.png", "deep_phase_ouro26_fp32.png", "deep_phase_huginn_fp32.png",
         "deep_R_token_vs_state.png", "deep_R_response_curves.png", "deep_R_period.png", "deep_R_closure.png", "deep_return_maps.png",
+        "deep_perturbation_subspace.png",
         "deep_layer_loc_inkling.png", "deep_layer_loc_ouro14_fp32.png",
         "deep_layer_loc_ouro26_fp32.png", "deep_layer_loc_huginn_fp32.png",
         "deep_long_inkling.png", "deep_powerlaws.png", "deep_temp_geometry.png",
@@ -75,6 +76,7 @@ def main() -> None:
 
     exec_summary = [
         "- **Recurrence depth is a bifurcation parameter.** Ouro-1.4B approaches a period-6 token/state cycle at $R=8$, while Huginn is stable at $R=2$, divergent at $R=4$, stable again at $R=8$, and divergent at $R=16$.",
+        "- **Continuous feedback organizes the perturbation subspace.** At Ouro-1.4B $R=2$, LOOP concentrates variance into about two effective directions and aligns successive perturbations; AR remains high-dimensional and unaligned. At $R=8$, LOOP broadens the subspace but produces roughly $3.7\\times10^3$ median norm growth.",
         "- **Token stability is not state stability.** Huginn $R=8$ has no sustained token divergence but about $18\\times$ hidden-state amplification. Trained Inkling LOOP fixes its argmax after step 638; its response remains elevated and rises again late, reaching roughly $5\\times10^5$ by step 3200.",
         "- **Recurrence amplifies in specific layers.** Dense layer probes show strong middle-layer pass-to-pass gain in post-trained Inkling, while Base is close to neutral.",
         "- **Large feedback temperature produces a degenerate token fixed point in trained Ouro.** Ouro-1.4B repeats EOS and Ouro-2.6B repeats a short word fragment, while random Ouro-1.4B initializations remain diffuse at the same temperature. The stabilization is learned rather than generic.",
@@ -87,6 +89,7 @@ def main() -> None:
         ("Closed-loop saturation", "Trained models saturate in high-margin regimes", "Tokens can saturate while hidden states keep drifting or amplifying"),
         ("Margin regulation", "$m_t/T$ explains entry into high-margin regimes", "Useful but not sufficient: fixed tokens and high margin do not imply a fixed state"),
         ("Recurrence depth", "Not a control in the earlier manuscript", "$R$ creates periodic token regimes, open drift, and non-monotonic transitions"),
+        ("Perturbation geometry", "Local block Jacobians stretch but rotate", "End-to-end LOOP feedback can align perturbations onto a low-dimensional subspace; AR does not"),
         ("Random control", "randQwen stays low-margin and amplifies slowly", "Checkpoint-specific; random Ouro remains diffuse at high $T$, and Base is pretrained rather than random"),
         ("Recurrence plots", "DET/LAM are descriptive", "Same; used alongside return maps, periodicity, and PCA geometry"),
     ], ["Topic", "Earlier main.tex", "New looped-model result"])
