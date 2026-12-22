@@ -50,6 +50,8 @@ def read_csv(path):
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     OUT_FIG.mkdir(parents=True, exist_ok=True)
+    for old in OUT_FIG.glob("*.png"):
+        old.unlink()
     shutil.copy2(ROOT / "analysis" / "expanded_summary.csv", OUT_DIR / "expanded_summary.csv")
     shutil.copy2(REPO / "looped_expanded_methods.md", OUT_DIR / "looped_expanded_methods.md")
 
@@ -60,7 +62,7 @@ def main() -> None:
         "deep_layer_loc_inkling.png", "deep_layer_loc_ouro14_fp32.png",
         "deep_layer_loc_ouro26_fp32.png", "deep_layer_loc_huginn_fp32.png",
         "deep_long_inkling.png", "deep_powerlaws.png", "deep_temp_geometry.png",
-        "deep_temp_trained_random.png",
+        "deep_temp_trained_random.png", "deep_trained_base_geometry.png",
     ]
     missing = [name for name in required if not (DEEP / name).exists()]
     if missing:
@@ -73,7 +75,7 @@ def main() -> None:
         "- **Recurrence depth is a bifurcation parameter.** Ouro-1.4B approaches a period-6 token/state cycle at $R=8$, while Huginn is stable at $R=2$, divergent at $R=4$, stable again at $R=8$, and divergent at $R=16$.",
         "- **Token stability is not state stability.** Huginn $R=8$ has no sustained token divergence but about $18\\times$ hidden-state amplification. Trained Inkling LOOP fixes its argmax after step 638; its response remains elevated and rises again late, reaching roughly $5\\times10^5$ by step 3200.",
         "- **Recurrence amplifies in specific layers.** Dense layer probes show strong middle-layer pass-to-pass gain in post-trained Inkling, while Base is close to neutral.",
-        "- **Large feedback temperature produces a degenerate EOS fixed point in trained Ouro.** Random initializations remain diffuse at the same temperature, so the stabilization is learned rather than generic.",
+        "- **Large feedback temperature produces a degenerate token fixed point in trained Ouro.** Ouro-1.4B repeats EOS and Ouro-2.6B repeats a short word fragment, while random Ouro-1.4B initializations remain diffuse at the same temperature. The stabilization is learned rather than generic.",
         "- **Inkling Base is a pretrained looped checkpoint released before post-training, not a random initialization.** It diverges earlier in LOOP than the post-trained checkpoint; this is a latency result, not an inference-speed result.",
         "- **The bfloat16 $r=0$ Inkling divergence is a numerical-floor artifact.** Finite-radius claims use resolved FP32 perturbations and explicit floor controls.",
     ]
@@ -120,11 +122,13 @@ def main() -> None:
     ltable = md(ltable_rows, ["Run", "last token change", "constant suffix", "a(800)", "a(1600)", "a(3200)", "late log-slope", "period"])
 
     high_t = md([
-        ("0.5", "structured repetitive list", "0.001", "0.00"),
-        ("1", "repeated phrase / token", "0.018", "0.02"),
-        ("2", "repeated `<|endoftext|>`", "6.01", "1.00"),
-        ("4", "repeated `<|endoftext|>`", "6.27", "1.00"),
-    ], ["T", "end behavior", "end entropy", "end EOS fraction"])
+        ("Ouro-1.4B", "0.5", "structured repetitive list", "0.001", "0.00"),
+        ("Ouro-1.4B", "1", "repeated phrase / token", "0.018", "0.02"),
+        ("Ouro-1.4B", "2", "repeated `<|endoftext|>`", "6.01", "1.00"),
+        ("Ouro-1.4B", "4", "repeated `<|endoftext|>`", "6.27", "1.00"),
+        ("Ouro-2.6B", "2", "repeated word fragment", "5.08", "0.01"),
+        ("Ouro-2.6B", "4", "repeated word fragment", "6.36", "0.00"),
+    ], ["Model", "T", "end behavior", "end entropy", "end EOS fraction"])
 
     values = {
         "{{GENERATED_UTC}}": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),

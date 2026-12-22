@@ -99,6 +99,8 @@ The clearest new result comes from holding $r$ fixed and sweeping $R$. AR trajec
 
 {{R8_PROMPT_TABLE}}
 
+The $R=8$ periodic regime is not universal across prompts: on prompts 1–4, Ouro-1.4B LOOP ranges from no sustained token divergence to full divergence, and AR does not reproduce the prompt-0 divergence. The mechanism is therefore a prompt-conditioned bifurcation, not an architecture-wide law.
+
 The scientific interpretation is not "high DET means chaos." It is narrower and more useful: **$R$ controls whether the continuous feedback trajectory closes, drifts, or becomes periodic, and those regimes need not coincide with token-level divergence.**
 
 ## 4. Where recurrence amplifies the perturbation
@@ -139,11 +141,11 @@ This is the strongest qualification to the earlier saturation picture: **high ma
 
 The useful question is not whether every curve can be fit by a power law. It is whether the pre-saturation exponent changes with $R$, post-training, or feedback temperature. The current evidence supports a broad power-law-like regime in several trained models, but not a universal exponent.
 
-## 7. High feedback temperature: degenerate EOS, not generic "garbage"
+## 7. High feedback temperature: degenerate token fixed points, not generic "garbage"
 
 ![High-temperature geometry](looped_report/figures/deep_temp_geometry.png)
 
-**Figure 15.** End-of-run token entropy, EOS fraction, periodicity, normalized margin, state speed, and PCA participation ratio versus feedback temperature $T$. In trained Ouro, large $T$ drives the argmax to a fixed end-of-text token. The predictive distribution can remain high-entropy while the emitted token is degenerate.
+**Figure 15.** End-of-run token entropy, EOS fraction, periodicity, normalized margin, state speed, and PCA participation ratio versus feedback temperature $T$. In trained Ouro, large $T$ drives the argmax to a fixed token: EOS in Ouro-1.4B and a repeated word fragment in Ouro-2.6B. The predictive distribution can remain high-entropy while the emitted token is degenerate.
 
 ![Trained versus random at high temperature](looped_report/figures/deep_temp_trained_random.png)
 
@@ -151,13 +153,17 @@ The useful question is not whether every curve can be fit by a power law. It is 
 
 {{HIGH_T_TABLE}}
 
-The decoded sequences make the mechanism concrete: moderate temperature produces repetitive but structured text; large temperature produces repeated `<|endoftext|>`. This is a degenerate fixed point of the full model, not evidence that the hidden state has stopped moving.
+The decoded sequences make the mechanism concrete: moderate temperature produces repetitive but structured text; large temperature produces a degenerate argmax fixed point. Ouro-1.4B repeats `<|endoftext|>`, while Ouro-2.6B repeats a short word fragment. This is not evidence that the hidden state has stopped moving.
 
 ## 8. Precision floor and matched trained/Base controls
 
+![Matched trained/Base geometry](looped_report/figures/deep_trained_base_geometry.png)
+
+**Figure 17.** Matched Inkling trained/Base LOOP dynamics at $r=30$, $R=3$, prompt 0. Base has higher token entropy and a higher-dimensional PCA footprint, while trained Inkling moves faster in state space. Both reach similar final amplification, so "faster divergence" is specifically a token-latency statement.
+
 ![Zero-radius floor](looped_report/figures/final_inkling_zero_radius_floor.png)
 
-**Figure 17.** The bfloat16 matched Inkling grid diverges at exactly $r=0$, with nonzero initial readout separation. Those runs are floor-flagged. FP32 $r=0.001$ provides a resolved perturbation scale for the trained/Base comparison.
+**Figure 18.** The bfloat16 matched Inkling grid diverges at exactly $r=0$, with nonzero initial readout separation. Those runs are floor-flagged. FP32 $r=0.001$ provides a resolved perturbation scale for the trained/Base comparison.
 
 The Base checkpoint is not a random control and "faster" here means **earlier token divergence and shorter latency**, not inference speed. At $r=0.001$, Base LOOP reaches full window divergence with median first flip 32, while post-trained Inkling is partial and slow. Seeds 7102 and 7103 replicate this contrast; Base AR remains stable.
 

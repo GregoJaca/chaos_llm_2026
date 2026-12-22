@@ -566,7 +566,7 @@ def figure_temp_geometry(root, out, plt):
                 ax.set_title("Ouro-1.4B" if i == 0 else "Ouro-2.6B")
             if key == "margin_norm_end":
                 ax.axhline(1, color="0.4", ls="--", lw=.8)
-    fig.suptitle("High feedback temperature collapses onto a degenerate EOS fixed point", y=.995)
+    fig.suptitle("High feedback temperature collapses onto degenerate token fixed points", y=.995)
     save(fig, out / "deep_temp_geometry.png", plt)
     return rows
 
@@ -728,6 +728,55 @@ def collect_R8_prompts(root):
     return rows
 
 
+def figure_trained_base_geometry(root, out, plt):
+    specs = [("inkling_bf16", "Inkling trained", "#1f77b4"), ("inkling_base_bf16", "Inkling Base", "#d62728")]
+    runs = {}
+    for tag, label, color in specs:
+        p = root / tag / "p0" / "match" / "r30" / "R3" / "p0" / "loop" / "softloop.npz"
+        if p.exists():
+            runs[tag] = load_npz(p)
+    if len(runs) < 2:
+        return []
+    fig, axes = plt.subplots(2, 2, figsize=(13, 7.8))
+    pool = np.concatenate([np.asarray(z["h_ref_read"], dtype=np.float64) for z in runs.values()], axis=0)
+    _, basis = pca(pool, 10)
+    rows = []
+    for tag, label, color in specs:
+        z = runs[tag]; a = response_curve(z); t = np.arange(1, len(a)+1)
+        axes[0, 0].semilogx(t, a, color=color, lw=1.6, label=label)
+        axes[0, 1].semilogx(t, z["ent_ref"], color=color, lw=1.0, alpha=.7, label=label)
+        proj, _ = pca(z["h_ref_read"], 10, basis=basis)
+        sc = axes[1, 0].scatter(proj[:, 0], proj[:, 1], c=t, s=7, cmap="viridis", alpha=.65, label=label)
+        axes[1, 0].plot(proj[:, 0], proj[:, 1], color=color, lw=.4, alpha=.35)
+        speed = np.median(np.linalg.norm(np.diff(proj[:, :3], axis=0), axis=1))
+        period, per = period_score(z["top1_ref"])
+        rows.append(dict(tag=tag, label=label, pca_pr=participation_ratio(z["h_ref_read"]), speed=speed,
+                         unique=int(np.unique(z["top1_ref"]).size), entropy=float(np.mean(z["ent_ref"])),
+                         period=per, period_score=period, amp=float(a[-1])))
+    axes[0, 0].axhline(1, color="0.4", ls="--", lw=.8)
+    axes[0, 0].set_xlabel("generated-token step t"); axes[0, 0].set_ylabel("a(t)")
+    axes[0, 0].set_title("Normalized response"); axes[0, 0].legend(frameon=False)
+    axes[0, 1].set_xlabel("generated-token step t"); axes[0, 1].set_ylabel("reference token entropy")
+    axes[0, 1].set_title("Token uncertainty")
+    axes[1, 0].set_xlabel("PC1 (pooled basis)"); axes[1, 0].set_ylabel("PC2")
+    axes[1, 0].set_title("State geometry at r=30, R=3"); axes[1, 0].legend(frameon=False)
+    fig.colorbar(sc, ax=axes[1, 0], fraction=.046, pad=.02, label="token step t")
+    axes[1, 1].axis("off")
+    txt = "\n".join([
+        f"PCA participation ratio: {rows[0]['pca_pr']:.1f} vs {rows[1]['pca_pr']:.1f}",
+        f"median PC speed: {rows[0]['speed']:.2f} vs {rows[1]['speed']:.2f}",
+        f"unique tokens: {rows[0]['unique']} vs {rows[1]['unique']}",
+        f"period score: {rows[0]['period_score']:.3f} vs {rows[1]['period_score']:.3f}",
+        "",
+        "values are trained vs Base",
+    ])
+    axes[1, 1].text(.02, .95, txt, va="top", ha="left", fontsize=9, family="monospace")
+    axes[1, 1].set_title("Complementary state and token metrics")
+    fig.suptitle("Matched Inkling trained/Base dynamics at r=30, R=3", y=.995)
+    save(fig, out / "deep_trained_base_geometry.png", plt)
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs-root", default=str(REPO / "results" / "looped_expanded"))
@@ -747,6 +796,10 @@ def main():
     figure_return_maps(root, out, plt)
     figure_layer_pass(root, out, plt)
     figure_layer_loc(root, out, plt)
+    tb_rows = figure_trained_base_geometry(root, out, plt)
+    if tb_rows:
+        with open(out / "deep_trained_base_geometry.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(tb_rows[0])); w.writeheader(); w.writerows(tb_rows)
     long_rows = figure_long_inkling(root, out, plt)
     temp_rows = figure_temp_geometry(root, out, plt)
     tr_rows = figure_temp_trained_random(root, out, plt)

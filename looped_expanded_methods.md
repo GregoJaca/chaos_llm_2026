@@ -54,6 +54,7 @@ New dense $R$ sweeps test whether the earlier sparse maps hide transitions.
 - Huginn-0125: $r=0.1$, $R=1,\ldots,16$, AR and LOOP, $N_{\mathrm{gen}}=800$, $K=8$ on spark.
 - Selected $R=8$ regimes are continued to $N_{\mathrm{gen}}=3200$ with exact cache continuation.
 - Ouro $R=8$ prompt replication uses prompts 1–4.
+- Ouro-1.4B $R=6,7,8,9$ AR/LOOP runs at $N_{\mathrm{gen}}=1600$, $K=2$ test the neighborhood of the prompt-0 periodic transition.
 
 All dense runs save reference readout states for PCA, return maps, recurrence, and periodicity analysis.
 
