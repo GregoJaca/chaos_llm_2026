@@ -58,7 +58,7 @@ def main() -> None:
     required = [
         "deep_ar_threshold.png",
         "deep_phase_ouro14_fp32.png", "deep_phase_ouro26_fp32.png", "deep_phase_huginn_fp32.png",
-        "deep_R_token_vs_state.png", "deep_R_period.png", "deep_R_closure.png", "deep_return_maps.png",
+        "deep_R_token_vs_state.png", "deep_R_response_curves.png", "deep_R_period.png", "deep_R_closure.png", "deep_return_maps.png",
         "deep_layer_loc_inkling.png", "deep_layer_loc_ouro14_fp32.png",
         "deep_layer_loc_ouro26_fp32.png", "deep_layer_loc_huginn_fp32.png",
         "deep_long_inkling.png", "deep_powerlaws.png", "deep_temp_geometry.png",

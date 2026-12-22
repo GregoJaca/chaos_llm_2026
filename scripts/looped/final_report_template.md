@@ -65,7 +65,7 @@ The practical implication is that a single "critical radius" is not a model prop
 
 ## 3. Recurrence depth creates periodic token regimes and silent state drift
 
-The clearest new result comes from holding $r$ fixed and sweeping $R$. AR trajectories tend to form closed loops in a pooled PCA projection. LOOP trajectories at small $R$ often drift along an open curve, even when the emitted token is constant. At larger $R$, some models lock onto short periodic token cycles.
+The clearest new result comes from holding $r$ and prompt 0 fixed and sweeping $R$. AR trajectories tend to form closed loops in a pooled PCA projection. LOOP trajectories at small $R$ often drift along an open curve, even when the emitted token is constant. At larger $R$, some models lock onto short periodic token cycles.
 
 ![Ouro-1.4B phase geometry](looped_report/figures/deep_phase_ouro14_fp32.png)
 
@@ -82,6 +82,10 @@ The clearest new result comes from holding $r$ fixed and sweeping $R$. AR trajec
 ![Token versus state across R](looped_report/figures/deep_R_token_vs_state.png)
 
 **Figure 5.** Token divergence and hidden-state amplification versus $R$. Solid lines are window-diverged fractions; dashed lines are $a_{N_{\mathrm{gen}}}$. The dotted line marks $a_t=1$. Huginn $R=8$ is the cleanest dissociation: no sustained token divergence, but roughly 18-fold hidden-state amplification.
+
+![LOOP response across R](looped_report/figures/deep_R_response_curves.png)
+
+**Figure 5b.** Full LOOP response curves for the same $R$ values. The divergence-free Huginn $R=8$ trajectory still separates in hidden state, while the divergent $R=4$ and $R=16$ trajectories amplify much more.
 
 ![Periodicity across R](looped_report/figures/deep_R_period.png)
 
@@ -107,7 +111,7 @@ The scientific interpretation is not "high DET means chaos." It is narrower and 
 
 ![Dense Inkling layer localization](looped_report/figures/deep_layer_loc_inkling.png)
 
-**Figure 9.** Dense all-layer Inkling LOOP response at token 1. Post-trained Inkling has strong pass-to-pass amplification through the middle layers; Base is close to neutral. This is a mechanistic difference, not an inference-speed comparison.
+**Figure 9.** Dense all-layer Inkling LOOP pass-to-pass gain at token 1. Post-trained Inkling has strong amplification through the middle layers; Base is close to neutral. This is a mechanistic difference, not an inference-speed comparison.
 
 ![Ouro-1.4B layer gain](looped_report/figures/deep_layer_loc_ouro14_fp32.png)
 
@@ -149,7 +153,7 @@ The useful question is not whether every curve can be fit by a power law. It is 
 
 ![Trained versus random at high temperature](looped_report/figures/deep_temp_trained_random.png)
 
-**Figure 16.** At $T=2$ and the same $r=0.1$, trained Ouro-1.4B ends on EOS, while random initializations remain diffuse and do not collapse to EOS. High-temperature stabilization is therefore a property of the learned system, not an automatic consequence of smoothing the feedback distribution.
+**Figure 16.** At $T=2$, $r=0.1$, and prompt 0, trained Ouro-1.4B ends on EOS, while random initializations remain diffuse and do not collapse to EOS. High-temperature stabilization is therefore a property of the learned system, not an automatic consequence of smoothing the feedback distribution.
 
 {{HIGH_T_TABLE}}
 
@@ -165,7 +169,7 @@ The decoded sequences make the mechanism concrete: moderate temperature produces
 
 **Figure 18.** The bfloat16 matched Inkling grid diverges at exactly $r=0$, with nonzero initial readout separation. Those runs are floor-flagged. FP32 $r=0.001$ provides a resolved perturbation scale for the trained/Base comparison.
 
-The Base checkpoint is not a random control and "faster" here means **earlier token divergence and shorter latency**, not inference speed. At $r=0.001$, Base LOOP reaches full window divergence with median first flip 32, while post-trained Inkling is partial and slow. Seeds 7102 and 7103 replicate this contrast; Base AR remains stable.
+The Base checkpoint is not a random control and "faster" here means **earlier token divergence and shorter latency**, not inference speed. Both checkpoints use the same looped architecture; Base is the pretrained checkpoint released before post-training. At $r=0.001$, Base LOOP reaches full window divergence with median first flip 32, while post-trained Inkling is partial and slow. Seeds 7102 and 7103 replicate this contrast; Base AR remains stable.
 
 ## 9. Relation to `main.tex`
 
@@ -174,8 +178,8 @@ The Base checkpoint is not a random control and "faster" here means **earlier to
 The earlier manuscript established that greedy divergence is a threshold crossing, that continuous amplification requires feedback, and that trained models often saturate in high-margin regimes. The looped-model results support those points but add three important qualifications:
 
 1. **Recurrence depth is a control parameter.** $R$ can create periodic token attractors, open state drift, and non-monotonic transitions.
-2. **Token saturation is not state saturation.** Inkling and Huginn continue to amplify hidden states after the argmax becomes fixed or periodic.
-3. **High-temperature stabilization is learned.** Trained Ouro collapses to EOS at large $T$, whereas random weights remain diffuse.
+2. **Token saturation is not state saturation.** Inkling and Huginn can remain in an elevated hidden-response regime after the argmax becomes fixed or periodic.
+3. **High-temperature stabilization is learned.** Trained Ouro collapses to a degenerate token fixed point at large $T$, whereas random Ouro-1.4B weights remain diffuse.
 
 ## 10. What is established, and what is not
 
@@ -185,7 +189,7 @@ The earlier manuscript established that greedy divergence is a threshold crossin
 - $R$ changes periodicity, trajectory closure, and hidden-state gain.
 - Token divergence and hidden-state amplification can dissociate.
 - Post-trained Inkling and Base differ in layer-resolved recurrent gain and token-divergence latency.
-- Large $T$ can produce a degenerate EOS fixed point in trained Ouro.
+- Large $T$ can produce a degenerate token fixed point in trained Ouro.
 - The $r=0$ bfloat16 Inkling divergence is a numerical-floor artifact.
 
 **Not established:**

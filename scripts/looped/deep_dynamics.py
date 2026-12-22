@@ -777,6 +777,48 @@ def figure_trained_base_geometry(root, out, plt):
     return rows
 
 
+def figure_R_response_curves(root, out, plt):
+    specs = [("ouro14_fp32", .001, [1, 2, 4, 8], "Ouro-1.4B"),
+             ("ouro26_fp32", .001, [1, 2, 4, 8], "Ouro-2.6B"),
+             ("huginn_fp32", .1, [2, 4, 8, 16], "Huginn-0125")]
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.6))
+    for ax, (tag, r, Rs, label) in zip(axes, specs):
+        for R, color in zip(Rs, ("#1f77b4", "#d62728", "#2ca02c", "#9467bd")):
+            dense = root / "dense_R" / tag / f"r{r:g}" / f"R{R}" / "loop" / "softloop.npz"
+            old = root / tag / "p0" / "rR" / f"r{r:g}" / f"R{R}" / "loop" / "softloop.npz"
+            p = dense if dense.exists() else old
+            if not p.exists():
+                continue
+            z = load_npz(p); a = response_curve(z); t = np.arange(1, len(a)+1)
+            period, per = period_score(z["top1_ref"])
+            ax.loglog(t, a, color=color, lw=1.5, label=f"R={R} (period {per})")
+        ax.axhline(1, color="0.4", ls="--", lw=.8)
+        ax.set_xlabel("generated-token step t"); ax.set_ylabel("a(t)")
+        ax.set_title(label); ax.legend(frameon=False, fontsize=7)
+    fig.suptitle("LOOP response growth across recurrence depth", y=.995)
+    save(fig, out / "deep_R_response_curves.png", plt)
+
+
+def collect_R_transition(root):
+    rows = []
+    base = root / "R_transition" / "ouro14_fp32"
+    for R in (6, 7, 8, 9):
+        for mode in ("ar", "loop"):
+            p = base / f"R{R}" / mode / "softloop.npz"
+            if not p.exists():
+                continue
+            z = load_npz(p); fl = np.asarray(z["flips"], dtype=bool)
+            if fl.shape[1] >= 50:
+                c = np.concatenate([np.zeros((fl.shape[0], 1), int), np.cumsum(fl.astype(int), axis=1)], axis=1)
+                win = float(np.mean((c[:, 50:] - c[:, :-50] >= 25).any(axis=1)))
+            else:
+                win = float(fl.any(axis=1).mean())
+            period, per = period_score(z["top1_ref"])
+            rows.append(dict(R=R, mode=mode, n=fl.shape[1], win=win, amp=float(response_curve(z)[-1]),
+                             period=per, period_score=period, path=str(p)))
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs-root", default=str(REPO / "results" / "looped_expanded"))
@@ -789,7 +831,12 @@ def main():
     figure_phase_R(root, out, plt)
     rrows = collect_R_metrics(root)
     figure_R_metrics(rrows, out, plt)
+    figure_R_response_curves(root, out, plt)
     p8rows = collect_R8_prompts(root)
+    trrows = collect_R_transition(root)
+    if trrows:
+        with open(out / "deep_R_transition.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(trrows[0])); w.writeheader(); w.writerows(trrows)
     if p8rows:
         with open(out / "deep_R8_prompts.csv", "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=list(p8rows[0])); w.writeheader(); w.writerows(p8rows)

@@ -24,6 +24,10 @@ def main() -> None:
 
     md_path = Path(args.markdown)
     pdf_path = Path(args.pdf)
+    if md_path.stem != pdf_path.stem:
+        raise RuntimeError(f"Markdown/PDF name mismatch: {md_path.stem} vs {pdf_path.stem}")
+    if list(pdf_path.parent.glob("*.zip")):
+        raise RuntimeError("Unexpected ZIP archive in report directory")
     text = md_path.read_text(encoding="utf-8")
     links = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", text)
     missing = [link for link in links if not (REPO / link).exists()]
