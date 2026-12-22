@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.spatial import cKDTree
+from scipy.ndimage import median_filter
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -243,18 +244,27 @@ def figure_powerlaws(root, out, plt):
     ]
     fig, axes = plt.subplots(2, 3, figsize=(14, 7.8))
     rows = []
-    for ax, (tag, sub, label) in zip(axes.ravel(), specs):
+    for ax, (tag, sub, model_label) in zip(axes.ravel(), specs):
         for mode, color in (("ar", "#1f77b4"), ("loop", "#2ca02c")):
             p = root / tag / "p0" / sub / mode / "softloop.npz"
-            if not p.exists():
+            long = root / "long_inkling" / tag / "r0.001" / mode
+            if long.exists():
+                z = load_run(long)
+            elif p.exists():
+                z = load_npz(p)
+            else:
                 continue
-            z = load_npz(p); a = response_curve(z); t = np.arange(1, len(a) + 1)
+            a = response_curve(z); t = np.arange(1, len(a) + 1)
             fit = powerlaw_fit(t, a)
-            ax.loglog(t, a, color=color, lw=1.6, label=f"{mode.upper()} α={fit['alpha']:.2f}")
+            label = mode.upper()
+            if mode == "loop" and not tag.startswith("inkling") and np.isfinite(fit["alpha"]) and fit["alpha"] > 0:
+                label += f" α={fit['alpha']:.2f}"
+            ax.loglog(t, a, color=color, lw=.7, alpha=.25)
+            ax.loglog(t, median_filter(a, size=31, mode="nearest"), color=color, lw=1.7, label=label)
             rows.append(dict(tag=tag, mode=mode, **fit))
         ax.axhline(1, color="0.55", lw=.8, ls="--")
         ax.set_xlabel("generated-token step t"); ax.set_ylabel("a(t) = dh(t)/dh(1)")
-        ax.set_title(label); ax.legend(frameon=False, fontsize=7)
+        ax.set_title(model_label); ax.legend(frameon=False, fontsize=7)
     fig.suptitle("Pre-saturation response growth and power-law fits", y=.995)
     save(fig, out / "deep_powerlaws.png", plt)
     return rows
@@ -460,20 +470,29 @@ def figure_long_inkling(root, out, plt):
         ent = np.asarray(z["ent_ref"], dtype=np.float64)
         states = np.asarray(z["h_ref_read"], dtype=np.float64)
         norm = np.linalg.norm(states, axis=1)
-        axes[0, 0].loglog(t, a, color=color, ls=ls, lw=1.6, label=label)
-        axes[0, 1].semilogx(t, ent, color=color, ls=ls, lw=1.0, alpha=.8, label=label)
-        axes[1, 0].semilogx(t, norm / max(np.median(norm[:50]), 1e-30), color=color, ls=ls, lw=1.3, label=label)
+        axes[0, 0].loglog(t, a, color=color, ls=ls, lw=.7, alpha=.25)
+        axes[0, 0].loglog(t, median_filter(a, size=51, mode="nearest"), color=color, ls=ls, lw=1.8, label=label)
+        axes[0, 1].semilogx(t, ent, color=color, ls=ls, lw=.6, alpha=.2)
+        axes[0, 1].semilogx(t, median_filter(ent, size=51, mode="nearest"), color=color, ls=ls, lw=1.5, label=label)
+        axes[1, 0].semilogx(t, norm / max(np.median(norm[:50]), 1e-30), color=color, ls=ls, lw=.6, alpha=.2)
+        axes[1, 0].semilogx(t, median_filter(norm / max(np.median(norm[:50]), 1e-30), size=51, mode="nearest"), color=color, ls=ls, lw=1.5, label=label)
         slopes = []
         for lo, hi in ((1, 800), (800, 1600), (1600, 3200)):
             ok = (t >= lo) & (t <= hi) & (a > 0)
             slopes.append(float(np.polyfit(np.log(t[ok]), np.log(a[ok]), 1)[0]) if ok.sum() > 5 else float("nan"))
         period, p = period_score(z["top1_ref"])
+        changes = np.flatnonzero(np.asarray(z["top1_ref"])[1:] != np.asarray(z["top1_ref"])[:-1]) + 1
+        last_change = int(changes[-1]) if len(changes) else -1
         rows.append(dict(tag=tag, mode=mode, n=len(t), slope_1_800=slopes[0], slope_800_1600=slopes[1],
                          slope_1600_3200=slopes[2], period=p, period_score=period,
+                         a_800=float(a[min(799, len(a)-1)]), a_1600=float(a[min(1599, len(a)-1)]), a_3200=float(a[-1]),
+                         last_token_change=last_change, constant_suffix=len(t)-last_change-1,
                          unique_frac=float(np.unique(z["top1_ref"]).size / len(t)),
                          entropy_end=float(np.mean(ent[-200:])), response_end=float(a[-1])))
     axes[0, 0].axhline(1, color="0.45", ls="--", lw=.8)
     axes[0, 0].axvline(800, color="0.65", ls=":", lw=.8)
+    axes[0, 0].axvline(638, color="#d62728", ls=":", lw=.8)
+    axes[0, 0].text(650, 1.3, "trained LOOP\ntoken fixes", color="#d62728", fontsize=7)
     axes[0, 0].set_xlabel("generated-token step t"); axes[0, 0].set_ylabel("a(t) = dh(t)/dh(1)")
     axes[0, 0].set_title("Continued normalized response"); axes[0, 0].legend(frameon=False, fontsize=7)
     axes[0, 1].set_xlabel("generated-token step t"); axes[0, 1].set_ylabel("reference token entropy")
@@ -489,8 +508,11 @@ def figure_long_inkling(root, out, plt):
             if mode != "loop" or (tag, mode) not in runs:
                 continue
             z = runs[(tag, mode)]; proj, _ = pca(z["h_ref_read"], 10, basis=basis)
-            sc = axes[1, 1].scatter(proj[:, 0], proj[:, 1], c=np.arange(len(proj)), s=5, cmap="viridis", alpha=.6, label=label)
-            axes[1, 1].plot(proj[:, 0], proj[:, 1], color=color, lw=.4, alpha=.4)
+            stride = max(1, len(proj) // 500)
+            sc = axes[1, 1].scatter(proj[::stride, 0], proj[::stride, 1], c=np.arange(len(proj))[::stride], s=6, cmap="viridis", alpha=.65, label=label)
+            axes[1, 1].plot(proj[::stride, 0], proj[::stride, 1], color=color, lw=.35, alpha=.25)
+            axes[1, 1].scatter(proj[0, 0], proj[0, 1], color="red", s=22, label="start")
+            axes[1, 1].scatter(proj[-1, 0], proj[-1, 1], color="black", s=24, marker="x", label="end")
         axes[1, 1].set_xlabel("PC1 (pooled basis)"); axes[1, 1].set_ylabel("PC2")
         axes[1, 1].set_title("Long-horizon LOOP phase portrait"); axes[1, 1].legend(frameon=False, fontsize=7)
     fig.suptitle("Exact cache continuation reveals the fate of slow Inkling divergence", y=.995)
@@ -611,7 +633,7 @@ def figure_ar_threshold(root, out, plt):
     fig, axes = plt.subplots(2, 3, figsize=(14, 7.6))
     for ax, tag in zip(axes.ravel(), tags):
         rr = []
-        for phase in ("fine", "ultrafine"):
+        for phase in ("fine_r", "ultrafine_r"):
             for p in (root / tag / "p0" / phase).glob("r*/ar/softloop.npz"):
                 rr.append((float(p.parents[1].name[1:]), load_npz(p)))
         if not rr:
@@ -628,11 +650,82 @@ def figure_ar_threshold(root, out, plt):
                     c = np.concatenate([np.zeros((fl.shape[0], 1), int), np.cumsum(fl.astype(int), axis=1)], axis=1)
                     win = ((c[:, 50:] - c[:, :-50]) >= 25).any(axis=1)
                 vals.append(float(win.mean()))
-            ax.plot(radii, vals, marker="o", ms=3, lw=1.3, alpha=alpha, label=f"N={H}")
+            ax.plot(radii, vals, marker="o", ms=3, lw=1.3, alpha=alpha, label=f"N_gen={H}")
         ax.set_xscale("log"); ax.set_xlabel("perturbation radius r"); ax.set_ylabel("window-diverged fraction")
         ax.set_title(labels[tag]); ax.legend(frameon=False, ncol=2, fontsize=7)
     fig.suptitle("Greedy AR divergence is a horizon-dependent threshold crossing", y=.995)
     save(fig, out / "deep_ar_threshold.png", plt)
+
+
+def figure_layer_loc(root, out, plt):
+    # Inkling: dense all-layer pass response at two radii.
+    fig, axes = plt.subplots(2, 2, figsize=(13, 7.8))
+    for i, r in enumerate((0.001, 30.0)):
+        for j, (tag, label) in enumerate((("inkling_fp32", "trained"), ("inkling_base_fp32", "Base"))):
+            ax = axes[i, j]
+            p = root / "layer_loc" / tag / f"r{r:g}" / "loop" / "softloop.npz"
+            if not p.exists():
+                ax.axis("off"); continue
+            z = load_npz(p); dh = np.median(np.asarray(z["dh_lp"], dtype=np.float64)[:, :, :, 0], axis=0)
+            layers = np.asarray(z["layers"])
+            for pass_idx in range(1, dh.shape[1]):
+                gain = dh[:, pass_idx] / np.maximum(dh[:, pass_idx-1], 1e-12)
+                ax.plot(layers, gain, marker="o", ms=3, lw=1.4, label=f"pass {pass_idx+1}/{pass_idx}")
+            ax.axhline(1, color="0.4", ls="--", lw=.8)
+            ax.set_yscale("log"); ax.set_xlabel("physical layer"); ax.set_ylabel("median pass-to-pass gain")
+            ax.set_title(f"Inkling {label}, r={r:g}"); ax.legend(frameon=False, fontsize=7)
+    fig.suptitle("Dense layer localization of Inkling recurrence", y=.995)
+    save(fig, out / "deep_layer_loc_inkling.png", plt)
+
+    # Ouro and Huginn: incremental pass gain versus R.
+    for tag, label, Rs in (("ouro14_fp32", "Ouro-1.4B", [1, 2, 4, 8]),
+                            ("ouro26_fp32", "Ouro-2.6B", [1, 2, 4, 8]),
+                            ("huginn_fp32", "Huginn-0125", [1, 2, 4, 8])):
+        fig, axes = plt.subplots(1, 2, figsize=(13, 4.6))
+        for ax, mode in zip(axes, ("ar", "loop")):
+            for R, color in zip(Rs, ("#1f77b4", "#d62728", "#2ca02c", "#9467bd")):
+                p = root / "layer_loc" / tag / f"R{R}" / mode / "softloop.npz"
+                if not p.exists():
+                    continue
+                z = load_npz(p); dh = np.median(np.asarray(z["dh_lp"], dtype=np.float64)[:, :, :, 0], axis=0)
+                layers = np.asarray(z["layers"])
+                if dh.shape[1] < 2:
+                    continue
+                gains = np.stack([dh[:, p] / np.maximum(dh[:, p-1], 1e-12) for p in range(1, dh.shape[1])], axis=0)
+                med = np.median(gains, axis=0)
+                q25 = np.quantile(gains, .25, axis=0); q75 = np.quantile(gains, .75, axis=0)
+                ax.plot(layers, med, marker="o", ms=3, lw=1.5, color=color, label=f"R={R}")
+                ax.fill_between(layers, q25, q75, color=color, alpha=.12)
+            ax.axhline(1, color="0.4", ls="--", lw=.8)
+            ax.set_yscale("log"); ax.set_xlabel("physical layer"); ax.set_ylabel("median pass-to-pass gain")
+            ax.set_title(f"{label} — {mode.upper()}"); ax.legend(frameon=False, fontsize=6.5, ncol=2)
+        fig.suptitle(f"{label}: recurrence-depth gain by layer", y=.995)
+        save(fig, out / f"deep_layer_loc_{tag}.png", plt)
+
+
+def collect_R8_prompts(root):
+    rows = []
+    for tag in ("ouro14_fp32", "ouro26_fp32"):
+        for pi in range(5):
+            for mode in ("ar", "loop"):
+                candidates = [
+                    root / "dense_R_prompts_retry" / tag / "R8" / f"p{pi}" / mode / "softloop.npz",
+                    root / "dense_R_prompts" / tag / "R8" / f"p{pi}" / mode / "softloop.npz",
+                    root / "dense_R" / tag / "r0.001" / "R8" / mode / "softloop.npz" if pi == 0 else None,
+                ]
+                p = next((q for q in candidates if q is not None and q.exists()), None)
+                if p is None:
+                    continue
+                z = load_npz(p); fl = np.asarray(z["flips"], dtype=bool)
+                if fl.shape[1] >= 50:
+                    c = np.concatenate([np.zeros((fl.shape[0], 1), int), np.cumsum(fl.astype(int), axis=1)], axis=1)
+                    win = float(np.mean((c[:, 50:] - c[:, :-50] >= 25).any(axis=1)))
+                else:
+                    win = float(fl.any(axis=1).mean())
+                period, per = period_score(z["top1_ref"])
+                rows.append(dict(tag=tag, prompt=pi, mode=mode, win=win, amp=float(response_curve(z)[-1]),
+                                 period=per, period_score=period, n=fl.shape[1], path=str(p)))
+    return rows
 
 
 def main():
@@ -647,8 +740,13 @@ def main():
     figure_phase_R(root, out, plt)
     rrows = collect_R_metrics(root)
     figure_R_metrics(rrows, out, plt)
+    p8rows = collect_R8_prompts(root)
+    if p8rows:
+        with open(out / "deep_R8_prompts.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(p8rows[0])); w.writeheader(); w.writerows(p8rows)
     figure_return_maps(root, out, plt)
     figure_layer_pass(root, out, plt)
+    figure_layer_loc(root, out, plt)
     long_rows = figure_long_inkling(root, out, plt)
     temp_rows = figure_temp_geometry(root, out, plt)
     tr_rows = figure_temp_trained_random(root, out, plt)

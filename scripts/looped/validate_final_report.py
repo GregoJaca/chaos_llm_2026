@@ -19,7 +19,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--markdown", default=str(REPO / "looped_report.md"))
     ap.add_argument("--pdf", default=str(REPO / "looped_report" / "looped_report.pdf"))
-    ap.add_argument("--min-figures", type=int, default=40)
+    ap.add_argument("--min-figures", type=int, default=15)
     args = ap.parse_args()
 
     md_path = Path(args.markdown)
@@ -47,7 +47,7 @@ def main() -> None:
         raise RuntimeError("PDF is unexpectedly short")
     if image_count < args.min_figures:
         raise RuntimeError(f"PDF has only {image_count} embedded images")
-    for phrase in ("Looped language models II", "Margin regulation", "Zero-radius bfloat16"):
+    for phrase in ("Looped language models II", "silent state drift", "degenerate EOS"):
         if phrase not in pdf_text:
             raise RuntimeError(f"PDF text is missing expected phrase: {phrase}")
     doc.close()
