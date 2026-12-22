@@ -77,6 +77,8 @@ Ouro temperature-geometry runs save reference states and token streams at $T\in\
 
 The analysis reports end-of-run entropy, EOS fraction, token-period match, $m_t/T$, state speed, and PCA participation ratio. Decoded token snippets are used only to identify the qualitative high-temperature fixed point.
 
+A causal temperature-intervention queue resumes the same cache across $T=1\leftrightarrow2$ and $T=1\leftrightarrow0.5$ switches at step 600. `--resume-allow-temp-change` permits the intervention while preserving all other generation parameters. This tests whether the high-temperature fixed point is absorbing.
+
 ## 8. Dynamics metrics
 
 - **Pooled PCA:** one basis per model is fit on the concatenated reference states across $R$ and mode, so panels share coordinates and axis limits.

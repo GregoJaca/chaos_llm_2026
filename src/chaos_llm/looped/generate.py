@@ -293,9 +293,10 @@ def run_job(ad, family, args):
             resume_meta = torch.load(args.resume_from, map_location=device)
         checks = {
             "R": R, "r": float(args.r), "mode": args.mode,
-            "temp": float(args.temp), "seed": int(args.seed),
-            "prompt_index": int(args.prompt_index),
+            "seed": int(args.seed), "prompt_index": int(args.prompt_index),
         }
+        if not args.resume_allow_temp_change:
+            checks["temp"] = float(args.temp)
         for key, value in checks.items():
             if key in resume_meta and resume_meta[key] != value:
                 raise ValueError(f"resume mismatch for {key}: {resume_meta[key]} != {value}")
@@ -626,6 +627,8 @@ def build_argparser():
                     help="save KV/recurrent cache and logits for exact continuation")
     ap.add_argument("--resume-from", default="",
                     help="trajectory_cache.pt from an earlier segment of the same run")
+    ap.add_argument("--resume-allow-temp-change", action="store_true",
+                    help="allow a temperature intervention when resuming")
     ap.add_argument("--out", required=True)
     return ap
 
