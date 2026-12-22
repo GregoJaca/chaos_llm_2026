@@ -67,7 +67,6 @@ rp_selected_src/
 
 # generated looped report web assets (PDF + figures are tracked)
 looped_report/katex/
-looped_report/looped_report.html
 looped_report/looped_report_final.html
 looped_report/looped_report_final.pdf
 looped_report/looped_report_final.md

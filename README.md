@@ -77,6 +77,19 @@ tokens.npz contains:
 - divergence_index: 1D int array, -1 if no divergence before stop
 - prompt_len: scalar int
 
+## Serving the looped report
+
+The looped report delivery links (e.g. `http://<tailnet-ip>:8898/looped_report.pdf`)
+are served from the `looped_report/` directory on port 8898:
+
+```
+python scripts/serve_looped_report.py
+```
+
+The script binds 0.0.0.0:8898 (override with `--port N` or the `LOOPED_REPORT_PORT`
+environment variable), so it is reachable through the machine's Tailscale IP.
+If the port is already taken it exits without disturbing the running instance.
+
 ## Notes
 
 - Equidistant perturbations are constructed as a regular simplex in a subspace. This requires num_conditions <= subspace_dim.
