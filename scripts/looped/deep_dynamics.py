@@ -833,36 +833,38 @@ def figure_temp_switch(root, out, plt):
 
 
 def figure_perturbation_subspace(root, out, plt):
-    specs = [("ar", 2, "AR R=2", "#1f77b4"), ("loop", 2, "LOOP R=2", "#2ca02c"),
-             ("ar", 8, "AR R=8", "#1f77b4"), ("loop", 8, "LOOP R=8", "#2ca02c")]
     rows = []
-    for mode, R, label, color in specs:
-        p = root / "all_rows" / "ouro14_fp32" / f"R{R}" / mode / "softloop.npz"
-        if not p.exists():
-            continue
-        z = load_npz(p); h = np.asarray(z["h_rows_read"], dtype=np.float64)
-        d = h[1:] - h[0]
-        x = d.transpose(1, 0, 2).reshape(d.shape[1], -1)
-        _, s, _ = np.linalg.svd(x, full_matrices=False)
-        eig = s ** 2
-        norms = np.linalg.norm(d, axis=2)
-        cos = np.sum(d[:, :-1] * d[:, 1:], axis=2) / np.maximum(norms[:, :-1] * norms[:, 1:], 1e-12)
-        rows.append(dict(mode=mode, R=R, label=label, pr=float(eig.sum() ** 2 / np.sum(eig ** 2)),
-                         top1=float(eig[0] / eig.sum()), align=float(np.nanmedian(cos)),
-                         norm_growth=float(np.median(norms[:, -1] / np.maximum(norms[:, 0], 1e-12)))))
+    for R in (1, 2, 3, 4, 5, 6, 7, 8):
+        for mode in ("ar", "loop"):
+            p = root / "all_rows" / "ouro14_fp32" / f"R{R}" / mode / "softloop.npz"
+            if not p.exists():
+                continue
+            z = load_npz(p); h = np.asarray(z["h_rows_read"], dtype=np.float64)
+            d = h[1:] - h[0]
+            x = d.transpose(1, 0, 2).reshape(d.shape[1], -1)
+            _, s, _ = np.linalg.svd(x, full_matrices=False)
+            eig = s ** 2
+            norms = np.linalg.norm(d, axis=2)
+            cos = np.sum(d[:, :-1] * d[:, 1:], axis=2) / np.maximum(norms[:, :-1] * norms[:, 1:], 1e-12)
+            rows.append(dict(mode=mode, R=R, pr=float(eig.sum() ** 2 / np.sum(eig ** 2)),
+                             top1=float(eig[0] / eig.sum()), align=float(np.nanmedian(cos)),
+                             norm_growth=float(np.median(norms[:, -1] / np.maximum(norms[:, 0], 1e-12)))))
     if not rows:
         return []
     fig, axes = plt.subplots(1, 4, figsize=(15, 3.8))
-    x = np.arange(len(rows)); colors = ["#1f77b4", "#2ca02c", "#1f77b4", "#2ca02c"]
     for ax, key, ylabel in zip(axes, ("pr", "top1", "align", "norm_growth"),
                                ("PCA participation ratio", "top variance fraction", "median step alignment", "median norm growth")):
-        ax.bar(x, [r[key] for r in rows], color=colors)
-        ax.set_xticks(x); ax.set_xticklabels([r["label"] for r in rows], fontsize=7)
-        ax.set_ylabel(ylabel)
+        for mode, color in (("ar", "#1f77b4"), ("loop", "#2ca02c")):
+            sub = sorted([r for r in rows if r["mode"] == mode], key=lambda x: x["R"])
+            if sub:
+                ax.plot([r["R"] for r in sub], [r[key] for r in sub], marker="o", ms=4, lw=1.5, color=color, label=mode.upper())
+        ax.set_xlabel("recurrence depth R"); ax.set_ylabel(ylabel)
+        ax.set_xticks(sorted(set(r["R"] for r in rows)))
         if key in ("pr", "norm_growth"):
             ax.set_yscale("log")
         if key == "align":
             ax.axhline(0, color="0.4", lw=.8)
+        ax.legend(frameon=False, fontsize=7)
     fig.suptitle("Continuous feedback aligns perturbations onto a low-dimensional subspace", y=.995)
     save(fig, out / "deep_perturbation_subspace.png", plt)
     return rows

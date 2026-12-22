@@ -165,7 +165,7 @@ The decoded sequences make the mechanism concrete: moderate temperature produces
 
 ![Causal temperature switches](looped_report/figures/deep_temp_switch.png)
 
-**Figure 16b.** Causal temperature switches at step 600 using the same saved cache. These interventions test whether the high-temperature fixed point is absorbing or whether changing $T$ can return the trajectory to a different regime.
+**Figure 16b.** Causal temperature switches at step 600 using the same saved cache. Switching from $T=1$ to $T=2$ raises predictive entropy but does not reach the EOS fixed point within the next 600 steps. Switching from $T=2$ back to $T=1$ abolishes EOS and produces a large hidden-state response. The EOS regime is therefore reversible rather than absorbing.
 
 ## 8. Precision floor and matched trained/Base controls
 
