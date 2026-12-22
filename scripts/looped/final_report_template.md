@@ -101,7 +101,7 @@ The clearest new result comes from holding $r$ and prompt 0 fixed and sweeping $
 
 ![Perturbation subspace](looped_report/figures/deep_perturbation_subspace.png)
 
-**Figure 8b.** Dimensionality and alignment of the perturbation subspace for Ouro-1.4B at $R=2,8$. LOOP $R=2$ concentrates perturbation variance into a few directions and aligns successive perturbations; AR $R=2$ remains high-dimensional and unaligned. At $R=8$, LOOP still produces much larger norm growth, even though the subspace broadens.
+**Figure 8b.** Dimensionality and alignment of the perturbation subspace for Ouro-1.4B across $R$. LOOP concentrates perturbation variance into a few effective directions at small $R$, aligns successive perturbations, and produces large norm growth at intermediate and large $R$. AR remains high-dimensional and nearly unaligned until $R=8$, where its subspace also collapses.
 
 {{R_TABLE}}
 
@@ -189,6 +189,8 @@ The earlier manuscript established that greedy divergence is a threshold crossin
 2. **Token saturation is not state saturation.** Inkling and Huginn can remain in an elevated hidden-response regime after the argmax becomes fixed or periodic.
 3. **High-temperature stabilization is learned.** Trained Ouro collapses to a degenerate token fixed point at large $T$, whereas random Ouro-1.4B weights remain diffuse.
 
+The perturbation-subspace result is consistent with the earlier local-Jacobian analysis rather than a replacement for it. `main.tex` showed that stretching directions rotate across individual blocks. The new measurement is end-to-end: recurrent feedback can still organize the final perturbation into a low-dimensional subspace even when local block directions rotate.
+
 ## 10. What is established, and what is not
 
 **Established:**
@@ -196,6 +198,7 @@ The earlier manuscript established that greedy divergence is a threshold crossin
 - AR divergence is threshold-like and horizon-dependent.
 - $R$ changes periodicity, trajectory closure, and hidden-state gain.
 - Token divergence and hidden-state amplification can dissociate.
+- LOOP feedback can align perturbations onto a low-dimensional subspace; AR does not show the same alignment at small $R$.
 - Post-trained Inkling and Base differ in layer-resolved recurrent gain and token-divergence latency.
 - Large $T$ can produce a degenerate token fixed point in trained Ouro.
 - The $r=0$ bfloat16 Inkling divergence is a numerical-floor artifact.
