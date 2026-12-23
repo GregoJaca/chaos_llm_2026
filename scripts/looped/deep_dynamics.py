@@ -787,13 +787,12 @@ def figure_R_response_curves(root, out, plt):
 
 def collect_R_transition(root):
     rows = []
-    base = root / "R_transition_k1" / "ouro14_fp32"
     for R in (6, 7, 8, 9):
         for mode in ("ar", "loop"):
-            p = base / f"R{R}" / mode / "softloop.npz"
-            if not p.exists():
+            z = transition_run(root, R, mode)
+            if z is None:
                 continue
-            z = load_npz(p); fl = np.asarray(z["flips"], dtype=bool)
+            fl = np.asarray(z["flips"], dtype=bool)
             if fl.shape[1] >= 50:
                 c = np.concatenate([np.zeros((fl.shape[0], 1), int), np.cumsum(fl.astype(int), axis=1)], axis=1)
                 win = float(np.mean((c[:, 50:] - c[:, :-50] >= 25).any(axis=1)))
@@ -921,15 +920,31 @@ def figure_inkling_R(root, out, plt):
     return rows
 
 
+def transition_run(root, R, mode):
+    candidates = [
+        root / "R_transition_800" / "ouro14_fp32" / f"R{R}" / mode / "softloop.npz",
+        root / "R_transition_k1" / "ouro14_fp32" / f"R{R}" / mode / "softloop.npz",
+        root / "dense_R" / "ouro14_fp32" / "r0.001" / f"R{R}" / mode / "softloop.npz",
+    ]
+    p = next((q for q in candidates if q.exists()), None)
+    if p is None:
+        return None
+    z = load_npz(p)
+    if z["flips"].shape[1] > 800:
+        keep = [k for k in z.files if k in TIME_LAST or k in TIME_FIRST or k in PASS_TIME]
+        z = {k: (z[k][..., :800] if k in TIME_LAST or k in PASS_TIME else z[k][:800]) if k in keep else z[k] for k in z.files}
+    return z
+
+
 def figure_R_transition(root, out, plt):
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.6))
     rows = []
     for ax, mode in zip(axes, ("ar", "loop")):
         for R, color in zip((6, 7, 8, 9), ("#1f77b4", "#d62728", "#2ca02c", "#9467bd")):
-            p = root / "R_transition_k1" / "ouro14_fp32" / f"R{R}" / mode / "softloop.npz"
-            if not p.exists():
+            z = transition_run(root, R, mode)
+            if z is None:
                 continue
-            z = load_npz(p); a = response_curve(z); t = np.arange(1, len(a)+1)
+            a = response_curve(z); t = np.arange(1, len(a)+1)
             period, per = period_score(z["top1_ref"])
             ax.semilogx(t, a, color=color, lw=1.5, label=f"R={R} (period {per})")
             rows.append(dict(R=R, mode=mode, period=per, period_score=period, amp=float(a[-1]), n=len(a)))
