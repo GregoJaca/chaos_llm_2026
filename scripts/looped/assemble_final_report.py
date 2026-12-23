@@ -87,7 +87,7 @@ def main() -> None:
     shutil.copy2(FINAL_FIG / "final_inkling_zero_radius_floor.png", OUT_FIG / "final_inkling_zero_radius_floor.png")
 
     exec_summary = [
-        "- **Recurrence depth is a bifurcation parameter.** Ouro-1.4B approaches a period-6 token/state cycle at $R=8$, while Huginn is stable at $R=2$, divergent at $R=4$, stable again at $R=8$, and divergent at $R=16$.",
+        "- **Recurrence depth is a bifurcation parameter.** Ouro-1.4B enters a periodic token/state regime at $R=8$; the observed period changes from 6 at $N_{\mathrm{gen}}=600$ to 12 at $N_{\mathrm{gen}}=800$, so it is not yet a demonstrated fixed attractor. Huginn is stable at $R=2$, divergent at $R=4$, stable again at $R=8$, and divergent at $R=16$.",
         "- **Continuous feedback organizes the perturbation subspace.** At Ouro-1.4B $R=2$, LOOP concentrates variance into about two effective directions and aligns successive perturbations; AR remains high-dimensional and unaligned. LOOP norm growth peaks near $1.4\\times10^4$ at $R=5$, before the subspace broadens again at $R=8$.",
         "- **Token stability is not state stability.** Huginn $R=8$ has no sustained token divergence but about $5\\times$ hidden-state amplification. Trained Inkling LOOP fixes its argmax after step 638; its response remains elevated and rises again late, reaching roughly $5\\times10^5$ by step 3200.",
         "- **Recurrence amplifies in specific layers.** Dense layer probes show strong middle-layer pass-to-pass gain in post-trained Inkling, while Base is close to neutral.",
@@ -164,7 +164,7 @@ def main() -> None:
     if rt_complete:
         r_transition_block = """![Long-horizon recurrence-depth transition](looped_report/figures/deep_R_transition.png)
 
-**Figure 7b.** Long-horizon Ouro-1.4B response around the prompt-0 $R=8$ regime. The $R=6$–$9$ comparison tests whether the periodic transition persists beyond the shorter dense-grid horizon."""
+**Figure 7b.** Long-horizon Ouro-1.4B response around the prompt-0 $R=8$ regime. The $R=6$–$9$ comparison uses a common $N_{\mathrm{gen}}=800$ prefix. The $R=8$ LOOP period changes from 6 in the shorter run to 12 here, so the correct conclusion is a recurrent regime, not a proven fixed attractor."""
     else:
         r_transition_block = ""
 
@@ -191,7 +191,7 @@ def main() -> None:
     subprocess.run([
         "python", str(REPO / "scripts" / "build_looped_pdf.py"),
         "--src", str(OUT_MD), "--out-dir", str(OUT_DIR),
-        "--title", "Looped language models II: recurrence, attractors, and silent state drift",
+        "--title", "Looped language models II: recurrence, periodicity, and silent state drift",
     ], check=True)
     print("updated", OUT_DIR / "looped_report.pdf")
 

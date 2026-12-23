@@ -1,4 +1,4 @@
-# Looped language models II: recurrence, attractors, and silent state drift
+# Looped language models II: recurrence, periodicity, and silent state drift
 
 **Expanded dynamics study with exact long-horizon continuation**
 
@@ -69,7 +69,7 @@ The clearest new result comes from holding $r$ and prompt 0 fixed and sweeping $
 
 ![Ouro-1.4B phase geometry](looped_report/figures/deep_phase_ouro14_fp32.png)
 
-**Figure 2.** Ouro-1.4B at $r=0.001$. Rows are AR and LOOP; columns are $R$. All panels use the same pooled PCA basis and axis limits. At $R=8$, both modes approach a period-6 token cycle and a closed state-space loop. At small $R$, LOOP has a stable argmax but an open state trajectory.
+**Figure 2.** Ouro-1.4B at $r=0.001$. Rows are AR and LOOP; columns are $R$. All panels use the same pooled PCA basis and axis limits. At $R=8$, both modes enter a periodic token/state regime. The short $N_{\mathrm{gen}}=600$ run has period 6, while the $N_{\mathrm{gen}}=800$ run has period 12, so the data show a recurrent regime but not yet a fixed attractor. At small $R$, LOOP has a stable argmax but an open state trajectory.
 
 ![Ouro-2.6B phase geometry](looped_report/figures/deep_phase_ouro26_fp32.png)
 
@@ -89,7 +89,7 @@ The clearest new result comes from holding $r$ and prompt 0 fixed and sweeping $
 
 ![Periodicity across R](looped_report/figures/deep_R_period.png)
 
-**Figure 6.** Token-period match score versus $R$. A score of one means the second half of the token stream repeats exactly with the reported period. Ouro-1.4B converges to a period-6 cycle at $R=8$; Huginn LOOP has a fixed argmax at $R=8$ and $R=16$ even though its state trajectory remains open.
+**Figure 6.** Token-period match score versus $R$. A score of one means the second half of the token stream repeats exactly with the reported period. Ouro-1.4B $R=8$ is periodic, but the observed period changes with horizon; Huginn LOOP has a fixed argmax at $R=8$ and $R=16$ even though its state trajectory remains open.
 
 ![Trajectory closure across R](looped_report/figures/deep_R_closure.png)
 
