@@ -141,6 +141,8 @@ The Inkling runs were extended with exact KV/recurrent-cache continuation. A 100
 
 {{LONG_TABLE}}
 
+{{INKLING_TRAINED_R_TABLE}}
+
 This is the strongest qualification to the earlier saturation picture: **high margin and a fixed argmax stabilize the emitted token, but they do not imply a fixed or contracting hidden state.** The response remains orders of magnitude above baseline long after the token stream becomes periodic, and it rises again late in the continued trajectory.
 
 ## 6. Growth laws before saturation

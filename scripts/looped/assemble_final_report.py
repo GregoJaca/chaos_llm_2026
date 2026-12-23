@@ -138,6 +138,13 @@ def main() -> None:
                             f(row["slope_1600_3200"], 3), fi(row["period"])))
     ltable = md(ltable_rows, ["Run", "last token change", "constant suffix", "a(800)", "a(1600)", "a(3200)", "late log-slope", "period"])
 
+    trained_r_rows = []
+    for R in range(1, 7):
+        row = next((x for x in irrows if x["tag"] == "inkling_fp32" and x["mode"] == "loop" and int(x["R"]) == R), None)
+        if row:
+            trained_r_rows.append((R, f(row["win"]), f(row["amp"], 1), fi(row["period"]), f(row["period_score"], 3)))
+    inkling_trained_r_table = md(trained_r_rows, ["R", "token win", "state amp", "period", "period score"]) if trained_r_rows else ""
+
     high_t = md([
         ("Ouro-1.4B", "0.5", "structured repetitive list", "0.001", "0.00"),
         ("Ouro-1.4B", "1", "repeated phrase / token", "0.018", "0.02"),
@@ -168,6 +175,7 @@ def main() -> None:
         "{{R_TABLE}}": rtable,
         "{{R8_PROMPT_TABLE}}": p8table,
         "{{LONG_TABLE}}": ltable,
+        "{{INKLING_TRAINED_R_TABLE}}": ("**Table 6.** Trained Inkling LOOP recurrence-depth sweep at $r=0.001$.\n\n" + inkling_trained_r_table + "\n\nToken divergence falls at $R=5,6$ while hidden-state amplification remains high.") if inkling_trained_r_table else "",
         "{{HIGH_T_TABLE}}": high_t,
         "{{INKLING_R_BLOCK}}": inkling_r_block,
         "{{R_TRANSITION_BLOCK}}": r_transition_block,
