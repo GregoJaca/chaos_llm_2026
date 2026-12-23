@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Looped language models II: recurrence, attractors, and silent state drift</title>
+<title>Looped language models II: recurrence, periodicity, and silent state drift</title>
 <link rel="stylesheet" href="katex/katex.min.css">
 <style>
 :root { --fg:#1a1a1a; --muted:#555; --line:#d8d8d8; --accent:#0b5cad; }
@@ -46,15 +46,15 @@ table { break-inside: auto; page-break-inside: auto; }
 </style>
 </head><body>
 <header class="banner">
-  Built 2026-12-23 00:46:01 &nbsp;&middot;&nbsp; Source: looped_report.md &nbsp;&middot;&nbsp;
+  Built 2026-12-23 06:05:07 &nbsp;&middot;&nbsp; Source: looped_report.md &nbsp;&middot;&nbsp;
   <a href="looped_report.pdf">Download PDF</a>
 </header>
-<h1 id="looped-language-models-ii-recurrence-attractors-and-silent-state-drift">Looped language models II: recurrence, attractors, and silent state drift</h1>
+<h1 id="looped-language-models-ii-recurrence-periodicity-and-silent-state-drift">Looped language models II: recurrence, periodicity, and silent state drift</h1>
 <p><strong>Expanded dynamics study with exact long-horizon continuation</strong></p>
-<p>Generated 2026-12-23 03:46 UTC. This report is the figure-first continuation of the earlier looped-model campaign. It is separate from <code>unified.md</code> / <code>unified.pdf</code>. The focus is on mechanism: how recurrence depth, feedback temperature, precision, and post-training change the geometry of generation.</p>
+<p>Generated 2026-12-23 09:05 UTC. This report is the figure-first continuation of the earlier looped-model campaign. It is separate from <code>unified.md</code> / <code>unified.pdf</code>. The focus is on mechanism: how recurrence depth, feedback temperature, precision, and post-training change the geometry of generation.</p>
 <h2 id="executive-summary">Executive summary</h2>
 <ul>
-<li><strong>Recurrence depth is a bifurcation parameter.</strong> Ouro-1.4B approaches a period-6 token/state cycle at $R=8$, while Huginn is stable at $R=2$, divergent at $R=4$, stable again at $R=8$, and divergent at $R=16$.</li>
+<li><strong>Recurrence depth is a bifurcation parameter.</strong> Ouro-1.4B enters a periodic token/state regime at $R=8$; the observed period changes from 6 at $N_{\mathrm{gen}}=600$ to 12 at $N_{\mathrm{gen}}=800$, so it is not yet a demonstrated fixed attractor. Huginn is stable at $R=2$, divergent at $R=4$, stable again at $R=8$, and divergent at $R=16$.</li>
 <li><strong>Continuous feedback organizes the perturbation subspace.</strong> At Ouro-1.4B $R=2$, LOOP concentrates variance into about two effective directions and aligns successive perturbations; AR remains high-dimensional and unaligned. LOOP norm growth peaks near $1.4\times10^4$ at $R=5$, before the subspace broadens again at $R=8$.</li>
 <li><strong>Token stability is not state stability.</strong> Huginn $R=8$ has no sustained token divergence but about $5\times$ hidden-state amplification. Trained Inkling LOOP fixes its argmax after step 638; its response remains elevated and rises again late, reaching roughly $5\times10^5$ by step 3200.</li>
 <li><strong>Recurrence amplifies in specific layers.</strong> Dense layer probes show strong middle-layer pass-to-pass gain in post-trained Inkling, while Base is close to neutral.</li>
@@ -104,7 +104,7 @@ $$</p>
 <h2 id="3-recurrence-depth-creates-periodic-token-regimes-and-silent-state-drift">3. Recurrence depth creates periodic token regimes and silent state drift</h2>
 <p>The clearest new result comes from holding $r$ and prompt 0 fixed and sweeping $R$. AR trajectories tend to form closed loops in a pooled PCA projection. LOOP trajectories at small $R$ often drift along an open curve, even when the emitted token is constant. At larger $R$, some models lock onto short periodic token cycles.</p>
 <p><img alt="Ouro-1.4B phase geometry" src="figures/deep_phase_ouro14_fp32.png" /></p>
-<p><strong>Figure 2.</strong> Ouro-1.4B at $r=0.001$. Rows are AR and LOOP; columns are $R$. All panels use the same pooled PCA basis and axis limits. At $R=8$, both modes approach a period-6 token cycle and a closed state-space loop. At small $R$, LOOP has a stable argmax but an open state trajectory.</p>
+<p><strong>Figure 2.</strong> Ouro-1.4B at $r=0.001$. Rows are AR and LOOP; columns are $R$. All panels use the same pooled PCA basis and axis limits. At $R=8$, both modes enter a periodic token/state regime. The short $N_{\mathrm{gen}}=600$ run has period 6, while the $N_{\mathrm{gen}}=800$ run has period 12, so the data show a recurrent regime but not yet a fixed attractor. At small $R$, LOOP has a stable argmax but an open state trajectory.</p>
 <p><img alt="Ouro-2.6B phase geometry" src="figures/deep_phase_ouro26_fp32.png" /></p>
 <p><strong>Figure 3.</strong> Ouro-2.6B at $r=0.001$. The same pooling makes the AR/LOOP difference explicit: AR closes quickly, whereas LOOP can retain an open, drifting state trajectory.</p>
 <p><img alt="Huginn phase geometry" src="figures/deep_phase_huginn_fp32.png" /></p>
@@ -114,9 +114,11 @@ $$</p>
 <p><img alt="LOOP response across R" src="figures/deep_R_response_curves.png" /></p>
 <p><strong>Figure 5b.</strong> Full LOOP response curves for the same $R$ values. The divergence-free Huginn $R=8$ trajectory still separates in hidden state, while the divergent $R=4$ and $R=16$ trajectories amplify much more.</p>
 <p><img alt="Periodicity across R" src="figures/deep_R_period.png" /></p>
-<p><strong>Figure 6.</strong> Token-period match score versus $R$. A score of one means the second half of the token stream repeats exactly with the reported period. Ouro-1.4B converges to a period-6 cycle at $R=8$; Huginn LOOP has a fixed argmax at $R=8$ and $R=16$ even though its state trajectory remains open.</p>
+<p><strong>Figure 6.</strong> Token-period match score versus $R$. A score of one means the second half of the token stream repeats exactly with the reported period. Ouro-1.4B $R=8$ is periodic, but the observed period changes with horizon; Huginn LOOP has a fixed argmax at $R=8$ and $R=16$ even though its state trajectory remains open.</p>
 <p><img alt="Trajectory closure across R" src="figures/deep_R_closure.png" /></p>
 <p><strong>Figure 7.</strong> Net displacement divided by path length in the pooled PCA basis. Small values indicate a closed or recurring trajectory. LOOP closure is non-monotonic in $R$, so recurrence depth is not a simple monotonic instability dial.</p>
+<p><img alt="Long-horizon recurrence-depth transition" src="figures/deep_R_transition.png" /></p>
+<p><strong>Figure 7b.</strong> Long-horizon Ouro-1.4B response around the prompt-0 $R=8$ regime. The $R=6$–$9$ comparison uses a common $N_{\mathrm{gen}}=800$ prefix. The $R=8$ LOOP period changes from 6 in the shorter run to 12 here, so the correct conclusion is a recurrent regime, not a proven fixed attractor.</p>
 <p><img alt="Return maps and recurrence" src="figures/deep_return_maps.png" /></p>
 <p><strong>Figure 8.</strong> Return maps and recurrence plots for three representative LOOP runs. Ouro-1.4B $R=2$ shows slow near-identity drift; Ouro-1.4B $R=8$ shows a compact periodic regime; Huginn $R=8$ shows a one-dimensional drifting manifold. The methods are deliberately complementary: PCA geometry, lagged return maps, token periodicity, and RQA.</p>
 <p><img alt="Perturbation subspace" src="figures/deep_perturbation_subspace.png" /></p>
@@ -366,6 +368,63 @@ $$</p>
 </tr>
 </tbody>
 </table>
+<p><strong>Table 6.</strong> Trained Inkling LOOP recurrence-depth sweep at $r=0.001$.</p>
+<table>
+<thead>
+<tr>
+<th>R</th>
+<th>token win</th>
+<th>state amp</th>
+<th>period</th>
+<th>period score</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>1.00</td>
+<td>242423.7</td>
+<td>60</td>
+<td>0.770</td>
+</tr>
+<tr>
+<td>2</td>
+<td>1.00</td>
+<td>530535.1</td>
+<td>6</td>
+<td>0.988</td>
+</tr>
+<tr>
+<td>3</td>
+<td>0.50</td>
+<td>456773.8</td>
+<td>9</td>
+<td>0.946</td>
+</tr>
+<tr>
+<td>4</td>
+<td>1.00</td>
+<td>335182.1</td>
+<td>56</td>
+<td>0.993</td>
+</tr>
+<tr>
+<td>5</td>
+<td>0.62</td>
+<td>640649.0</td>
+<td>10</td>
+<td>1.000</td>
+</tr>
+<tr>
+<td>6</td>
+<td>0.00</td>
+<td>26141.9</td>
+<td>19</td>
+<td>1.000</td>
+</tr>
+</tbody>
+</table>
+<p>Token divergence falls at $R=5,6$ while hidden-state amplification remains high.</p>
 <p>This is the strongest qualification to the earlier saturation picture: <strong>high margin and a fixed argmax stabilize the emitted token, but they do not imply a fixed or contracting hidden state.</strong> The response remains orders of magnitude above baseline long after the token stream becomes periodic, and it rises again late in the continued trajectory.</p>
 <h2 id="6-growth-laws-before-saturation">6. Growth laws before saturation</h2>
 <p><img alt="Normalized response and power-law fits" src="figures/deep_powerlaws.png" /></p>
@@ -521,7 +580,7 @@ $$</p>
 <li>Exact recipes and continuation details: <code>looped_expanded_methods.md</code>.</li>
 <li>Final source and PDF: <code>looped_report.md</code> and <code>looped_report/looped_report.pdf</code>.</li>
 </ul>
-<p>The root <code>unified.md</code> and <code>unified.pdf</code> are not modified. No ZIP archive is produced.</p>
+<p>The root <code>unified.md</code> and <code>unified.pdf</code> are not modified. No ZIP archive is produced. Failed or unrecovered runs are absent from the metrics, never treated as zero-divergence runs.</p>
 <script src="katex/katex.min.js"></script>
 <script src="katex/contrib/auto-render.min.js"></script>
 <script>

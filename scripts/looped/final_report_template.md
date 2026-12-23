@@ -225,4 +225,4 @@ The perturbation-subspace result is consistent with the earlier local-Jacobian a
 - Exact recipes and continuation details: `looped_expanded_methods.md`.
 - Final source and PDF: `looped_report.md` and `looped_report/looped_report.pdf`.
 
-The root `unified.md` and `unified.pdf` are not modified. No ZIP archive is produced.
+The root `unified.md` and `unified.pdf` are not modified. No ZIP archive is produced. Failed or unrecovered runs are absent from the metrics, never treated as zero-divergence runs.

@@ -800,7 +800,7 @@ def collect_R_transition(root):
                 win = float(fl.any(axis=1).mean())
             period, per = period_score(z["top1_ref"])
             rows.append(dict(R=R, mode=mode, n=fl.shape[1], win=win, amp=float(response_curve(z)[-1]),
-                             period=per, period_score=period, path=str(p)))
+                             period=per, period_score=period, path=f"R={R}/{mode}"))
     return rows
 
 

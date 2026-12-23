@@ -1,12 +1,12 @@
-# Looped language models II: recurrence, attractors, and silent state drift
+# Looped language models II: recurrence, periodicity, and silent state drift
 
 **Expanded dynamics study with exact long-horizon continuation**
 
-Generated 2026-12-23 03:46 UTC. This report is the figure-first continuation of the earlier looped-model campaign. It is separate from `unified.md` / `unified.pdf`. The focus is on mechanism: how recurrence depth, feedback temperature, precision, and post-training change the geometry of generation.
+Generated 2026-12-23 09:05 UTC. This report is the figure-first continuation of the earlier looped-model campaign. It is separate from `unified.md` / `unified.pdf`. The focus is on mechanism: how recurrence depth, feedback temperature, precision, and post-training change the geometry of generation.
 
 ## Executive summary
 
-- **Recurrence depth is a bifurcation parameter.** Ouro-1.4B approaches a period-6 token/state cycle at $R=8$, while Huginn is stable at $R=2$, divergent at $R=4$, stable again at $R=8$, and divergent at $R=16$.
+- **Recurrence depth is a bifurcation parameter.** Ouro-1.4B enters a periodic token/state regime at $R=8$; the observed period changes from 6 at $N_{\mathrm{gen}}=600$ to 12 at $N_{\mathrm{gen}}=800$, so it is not yet a demonstrated fixed attractor. Huginn is stable at $R=2$, divergent at $R=4$, stable again at $R=8$, and divergent at $R=16$.
 - **Continuous feedback organizes the perturbation subspace.** At Ouro-1.4B $R=2$, LOOP concentrates variance into about two effective directions and aligns successive perturbations; AR remains high-dimensional and unaligned. LOOP norm growth peaks near $1.4\times10^4$ at $R=5$, before the subspace broadens again at $R=8$.
 - **Token stability is not state stability.** Huginn $R=8$ has no sustained token divergence but about $5\times$ hidden-state amplification. Trained Inkling LOOP fixes its argmax after step 638; its response remains elevated and rises again late, reaching roughly $5\times10^5$ by step 3200.
 - **Recurrence amplifies in specific layers.** Dense layer probes show strong middle-layer pass-to-pass gain in post-trained Inkling, while Base is close to neutral.
@@ -75,7 +75,7 @@ The clearest new result comes from holding $r$ and prompt 0 fixed and sweeping $
 
 ![Ouro-1.4B phase geometry](looped_report/figures/deep_phase_ouro14_fp32.png)
 
-**Figure 2.** Ouro-1.4B at $r=0.001$. Rows are AR and LOOP; columns are $R$. All panels use the same pooled PCA basis and axis limits. At $R=8$, both modes approach a period-6 token cycle and a closed state-space loop. At small $R$, LOOP has a stable argmax but an open state trajectory.
+**Figure 2.** Ouro-1.4B at $r=0.001$. Rows are AR and LOOP; columns are $R$. All panels use the same pooled PCA basis and axis limits. At $R=8$, both modes enter a periodic token/state regime. The short $N_{\mathrm{gen}}=600$ run has period 6, while the $N_{\mathrm{gen}}=800$ run has period 12, so the data show a recurrent regime but not yet a fixed attractor. At small $R$, LOOP has a stable argmax but an open state trajectory.
 
 ![Ouro-2.6B phase geometry](looped_report/figures/deep_phase_ouro26_fp32.png)
 
@@ -95,11 +95,15 @@ The clearest new result comes from holding $r$ and prompt 0 fixed and sweeping $
 
 ![Periodicity across R](looped_report/figures/deep_R_period.png)
 
-**Figure 6.** Token-period match score versus $R$. A score of one means the second half of the token stream repeats exactly with the reported period. Ouro-1.4B converges to a period-6 cycle at $R=8$; Huginn LOOP has a fixed argmax at $R=8$ and $R=16$ even though its state trajectory remains open.
+**Figure 6.** Token-period match score versus $R$. A score of one means the second half of the token stream repeats exactly with the reported period. Ouro-1.4B $R=8$ is periodic, but the observed period changes with horizon; Huginn LOOP has a fixed argmax at $R=8$ and $R=16$ even though its state trajectory remains open.
 
 ![Trajectory closure across R](looped_report/figures/deep_R_closure.png)
 
 **Figure 7.** Net displacement divided by path length in the pooled PCA basis. Small values indicate a closed or recurring trajectory. LOOP closure is non-monotonic in $R$, so recurrence depth is not a simple monotonic instability dial.
+
+![Long-horizon recurrence-depth transition](looped_report/figures/deep_R_transition.png)
+
+**Figure 7b.** Long-horizon Ouro-1.4B response around the prompt-0 $R=8$ regime. The $R=6$–$9$ comparison uses a common $N_{\mathrm{gen}}=800$ prefix. The $R=8$ LOOP period changes from 6 in the shorter run to 12 here, so the correct conclusion is a recurrent regime, not a proven fixed attractor.
 
 ![Return maps and recurrence](looped_report/figures/deep_return_maps.png)
 
@@ -168,6 +172,19 @@ The Inkling runs were extended with exact KV/recurrent-cache continuation. A 100
 | Inkling Base AR | 3199 | 0 | 5.3 | 153.1 | 62.2 | 1.372 | 35 |
 | Inkling Base LOOP | 2799 | 0 | 953717.6 | 836094.8 | 727739.3 | -0.020 | 57 |
 
+**Table 6.** Trained Inkling LOOP recurrence-depth sweep at $r=0.001$.
+
+| R | token win | state amp | period | period score |
+|---|---|---|---|---|
+| 1 | 1.00 | 242423.7 | 60 | 0.770 |
+| 2 | 1.00 | 530535.1 | 6 | 0.988 |
+| 3 | 0.50 | 456773.8 | 9 | 0.946 |
+| 4 | 1.00 | 335182.1 | 56 | 0.993 |
+| 5 | 0.62 | 640649.0 | 10 | 1.000 |
+| 6 | 0.00 | 26141.9 | 19 | 1.000 |
+
+Token divergence falls at $R=5,6$ while hidden-state amplification remains high.
+
 This is the strongest qualification to the earlier saturation picture: **high margin and a fixed argmax stabilize the emitted token, but they do not imply a fixed or contracting hidden state.** The response remains orders of magnitude above baseline long after the token stream becomes periodic, and it rises again late in the continued trajectory.
 
 ## 6. Growth laws before saturation
@@ -208,6 +225,8 @@ The decoded sequences make the mechanism concrete: moderate temperature produces
 ![Matched trained/Base geometry](looped_report/figures/deep_trained_base_geometry.png)
 
 **Figure 17.** Matched Inkling trained/Base LOOP dynamics at $r=30$, $R=3$, prompt 0. Base has higher token entropy and a higher-dimensional PCA footprint, while trained Inkling moves faster in state space. Both reach similar final amplification, so "faster divergence" is specifically a token-latency statement.
+
+
 
 ![Zero-radius floor](looped_report/figures/final_inkling_zero_radius_floor.png)
 
@@ -263,4 +282,4 @@ The perturbation-subspace result is consistent with the earlier local-Jacobian a
 - Exact recipes and continuation details: `looped_expanded_methods.md`.
 - Final source and PDF: `looped_report.md` and `looped_report/looped_report.pdf`.
 
-The root `unified.md` and `unified.pdf` are not modified. No ZIP archive is produced.
+The root `unified.md` and `unified.pdf` are not modified. No ZIP archive is produced. Failed or unrecovered runs are absent from the metrics, never treated as zero-divergence runs.

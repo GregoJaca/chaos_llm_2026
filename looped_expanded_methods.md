@@ -119,3 +119,5 @@ python scripts/looped/validate_final_report.py
 The PDF builder protects both `$...$` and `\(...\)` / `\[...\]` math before Markdown conversion, then renders with KaTeX in headless Edge/Chrome. The source and PDF share the name `looped_report`.
 
 No ZIP archive is produced.
+
+During the final continuation wave, the Spark host became unreachable. All recovered Spark outputs through the dense Huginn sweep and trained Inkling \(R\)-sweep are included. Base Inkling \(R\)-sweep and long-\(R\) outputs that could not be recovered are excluded, not treated as zero.
