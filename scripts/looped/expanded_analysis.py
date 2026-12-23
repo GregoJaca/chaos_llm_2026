@@ -114,7 +114,7 @@ def analyze(path, phase, tag, mode, r, R, pi):
     wend = window_end(fl)
     row = dict(phase=phase, tag=tag, mode=mode, r=float(r), R=int(R), prompt_idx=int(pi),
                T=T, K=K, dtype=meta.get("dtype", ""), temp=float(meta.get("temp", 1.0)),
-               seed=int(meta.get("seed", 0)), any_frac=anyf, win_frac=winf,
+               loop_alpha=float(meta.get("loop_alpha", 1.0)), seed=int(meta.get("seed", 0)), any_frac=anyf, win_frac=winf,
                r_eff=float(np.median(z["r_eff"])) if "r_eff" in z.files else float(r),
                med_first=med(first[first >= 0]), med_window_end=med(wend[wend >= 0]),
                first_q25=quant(first[first >= 0], .25), first_q75=quant(first[first >= 0], .75),

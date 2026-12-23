@@ -61,7 +61,7 @@ def main():
     fail = 0
     for i, job in enumerate(jobs):
         out = job.get("out")
-        if args.skip_existing and out and os.path.exists(os.path.join(out, "softloop.npz")):
+        if args.skip_existing and out and os.path.exists(os.path.join(out, "softloop.npz")) and os.path.exists(os.path.join(out, "meta.json")):
             print(f"[worker] {i+1}/{len(jobs)} skip existing {out}", flush=True)
             continue
         # build a full namespace from parser defaults

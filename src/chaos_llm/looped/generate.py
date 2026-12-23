@@ -293,6 +293,7 @@ def run_job(ad, family, args):
             resume_meta = torch.load(args.resume_from, map_location=device)
         checks = {
             "R": R, "r": float(args.r), "mode": args.mode,
+            "temp": float(args.temp), "loop_alpha": float(args.loop_alpha),
             "seed": int(args.seed), "prompt_index": int(args.prompt_index),
         }
         if not args.resume_allow_temp_change:
@@ -322,22 +323,23 @@ def run_job(ad, family, args):
     hn_read = np.zeros(steps, np.float32)
     dh_pass = np.zeros((K, R, steps), np.float32)
     hn_pass = np.zeros((R, steps), np.float32)
-    m_ref = np.zeros(steps, np.float32)
-    ent_ref = np.zeros(steps, np.float32)
+    m_ref = np.zeros(steps, np.float32) if not args.minimal else np.zeros((0,), np.float32)
+    ent_ref = np.zeros(steps, np.float32) if not args.minimal else np.zeros((0,), np.float32)
     top1_ref = np.zeros(steps, np.int64)
-    top2_ref = np.zeros(steps, np.int64)
+    top2_ref = np.zeros(steps, np.int64) if not args.minimal else np.zeros((0,), np.int64)
     top1_rows = np.zeros((B, steps), np.int64)
-    m_rows = np.zeros((B, steps), np.float32)
-    ent_rows = np.zeros((B, steps), np.float32)
+    m_rows = np.zeros((B, steps), np.float32) if not args.minimal else np.zeros((0,), np.float32)
+    ent_rows = np.zeros((B, steps), np.float32) if not args.minimal else np.zeros((0,), np.float32)
     flips = np.zeros((K, steps), np.int8)
-    e_ref = np.zeros((steps, D), np.float32)
-    fed_ids = np.zeros((B, steps), np.int64) - 1
-    exit_pdf_rows = np.zeros((B, R, steps), np.float32)
-    exit_exp_rows = np.zeros((B, steps), np.float32)
+    e_ref = np.zeros((steps, D), np.float32) if not args.minimal else np.zeros((0,), np.float32)
+    fed_ids = np.zeros((B, steps), np.int64) - 1 if not args.minimal else np.zeros((0,), np.int64)
+    exit_pdf_rows = np.zeros((B, R, steps), np.float32) if not args.minimal else np.zeros((0,), np.float32)
+    exit_exp_rows = np.zeros((B, steps), np.float32) if not args.minimal else np.zeros((0,), np.float32)
     if args.save_states:
         h_ref_read = np.zeros((steps, D), np.float16)
-        h_ref_pass = np.zeros((R, steps, D), np.float16)
-        h_ref_layers = np.zeros((nl, steps, D), np.float16)
+        if not args.save_readout_only:
+            h_ref_pass = np.zeros((R, steps, D), np.float16)
+            h_ref_layers = np.zeros((nl, steps, D), np.float16)
         h_rows_read = np.zeros((B, steps, D), np.float16) if args.save_all_rows else None
 
     sgen = None
@@ -347,48 +349,59 @@ def run_job(ad, family, args):
     t_start = time.time()
     for t in range(steps):
         # ---------- stats from logits ----------
-        logp = torch.log_softmax(logits, dim=-1)
-        m_rows_t = torch.topk(logits, 2, dim=-1)
         am = torch.argmax(logits, dim=-1)
-        margin = m_rows_t.values[:, 0] - m_rows_t.values[:, 1]
-        ent = -(logp.exp() * logp).sum(-1)
         top1_ref[t] = int(am[0].item())
-        top2 = torch.topk(logits[0], 2)
-        top2_ref[t] = int(top2.indices[1].item() if int(top2.indices[0].item()) == top1_ref[t]
-                          else top2.indices[0].item())
-        m_ref[t] = float(margin[0].item())
-        ent_ref[t] = float(ent[0].item())
         top1_rows[:, t] = am.cpu().numpy()
-        m_rows[:, t] = margin.cpu().numpy()
-        ent_rows[:, t] = ent.cpu().numpy()
+        if not args.minimal:
+            logp = torch.log_softmax(logits, dim=-1)
+            m_rows_t = torch.topk(logits, 2, dim=-1)
+            margin = m_rows_t.values[:, 0] - m_rows_t.values[:, 1]
+            ent = -(logp.exp() * logp).sum(-1)
+            top2 = torch.topk(logits[0], 2)
+            top2_ref[t] = int(top2.indices[1].item() if int(top2.indices[0].item()) == top1_ref[t]
+                              else top2.indices[0].item())
+            m_ref[t] = float(margin[0].item())
+            ent_ref[t] = float(ent[0].item())
+            m_rows[:, t] = margin.cpu().numpy()
+            ent_rows[:, t] = ent.cpu().numpy()
         flips[:, t] = (top1_rows[1:, t] != top1_rows[0, t]).astype(np.int8)
 
         # ---------- decide next input embedding ----------
         if args.mode == "ar":
             ids = am
             e_next = ad.embed_ids(ids[:, None])  # [B,1,D]
-            fed_ids[:, t] = ids.cpu().numpy()
-            e_ref[t] = e_next[0, 0].float().cpu().numpy()
+            if not args.minimal:
+                fed_ids[:, t] = ids.cpu().numpy()
+                e_ref[t] = e_next[0, 0].float().cpu().numpy()
         elif args.mode == "tf":
             ids = torch.full((B,), int(ref_ids[t]), dtype=torch.long, device=device)
             e_next = ad.embed_ids(ids[:, None])
-            fed_ids[:, t] = ids.cpu().numpy()
-            e_ref[t] = e_next[0, 0].float().cpu().numpy()
+            if not args.minimal:
+                fed_ids[:, t] = ids.cpu().numpy()
+                e_ref[t] = e_next[0, 0].float().cpu().numpy()
         elif args.mode == "replay":
             en = torch.as_tensor(e_file[t], device=device, dtype=ad.embed_dtype)
             e_next = en[None, None, :].expand(B, 1, -1).contiguous()
-            e_ref[t] = e_file[t]
+            if not args.minimal:
+                e_ref[t] = e_file[t]
         elif args.mode == "loop":
             pt = torch.softmax(logits / args.temp, dim=-1)
-            e_next = ad.expected_embedding(pt)[:, None, :]
-            e_ref[t] = e_next[0, 0].float().cpu().numpy()
+            e_soft = ad.expected_embedding(pt)
+            if args.loop_alpha < 1.0:
+                e_hard = ad.embed_ids(am[:, None])[:, 0, :]
+                e_next = (args.loop_alpha * e_soft + (1.0 - args.loop_alpha) * e_hard)[:, None, :]
+            else:
+                e_next = e_soft[:, None, :]
+            if not args.minimal:
+                e_ref[t] = e_next[0, 0].float().cpu().numpy()
         elif args.mode == "crn":
             p_ref = torch.softmax(logits[0] / args.temp, dim=-1)
             tok = int(torch.multinomial(p_ref, 1, generator=sgen).item())
             ids = torch.full((B,), tok, dtype=torch.long, device=device)
             e_next = ad.embed_ids(ids[:, None])
-            fed_ids[:, t] = ids.cpu().numpy()
-            e_ref[t] = e_next[0, 0].float().cpu().numpy()
+            if not args.minimal:
+                fed_ids[:, t] = ids.cpu().numpy()
+                e_ref[t] = e_next[0, 0].float().cpu().numpy()
 
         # ---------- forward one token at absolute position P + offset + t ----------
         pos = P + offset + t
@@ -415,10 +428,11 @@ def run_job(ad, family, args):
             pass_normed = torch.stack(hlist, dim=1)             # [B,R,D]
             readout = pass_normed[:, -1, :]                     # [B,D]
             gates = out["gates"]
-            pdf = exit_pdf_from_gates(gates)                    # [B,R]
-            exit_pdf_rows[:, :, t] = pdf.cpu().numpy()
-            ks = torch.arange(R, device=device, dtype=torch.float32)
-            exit_exp_rows[:, t] = (pdf * ks).sum(-1).cpu().numpy()
+            if not args.minimal:
+                pdf = exit_pdf_from_gates(gates)                    # [B,R]
+                exit_pdf_rows[:, :, t] = pdf.cpu().numpy()
+                ks = torch.arange(R, device=device, dtype=torch.float32)
+                exit_exp_rows[:, t] = (pdf * ks).sum(-1).cpu().numpy()
         elif family == "huginn":
             readout = out["readout"][:, -1, :]
             # pass states = last core block outputs per iteration, passed through ln_f
@@ -429,9 +443,10 @@ def run_job(ad, family, args):
             else:
                 pass_normed = torch.stack([ad.ln_f(h[:, -1, :]).float() for h in cl], dim=1)
             # exit pdf placeholder: uniform (no gates)
-            pdf = torch.full((B, R), 1.0 / R, device=device)
-            exit_pdf_rows[:, :, t] = 1.0 / R
-            exit_exp_rows[:, t] = (R - 1) / 2.0
+            if not args.minimal:
+                pdf = torch.full((B, R), 1.0 / R, device=device)
+                exit_pdf_rows[:, :, t] = 1.0 / R
+                exit_exp_rows[:, t] = (R - 1) / 2.0
         elif family in ("sensenova", "inkling"):
             readout = out["readout"][:, -1, :]
             if family == "sensenova":
@@ -458,9 +473,10 @@ def run_job(ad, family, args):
                 elif len(pstates) < R:
                     pstates = pstates + [pstates[-1]] * (R - len(pstates))
             pass_normed = torch.stack(pstates, dim=1)  # [B,R,D]
-            pdf = torch.full((B, R), 1.0 / R, device=device)
-            exit_pdf_rows[:, :, t] = 1.0 / R
-            exit_exp_rows[:, t] = (R - 1) / 2.0
+            if not args.minimal:
+                pdf = torch.full((B, R), 1.0 / R, device=device)
+                exit_pdf_rows[:, :, t] = 1.0 / R
+                exit_exp_rows[:, t] = (R - 1) / 2.0
         else:
             raise NotImplementedError(family)
 
@@ -475,7 +491,8 @@ def run_job(ad, family, args):
         hn_pass[:, t] = pass_normed[0].float().norm(dim=-1).cpu().numpy()
         if args.save_states:
             h_ref_read[t] = readout[0].detach().float().cpu().numpy().astype(np.float16)
-            h_ref_pass[:, t, :] = pass_normed[0].detach().float().cpu().numpy().astype(np.float16)
+            if not args.save_readout_only:
+                h_ref_pass[:, t, :] = pass_normed[0].detach().float().cpu().numpy().astype(np.float16)
             if h_rows_read is not None:
                 h_rows_read[:, t, :] = readout.detach().float().cpu().numpy().astype(np.float16)
 
@@ -524,7 +541,7 @@ def run_job(ad, family, args):
                         if R > 1:
                             hn_lp[li, 1:, t] = np.nan
 
-        if args.save_states:
+        if args.save_states and not args.save_readout_only:
             def _collapse(v):
                 # SenseNova mHC layers expose flattened residual streams [streams*D].
                 v = v.float()
@@ -547,7 +564,9 @@ def run_job(ad, family, args):
         logits = ad.logits_from_readout(readout)
 
         if t % 50 == 0:
-            print(f"step {offset+t}/{offset+steps} m={m_ref[t]:.3f} H={ent_ref[t]:.2f} "
+            m_val = m_ref[t] if not args.minimal else float("nan")
+            h_val = ent_ref[t] if not args.minimal else float("nan")
+            print(f"step {offset+t}/{offset+steps} m={m_val:.3f} H={h_val:.2f} "
                   f"dh={dh_read[:, t].max():.4g} dhpass_last={dh_pass[:, -1, t].max():.4g} "
                   f"({time.time()-t_start:.0f}s)", flush=True)
 
@@ -567,32 +586,47 @@ def run_job(ad, family, args):
     )
     if args.save_states:
         npz["h_ref_read"] = h_ref_read
-        npz["h_ref_pass"] = h_ref_pass
-        npz["h_ref_layers"] = h_ref_layers
+        if not args.save_readout_only:
+            npz["h_ref_pass"] = h_ref_pass
+            npz["h_ref_layers"] = h_ref_layers
         if h_rows_read is not None:
             npz["h_rows_read"] = h_rows_read
-    np.savez(os.path.join(args.out, "softloop.npz"), **npz)
+    npz_path = os.path.join(args.out, "softloop.npz")
+    tmp_npz = npz_path + ".tmp.npz"
+    if os.path.exists(tmp_npz):
+        os.remove(tmp_npz)
+    np.savez(tmp_npz, **npz)
+    os.replace(tmp_npz, npz_path)
     meta = dict(
         model=os.path.expanduser(args.model), family=family, random_init=bool(args.random_init),
         dtype=args.dtype, R=R, default_R=ad.default_R, prompt=text, prompt_len=P,
         prompt_index=int(args.prompt_index),
         steps=steps, dirs=K, r=args.r, r_eff_median=float(np.median(r_eff)),
         seed=args.seed, direction_mode=args.direction_mode,
-        mode=args.mode, temp=args.temp, ref_file=args.ref_file,
-        sample_seed=args.sample_seed, layers=layers, no_lp=bool(args.no_lp),
+        mode=args.mode, temp=args.temp, loop_alpha=args.loop_alpha, ref_file=args.ref_file,
+        sample_seed=args.sample_seed, layers=layers, no_lp=bool(args.no_lp), minimal=bool(args.minimal),
         hidden_size=D, n_layers=n_layers, init_scale=args.init_scale,
+        save_readout_only=bool(args.save_readout_only),
         offset=offset, resume_from=args.resume_from,
         wall_s=round(wall, 1),
     )
-    with open(os.path.join(args.out, "meta.json"), "w") as f:
+    meta_path = os.path.join(args.out, "meta.json")
+    tmp_meta = meta_path + ".tmp"
+    with open(tmp_meta, "w") as f:
         json.dump(meta, f, indent=2)
+    os.replace(tmp_meta, meta_path)
     if args.save_cache:
+        cache_path = os.path.join(args.out, "trajectory_cache.pt")
+        tmp_cache = cache_path + ".tmp"
+        if os.path.exists(tmp_cache):
+            os.remove(tmp_cache)
         torch.save({
             "cache": cache, "logits": logits, "offset": offset + steps,
             "prompt_ids": pids[0].cpu().numpy(), "R": R, "r": float(args.r),
-            "mode": args.mode, "temp": float(args.temp), "seed": int(args.seed),
-            "prompt_index": int(args.prompt_index),
-        }, os.path.join(args.out, "trajectory_cache.pt"))
+            "mode": args.mode, "temp": float(args.temp), "loop_alpha": float(args.loop_alpha),
+            "seed": int(args.seed), "prompt_index": int(args.prompt_index),
+        }, tmp_cache)
+        os.replace(tmp_cache, cache_path)
     print(f"saved {args.out} wall={wall:.1f}s", flush=True)
 
 
@@ -612,15 +646,21 @@ def build_argparser():
     ap.add_argument("--direction-mode", default="dense", choices=["dense", "simplex"])
     ap.add_argument("--mode", default="loop", choices=["ar", "loop", "replay", "crn", "tf"])
     ap.add_argument("--temp", type=float, default=1.0)
+    ap.add_argument("--loop-alpha", type=float, default=1.0,
+                    help="LOOP feedback interpolation: alpha*soft expected + (1-alpha)*argmax embedding")
     ap.add_argument("--ref-file", default="")
     ap.add_argument("--sample-seed", type=int, default=7)
     ap.add_argument("--n-probe", type=int, default=5)
     ap.add_argument("--save-layers", default="", help="comma-separated layer indices")
     ap.add_argument("--no-lp", action="store_true", help="skip per-pass layer responses")
+    ap.add_argument("--minimal", action="store_true",
+                    help="fast broad-sweep mode: skip margins, entropy, reference embeddings, and exit diagnostics")
     ap.add_argument("--init-scale", type=float, default=0.0,
                     help="huginn init state scale (0=zero deterministic state)")
     ap.add_argument("--save-states", action="store_true",
                     help="save reference-row hidden states for recurrence analysis")
+    ap.add_argument("--save-readout-only", action="store_true",
+                    help="with --save-states, save only h_ref_read (skip pass/layer state arrays)")
     ap.add_argument("--save-all-rows", action="store_true",
                     help="with --save-states, also save readout states of all rows")
     ap.add_argument("--save-cache", action="store_true",
