@@ -624,7 +624,12 @@ def make_figures(rows, out, plt):
     baseline = {}
     for r in rows:
         if r['phase'].startswith(('R_sweep', 'R_states')) and r['prompt'] == 0 and 'amp_T400' in r:
-            baseline[(r['tag'], r['mode'], r['R'])] = r
+            key = (r['tag'], r['mode'], r['R'])
+            old = baseline.get(key)
+            priority = (r['phase'].startswith('R_sweep'), r['seed'] == 7101)
+            old_priority = (old['phase'].startswith('R_sweep'), old['seed'] == 7101) if old else (-1, -1)
+            if old is None or priority > old_priority:
+                baseline[key] = r
     for j, (tag, R) in enumerate(comp_specs):
         rr = [r for r in rows if r['tag'] == tag and r['R'] == R and r['mode'] == 'loop'
               and r['phase'] == 'component']
@@ -818,6 +823,30 @@ def transition_table(rows):
     return out
 
 
+def component_effects(rows):
+    baseline = {}
+    for r in rows:
+        if r['phase'].startswith(('R_sweep', 'R_states')) and r['prompt'] == 0 and 'amp_T400' in r:
+            key = (r['tag'], r['mode'], r['R'])
+            old = baseline.get(key)
+            priority = (r['phase'].startswith('R_sweep'), r['seed'] == 7101)
+            old_priority = (old['phase'].startswith('R_sweep'), old['seed'] == 7101) if old else (-1, -1)
+            if old is None or priority > old_priority:
+                baseline[key] = r
+    out = []
+    for r in rows:
+        if not r['phase'].startswith('component'): continue
+        b = baseline.get((r['tag'], r['mode'], r['R']))
+        if b is None: continue
+        ba, wa = fnum(b, 'amp_T400'), fnum(b, 'win_T400')
+        a, w = fnum(r, 'amp_T400'), fnum(r, 'win_T400')
+        out.append(dict(tag=r['tag'], mode=r['mode'], R=r['R'], component=r['component'],
+                        layer=int(r['component_layers'].split(',')[0]), scale=r['component_scale'],
+                        baseline_amp=ba, amp=a, delta_log_amp=np.log10(max(a, 1e-12)) - np.log10(max(ba, 1e-12)),
+                        baseline_win=wa, win=w, delta_win=w - wa))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--root', action='append', required=True)
@@ -844,6 +873,7 @@ def main():
     write_csv(out / 'campaign_layer_gain.csv', layers)
     write_csv(out / 'campaign_trigger_hazard.csv', hazards)
     write_csv(out / 'campaign_transitions.csv', transition_table(runs))
+    write_csv(out / 'campaign_component_effects.csv', component_effects(runs))
     print(f'analyzed {len(runs)} runs, {len(events)} trigger events, {len(layers)} layer rows', flush=True)
     if not args.no_figures:
         plt = setup_mpl(); make_figures(runs, out, plt)
