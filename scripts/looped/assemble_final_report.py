@@ -94,7 +94,7 @@ def main() -> None:
         ("Margin regulation", "$m_t/T$ explains entry into high-margin regimes", "Useful but not sufficient: fixed tokens and high margin do not imply a fixed state"),
         ("Recurrence depth", "Not a control in the earlier manuscript", "$R$ creates periodic token regimes, open drift, and non-monotonic transitions"),
         ("Perturbation geometry", "Local block Jacobians stretch but rotate", "End-to-end LOOP feedback can align perturbations onto a low-dimensional subspace; AR does not"),
-        ("Random control", "randQwen stays low-margin and amplifies slowly", "Checkpoint-specific; random Ouro remains diffuse at high $T$, and Base is pretrained rather than random"),
+        ("Random control", "randQwen stays low-margin and amplifies slowly", "Checkpoint-specific; random Ouro-1.4B remains diffuse at high $T$, and Base is pretrained rather than random"),
         ("Recurrence plots", "DET/LAM are descriptive", "Same; used alongside return maps, periodicity, and PCA geometry"),
     ], ["Topic", "Earlier main.tex", "New looped-model result"])
 
