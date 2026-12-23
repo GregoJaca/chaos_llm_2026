@@ -67,7 +67,7 @@ def main() -> None:
         "deep_layer_loc_inkling.png", "deep_layer_loc_ouro14_fp32.png",
         "deep_layer_loc_ouro26_fp32.png", "deep_layer_loc_huginn_fp32.png",
         "deep_long_inkling.png", "deep_powerlaws.png", "deep_temp_geometry.png",
-        "deep_temp_trained_random.png", "deep_trained_base_geometry.png",
+        "deep_temp_trained_random.png", "deep_trained_base_geometry.png", "deep_inkling_R.png",
     ]
     if (DEEP / "deep_temp_switch.png").exists():
         required.append("deep_temp_switch.png")

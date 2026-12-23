@@ -883,6 +883,44 @@ def figure_perturbation_subspace(root, out, plt):
     return rows
 
 
+def figure_inkling_R(root, out, plt):
+    specs = [("inkling_fp32", "Inkling trained"), ("inkling_base_fp32", "Inkling Base")]
+    fig, axes = plt.subplots(2, 3, figsize=(14, 7.6))
+    rows = []
+    for i, (tag, label) in enumerate(specs):
+        for mode, color in (("ar", "#1f77b4"), ("loop", "#2ca02c")):
+            sub = []
+            for R in range(1, 7):
+                p = root / "deep_R_inkling" / tag / f"R{R}" / mode / "softloop.npz"
+                if not p.exists():
+                    continue
+                z = load_npz(p); fl = np.asarray(z["flips"], dtype=bool)
+                if fl.shape[1] >= 50:
+                    c = np.concatenate([np.zeros((fl.shape[0], 1), int), np.cumsum(fl.astype(int), axis=1)], axis=1)
+                    win = float(np.mean((c[:, 50:] - c[:, :-50] >= 25).any(axis=1)))
+                else:
+                    win = float(fl.any(axis=1).mean())
+                period, per = period_score(z["top1_ref"])
+                sub.append((R, win, float(response_curve(z)[-1]), period, per))
+                rows.append(dict(tag=tag, mode=mode, R=R, win=win, amp=float(response_curve(z)[-1]),
+                                 period=per, period_score=period))
+            if not sub:
+                continue
+            Rs = [x[0] for x in sub]
+            axes[i, 0].plot(Rs, [x[1] for x in sub], marker="o", ms=4, lw=1.5, color=color, label=mode.upper())
+            axes[i, 1].plot(Rs, [x[2] for x in sub], marker="o", ms=4, lw=1.5, color=color, label=mode.upper())
+            axes[i, 2].plot(Rs, [x[4] for x in sub], marker="o", ms=4, lw=1.5, color=color, label=mode.upper())
+        axes[i, 0].set_ylim(-.03, 1.03); axes[i, 0].set_ylabel("token window divergence")
+        axes[i, 1].set_yscale("log"); axes[i, 1].set_ylabel("hidden-state amplification")
+        axes[i, 2].set_ylim(-.03, 1.03); axes[i, 2].set_ylabel("token-period match")
+        for ax in axes[i]:
+            ax.set_xlabel("recurrence depth R"); ax.set_xticks(range(1, 7)); ax.legend(frameon=False, fontsize=7)
+        axes[i, 0].set_title(label)
+    fig.suptitle("Recurrence-depth control in trained versus Base Inkling", y=.995)
+    save(fig, out / "deep_inkling_R.png", plt)
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs-root", default=str(REPO / "results" / "looped_expanded"))
@@ -915,6 +953,10 @@ def main():
     if tb_rows:
         with open(out / "deep_trained_base_geometry.csv", "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=list(tb_rows[0])); w.writeheader(); w.writerows(tb_rows)
+    ir_rows = figure_inkling_R(root, out, plt)
+    if ir_rows:
+        with open(out / "deep_inkling_R.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(ir_rows[0])); w.writeheader(); w.writerows(ir_rows)
     long_rows = figure_long_inkling(root, out, plt)
     temp_rows = figure_temp_geometry(root, out, plt)
     switch_rows = figure_temp_switch(root, out, plt)
