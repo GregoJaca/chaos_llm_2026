@@ -787,7 +787,7 @@ def figure_R_response_curves(root, out, plt):
 
 def collect_R_transition(root):
     rows = []
-    base = root / "R_transition" / "ouro14_fp32"
+    base = root / "R_transition_k1" / "ouro14_fp32"
     for R in (6, 7, 8, 9):
         for mode in ("ar", "loop"):
             p = base / f"R{R}" / mode / "softloop.npz"
@@ -921,6 +921,26 @@ def figure_inkling_R(root, out, plt):
     return rows
 
 
+def figure_R_transition(root, out, plt):
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.6))
+    rows = []
+    for ax, mode in zip(axes, ("ar", "loop")):
+        for R, color in zip((6, 7, 8, 9), ("#1f77b4", "#d62728", "#2ca02c", "#9467bd")):
+            p = root / "R_transition_k1" / "ouro14_fp32" / f"R{R}" / mode / "softloop.npz"
+            if not p.exists():
+                continue
+            z = load_npz(p); a = response_curve(z); t = np.arange(1, len(a)+1)
+            period, per = period_score(z["top1_ref"])
+            ax.semilogx(t, a, color=color, lw=1.5, label=f"R={R} (period {per})")
+            rows.append(dict(R=R, mode=mode, period=per, period_score=period, amp=float(a[-1]), n=len(a)))
+        ax.axhline(1, color="0.4", ls="--", lw=.8)
+        ax.set_yscale("log"); ax.set_xlabel("generated-token step t"); ax.set_ylabel("a(t)")
+        ax.set_title(f"Ouro-1.4B — {mode.upper()}"); ax.legend(frameon=False, fontsize=7)
+    fig.suptitle("Long-horizon recurrence-depth transition at r=.001", y=.995)
+    save(fig, out / "deep_R_transition.png", plt)
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs-root", default=str(REPO / "results" / "looped_expanded"))
@@ -939,6 +959,10 @@ def main():
     if trrows:
         with open(out / "deep_R_transition.csv", "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=list(trrows[0])); w.writeheader(); w.writerows(trrows)
+    rt_rows = figure_R_transition(root, out, plt)
+    if rt_rows:
+        with open(out / "deep_R_transition_k1.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(rt_rows[0])); w.writeheader(); w.writerows(rt_rows)
     if p8rows:
         with open(out / "deep_R8_prompts.csv", "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=list(p8rows[0])); w.writeheader(); w.writerows(p8rows)

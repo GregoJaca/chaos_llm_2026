@@ -95,6 +95,8 @@ The clearest new result comes from holding $r$ and prompt 0 fixed and sweeping $
 
 **Figure 7.** Net displacement divided by path length in the pooled PCA basis. Small values indicate a closed or recurring trajectory. LOOP closure is non-monotonic in $R$, so recurrence depth is not a simple monotonic instability dial.
 
+{{R_TRANSITION_BLOCK}}
+
 ![Return maps and recurrence](looped_report/figures/deep_return_maps.png)
 
 **Figure 8.** Return maps and recurrence plots for three representative LOOP runs. Ouro-1.4B $R=2$ shows slow near-identity drift; Ouro-1.4B $R=8$ shows a compact periodic regime; Huginn $R=8$ shows a one-dimensional drifting manifold. The methods are deliberately complementary: PCA geometry, lagged return maps, token periodicity, and RQA.

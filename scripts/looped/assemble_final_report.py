@@ -75,6 +75,10 @@ def main() -> None:
     ir_complete = len(set(x["tag"] for x in irrows)) == 2 and (DEEP / "deep_inkling_R.png").exists()
     if ir_complete:
         required.append("deep_inkling_R.png")
+    rtrows = read_csv(DEEP / "deep_R_transition_k1.csv") if (DEEP / "deep_R_transition_k1.csv").exists() else []
+    rt_complete = len(rtrows) >= 8 and (DEEP / "deep_R_transition.png").exists()
+    if rt_complete:
+        required.append("deep_R_transition.png")
     missing = [name for name in required if not (DEEP / name).exists()]
     if missing:
         raise FileNotFoundError(f"Missing deep-dynamics figures: {missing}")
@@ -150,6 +154,13 @@ def main() -> None:
     else:
         inkling_r_block = ""
 
+    if rt_complete:
+        r_transition_block = """![Long-horizon recurrence-depth transition](looped_report/figures/deep_R_transition.png)
+
+**Figure 7b.** Long-horizon Ouro-1.4B response around the prompt-0 $R=8$ regime. The $R=6$–$9$ comparison tests whether the periodic transition persists beyond the shorter dense-grid horizon."""
+    else:
+        r_transition_block = ""
+
     values = {
         "{{GENERATED_UTC}}": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "{{EXEC_SUMMARY}}": "\n".join(exec_summary),
@@ -159,6 +170,7 @@ def main() -> None:
         "{{LONG_TABLE}}": ltable,
         "{{HIGH_T_TABLE}}": high_t,
         "{{INKLING_R_BLOCK}}": inkling_r_block,
+        "{{R_TRANSITION_BLOCK}}": r_transition_block,
     }
     text = TEMPLATE.read_text(encoding="utf-8")
     for key, value in values.items():
