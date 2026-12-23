@@ -1,0 +1,11 @@
+tag,prompt,mode,win,amp,period,period_score,n,path
+ouro14_fp32,1,ar,0.0,0.638129573562927,23,0.12429378531073447,400,C:\Users\hjaca\research\chaos_llm_2026\results\looped_expanded\dense_R_prompts_retry\ouro14_fp32\R8\p1\ar\softloop.npz
+ouro14_fp32,1,loop,1.0,4925.438296061593,3,0.9949238578680203,400,C:\Users\hjaca\research\chaos_llm_2026\results\looped_expanded\dense_R_prompts_retry\ouro14_fp32\R8\p1\loop\softloop.npz
+ouro14_fp32,2,ar,0.0,0.2728167175415047,28,0.06976744186046512,400,C:\Users\hjaca\research\chaos_llm_2026\results\looped_expanded\dense_R_prompts_retry\ouro14_fp32\R8\p2\ar\softloop.npz
+ouro14_fp32,2,loop,0.0,180.62355488066726,37,1.0,400,C:\Users\hjaca\research\chaos_llm_2026\results\looped_expanded\dense_R_prompts_retry\ouro14_fp32\R8\p2\loop\softloop.npz
+ouro14_fp32,3,ar,0.0,0.5539122476498142,63,0.06569343065693431,400,C:\Users\hjaca\research\chaos_llm_2026\results\looped_expanded\dense_R_prompts_retry\ouro14_fp32\R8\p3\ar\softloop.npz
+ouro14_fp32,3,loop,1.0,52613.8097581981,64,0.029411764705882353,400,C:\Users\hjaca\research\chaos_llm_2026\results\looped_expanded\dense_R_prompts_retry\ouro14_fp32\R8\p3\loop\softloop.npz
+ouro14_fp32,4,ar,0.0,0.10205382031865817,48,0.16447368421052633,400,C:\Users\hjaca\research\chaos_llm_2026\results\looped_expanded\dense_R_prompts_retry\ouro14_fp32\R8\p4\ar\softloop.npz
+ouro14_fp32,4,loop,0.5,8894.626797738938,10,1.0,400,C:\Users\hjaca\research\chaos_llm_2026\results\looped_expanded\dense_R_prompts_retry\ouro14_fp32\R8\p4\loop\softloop.npz
+ouro26_fp32,0,ar,0.0,9.854742709930001,50,0.15333333333333332,400,C:\Users\hjaca\research\chaos_llm_2026\results\looped_expanded\dense_R\ouro26_fp32\r0.001\R8\ar\softloop.npz
+ouro26_fp32,0,loop,1.0,24461.704762184207,30,0.041176470588235294,400,C:\Users\hjaca\research\chaos_llm_2026\results\looped_expanded\dense_R\ouro26_fp32\r0.001\R8\loop\softloop.npz
