@@ -81,7 +81,7 @@ The clearest new result comes from holding $r$ and prompt 0 fixed and sweeping $
 
 ![Token versus state across R](looped_report/figures/deep_R_token_vs_state.png)
 
-**Figure 5.** Token divergence and hidden-state amplification versus $R$. Solid lines are window-diverged fractions; dashed lines are $a_{N_{\mathrm{gen}}}$. The dotted line marks $a_t=1$. Huginn $R=8$ is the cleanest dissociation: no sustained token divergence, but roughly 18-fold hidden-state amplification.
+**Figure 5.** Token divergence and hidden-state amplification versus $R$. Solid lines are window-diverged fractions; dashed lines are $a_{N_{\mathrm{gen}}}$. The dotted line marks $a_t=1$. Huginn $R=8$ is the cleanest dissociation: no sustained token divergence, but about five-fold hidden-state amplification.
 
 ![LOOP response across R](looped_report/figures/deep_R_response_curves.png)
 
