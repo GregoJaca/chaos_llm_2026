@@ -76,7 +76,7 @@ def main() -> None:
 
     exec_summary = [
         "- **Recurrence depth is a bifurcation parameter.** Ouro-1.4B approaches a period-6 token/state cycle at $R=8$, while Huginn is stable at $R=2$, divergent at $R=4$, stable again at $R=8$, and divergent at $R=16$.",
-        "- **Continuous feedback organizes the perturbation subspace.** At Ouro-1.4B $R=2$, LOOP concentrates variance into about two effective directions and aligns successive perturbations; AR remains high-dimensional and unaligned. At $R=8$, LOOP broadens the subspace but produces roughly $3.7\\times10^3$ median norm growth.",
+        "- **Continuous feedback organizes the perturbation subspace.** At Ouro-1.4B $R=2$, LOOP concentrates variance into about two effective directions and aligns successive perturbations; AR remains high-dimensional and unaligned. LOOP norm growth peaks near $1.4\\times10^4$ at $R=5$, before the subspace broadens again at $R=8$.",
         "- **Token stability is not state stability.** Huginn $R=8$ has no sustained token divergence but about $18\\times$ hidden-state amplification. Trained Inkling LOOP fixes its argmax after step 638; its response remains elevated and rises again late, reaching roughly $5\\times10^5$ by step 3200.",
         "- **Recurrence amplifies in specific layers.** Dense layer probes show strong middle-layer pass-to-pass gain in post-trained Inkling, while Base is close to neutral.",
         "- **Large feedback temperature produces a degenerate token fixed point in trained Ouro.** Ouro-1.4B repeats EOS and Ouro-2.6B repeats a short word fragment, while random Ouro-1.4B initializations remain diffuse at the same temperature. The stabilization is learned rather than generic.",
