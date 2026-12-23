@@ -25,7 +25,7 @@ from chaos_llm.rp.metrics import compute_rqa, pairwise_distance, threshold_matri
 
 TIME_LAST = {
     "dh_lp", "hn_lp", "dh_read", "hn_read", "dh_pass", "hn_pass", "top1_rows",
-    "m_rows", "ent_rows", "flips", "fed_ids", "exit_pdf_rows", "exit_exp_rows",
+    "m_rows", "ent_rows", "flips", "fed_ids", "sampled_rows", "exit_pdf_rows", "exit_exp_rows",
 }
 TIME_FIRST = {"top1_ref", "top2_ref", "m_ref", "ent_ref", "e_ref", "h_ref_read"}
 PASS_TIME = {"h_ref_pass", "h_ref_layers"}

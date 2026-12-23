@@ -295,6 +295,7 @@ def run_job(ad, family, args):
             "R": R, "r": float(args.r), "mode": args.mode,
             "temp": float(args.temp), "loop_alpha": float(args.loop_alpha),
             "seed": int(args.seed), "prompt_index": int(args.prompt_index),
+            "sample_independent": bool(args.sample_independent), "sample_seed": int(args.sample_seed),
         }
         if not args.resume_allow_temp_change:
             checks["temp"] = float(args.temp)
@@ -333,6 +334,7 @@ def run_job(ad, family, args):
     flips = np.zeros((K, steps), np.int8)
     e_ref = np.zeros((steps, D), np.float32) if not args.minimal else np.zeros((0,), np.float32)
     fed_ids = np.zeros((B, steps), np.int64) - 1 if not args.minimal else np.zeros((0,), np.int64)
+    sampled_rows = np.zeros((B, steps), np.int64) - 1 if args.mode == "crn" else np.zeros((0,), np.int64)
     exit_pdf_rows = np.zeros((B, R, steps), np.float32) if not args.minimal else np.zeros((0,), np.float32)
     exit_exp_rows = np.zeros((B, steps), np.float32) if not args.minimal else np.zeros((0,), np.float32)
     if args.save_states:
@@ -395,9 +397,14 @@ def run_job(ad, family, args):
             if not args.minimal:
                 e_ref[t] = e_next[0, 0].float().cpu().numpy()
         elif args.mode == "crn":
-            p_ref = torch.softmax(logits[0] / args.temp, dim=-1)
-            tok = int(torch.multinomial(p_ref, 1, generator=sgen).item())
-            ids = torch.full((B,), tok, dtype=torch.long, device=device)
+            if args.sample_independent:
+                p_rows = torch.softmax(logits / args.temp, dim=-1)
+                ids = torch.multinomial(p_rows, 1, generator=sgen)[:, 0]
+            else:
+                p_ref = torch.softmax(logits[0] / args.temp, dim=-1)
+                tok = int(torch.multinomial(p_ref, 1, generator=sgen).item())
+                ids = torch.full((B,), tok, dtype=torch.long, device=device)
+            sampled_rows[:, t] = ids.cpu().numpy()
             e_next = ad.embed_ids(ids[:, None])
             if not args.minimal:
                 fed_ids[:, t] = ids.cpu().numpy()
@@ -577,7 +584,7 @@ def run_job(ad, family, args):
         dh_read=dh_read, hn_read=hn_read, dh_pass=dh_pass, hn_pass=hn_pass,
         m_ref=m_ref, ent_ref=ent_ref, top1_ref=top1_ref, top2_ref=top2_ref,
         top1_rows=top1_rows, m_rows=m_rows, ent_rows=ent_rows, flips=flips,
-        e_ref=e_ref, fed_ids=fed_ids,
+        e_ref=e_ref, fed_ids=fed_ids, sampled_rows=sampled_rows,
         exit_pdf_rows=exit_pdf_rows, exit_exp_rows=exit_exp_rows,
         prompt_ids=pids[0].cpu().numpy(), layers=np.asarray(layers, dtype=np.int64),
         R=np.asarray(R), r=np.asarray(args.r, np.float32), r_eff=np.asarray(r_eff, np.float32),
@@ -604,7 +611,8 @@ def run_job(ad, family, args):
         steps=steps, dirs=K, r=args.r, r_eff_median=float(np.median(r_eff)),
         seed=args.seed, direction_mode=args.direction_mode,
         mode=args.mode, temp=args.temp, loop_alpha=args.loop_alpha, ref_file=args.ref_file,
-        sample_seed=args.sample_seed, layers=layers, no_lp=bool(args.no_lp), minimal=bool(args.minimal),
+        sample_seed=args.sample_seed, sample_independent=bool(args.sample_independent),
+        layers=layers, no_lp=bool(args.no_lp), minimal=bool(args.minimal),
         hidden_size=D, n_layers=n_layers, init_scale=args.init_scale,
         save_readout_only=bool(args.save_readout_only),
         offset=offset, resume_from=args.resume_from,
@@ -625,6 +633,7 @@ def run_job(ad, family, args):
             "prompt_ids": pids[0].cpu().numpy(), "R": R, "r": float(args.r),
             "mode": args.mode, "temp": float(args.temp), "loop_alpha": float(args.loop_alpha),
             "seed": int(args.seed), "prompt_index": int(args.prompt_index),
+            "sample_independent": bool(args.sample_independent), "sample_seed": int(args.sample_seed),
         }, tmp_cache)
         os.replace(tmp_cache, cache_path)
     print(f"saved {args.out} wall={wall:.1f}s", flush=True)
@@ -650,6 +659,8 @@ def build_argparser():
                     help="LOOP feedback interpolation: alpha*soft expected + (1-alpha)*argmax embedding")
     ap.add_argument("--ref-file", default="")
     ap.add_argument("--sample-seed", type=int, default=7)
+    ap.add_argument("--sample-independent", action="store_true",
+                    help="in CRN mode, sample each perturbed row independently instead of sharing the reference token")
     ap.add_argument("--n-probe", type=int, default=5)
     ap.add_argument("--save-layers", default="", help="comma-separated layer indices")
     ap.add_argument("--no-lp", action="store_true", help="skip per-pass layer responses")

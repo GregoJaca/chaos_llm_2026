@@ -92,7 +92,10 @@ def main():
             except Exception:
                 pass
     print(f"[worker] finished ok={ok} fail={fail} total={time.time()-t0:.1f}s", flush=True)
+    # A nonzero status lets the master retry only unfinished/failed jobs; successful
+    # outputs are skipped on the next pass. One bad job never kills the queue.
+    return 1 if fail else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
