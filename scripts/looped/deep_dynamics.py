@@ -88,8 +88,20 @@ def pca(states, n_components=10, basis=None):
     if basis is None:
         mean = x.mean(axis=0, keepdims=True)
         xc = x - mean
-        _, s, vt = np.linalg.svd(xc, full_matrices=False)
-        vt = vt[:n_components]
+        k = min(n_components, min(xc.shape))
+        if xc.shape[0] <= xc.shape[1] and xc.shape[0] > k + 12:
+            rng = np.random.default_rng(0)
+            omega = rng.standard_normal((xc.shape[1], k + 12))
+            y = xc @ omega
+            for _ in range(2):
+                q, _ = np.linalg.qr(y, mode="reduced")
+                y = xc @ (xc.T @ q)
+            q, _ = np.linalg.qr(y, mode="reduced")
+            _, _, vt = np.linalg.svd(q.T @ xc, full_matrices=False)
+            vt = vt[:k]
+        else:
+            _, _, vt = np.linalg.svd(xc, full_matrices=False)
+            vt = vt[:k]
     else:
         mean, vt = basis
     return (x - mean) @ vt.T, (mean, vt)
@@ -98,7 +110,10 @@ def pca(states, n_components=10, basis=None):
 def participation_ratio(states):
     x = np.asarray(states, dtype=np.float64)
     x = x - x.mean(axis=0, keepdims=True)
-    eig = np.linalg.svd(x, compute_uv=False) ** 2
+    if x.shape[0] < x.shape[1]:
+        eig = np.linalg.eigvalsh(x @ x.T)
+    else:
+        eig = np.linalg.svd(x, compute_uv=False) ** 2
     eig = eig[eig > 0]
     return float(eig.sum() ** 2 / np.sum(eig ** 2)) if eig.size else float("nan")
 
@@ -185,7 +200,6 @@ def run_metrics(z):
     net_disp = float(np.linalg.norm(proj[-1, :3] - proj[0, :3]))
     closure = net_disp / max(path_len, 1e-30)
     period, p = period_score(z["top1_ref"])
-    rp, q = recurrence(states)
     a = response_curve(z)
     fit = powerlaw_fit(np.arange(1, len(a) + 1), a)
     return {
@@ -200,7 +214,6 @@ def run_metrics(z):
         "closure_ratio": closure, "path_length": path_len, "net_displacement": net_disp,
         "pca_pr": participation_ratio(states),
         "pca2_var": float(np.var(proj[:, :2], axis=0).sum() / max(np.var(proj, axis=0).sum(), 1e-30)),
-        "rqa_det": q["det"], "rqa_lam": q["lam"], "rqa_tt": q["tt"],
         "power_alpha": fit["alpha"], "power_r2": fit["r2"], "power_tmax": fit["t_max"],
     }
 
