@@ -127,7 +127,7 @@ The scientific interpretation is not "high DET means chaos." It is narrower and 
 
 ![Huginn layer gain](looped_report/figures/deep_layer_loc_huginn_fp32.png)
 
-**Figure 12.** Huginn layer-resolved pass gain. The non-monotonic $R$ response is visible before the readout: recurrent passes can amplify in one regime and become nearly neutral in the next.
+**Figure 12.** Huginn layer-resolved pass gain. Within-token pass gains remain close to one across $R$, so the large non-monotonic token response is not explained by a large single-pass amplification. It is a collective recurrence effect.
 
 ## 5. Long-horizon Inkling: a fixed token is not a fixed state
 
