@@ -1,7 +1,7 @@
 """Second-wave and replication queues for the 60-72 hour dual-GPU campaign.
 
-These are launched after the initial master releases its host lock. Every output
-path is disjoint from the first wave, and every job is atomic/resumable.
+These are launched after the initial master releases its host lock. Outputs are
+new except for explicit recovery queues, whose completed cells are skipped.
 """
 import json
 from pathlib import Path
@@ -9,6 +9,10 @@ from pathlib import Path
 OUT = Path(r'C:\Users\hjaca\AppData\Local\Temp\opencode\deep_campaign_extension')
 OUT.mkdir(parents=True, exist_ok=True)
 SPARK = '/home/grego/LLM/looped_runs/deep_campaign'
+BROAD = {
+    'ouro14_fp32': (16, 600, 8), 'ouro26_fp32': (16, 500, 4), 'huginn_fp32': (24, 600, 8),
+    'sensenova_fp32': (12, 600, 8), 'inkling_fp32': (8, 800, 8), 'inkling_base_fp32': (8, 800, 8),
+}
 KEY = {
     'ouro14_fp32': [2, 5, 8], 'ouro26_fp32': [4, 8, 12], 'huginn_fp32': [4, 8, 16],
     'sensenova_fp32': [2, 4, 8], 'inkling_fp32': [3, 5], 'inkling_base_fp32': [3, 5],
@@ -48,6 +52,13 @@ def write(name, rows):
     print(name, len(rows))
 
 
+# Recover any broad-sweep queue interrupted by a host/model-load failure.
+# Outputs are identical to the first wave, so completed cells are skipped.
+for tag, (rmax, steps, dirs) in BROAD.items():
+    rows = [job(tag, 'R_sweep', mode=m, R=R, prompt=p, steps=steps, dirs=dirs)
+            for p in range(3) for R in range(1, rmax + 1) for m in ('ar', 'loop')]
+    write(f'ext_R_recover_{tag}.jsonl', rows)
+
 # Prompt-replicated state geometry at the transition cells.
 for tag, Rs in KEY.items():
     rows = [job(tag, 'R_states_prompt', mode=m, R=R, prompt=p, steps=STATE_N[tag],
@@ -59,6 +70,9 @@ for tag, Rs in KEY.items():
 rows = [job('ouro14_fp32', 'R_states_high', mode=m, R=R, steps=1000,
             minimal=False, states=True) for R in range(17, 25) for m in ('ar', 'loop')]
 write('ext_states_high_ouro14_fp32.jsonl', rows)
+rows = [job('ouro14_fp32', 'R_sweep_high', mode=m, R=R, prompt=p, steps=600, dirs=4)
+        for p in range(3) for R in range(17, 25) for m in ('ar', 'loop')]
+write('ext_R_high_ouro14_fp32.jsonl', rows)
 
 # Learned-versus-generic high-temperature fixed points: full T x R maps.
 for tag in KEY:

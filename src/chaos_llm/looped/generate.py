@@ -175,7 +175,6 @@ def exit_pdf_from_gates(gates_list):
     return pdf
 
 
-@torch.inference_mode()
 def remove_component_hooks(ad):
     for h in getattr(ad, "_component_hooks", []):
         h.remove()
@@ -194,16 +193,18 @@ def install_component_hooks(ad, family, component, layers, scale):
     else:
         raise ValueError(f"component interventions not implemented for {family}")
     ad._component_hooks = []
+    attr = 'self_attn' if component == 'attention' else component
     for layer in layers:
-        if not hasattr(modules[layer], component):
+        if not hasattr(modules[layer], attr):
             raise ValueError(f"{family} layer {layer} has no {component}")
         def hook(mod, inp, out, scale=scale):
             if isinstance(out, tuple):
                 return (out[0] * scale,) + out[1:]
             return out * scale
-        ad._component_hooks.append(getattr(modules[layer], component).register_forward_hook(hook))
+        ad._component_hooks.append(getattr(modules[layer], attr).register_forward_hook(hook))
 
 
+@torch.inference_mode()
 def run_job(ad, family, args):
     os.makedirs(args.out, exist_ok=True)
     t0 = time.time()
