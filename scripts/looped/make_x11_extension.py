@@ -50,31 +50,31 @@ write('xext_temp_escape_rand.jsonl', [job('temp_escape_x11_rand', mode='loop', R
       minimal=False, states=True, resume_from=f'{ROOT}/{TAG}/p0/temp_R_x11_rand/R4/T4/loop/trajectory_cache.pt',
       resume_allow_temp_change=True)])
 key_R = (2, 5, 8, 12, 16, 20, 24)
-write('xext_sample.jsonl', [job('sample_x11', mode='crn', R=R, steps=600, dirs=8, temp=T,
-      minimal=False, independent=True) for R in key_R for T in (1., 2., 4.)])
-write('xext_sample_shared.jsonl', [job('sample_shared_x11', mode='crn', R=R, steps=600, dirs=8, temp=T,
-      minimal=False) for R in key_R for T in (1., 2., 4.)])
+write('xext_sample.jsonl', [job('sample_x11', mode='crn', R=R, steps=600,
+      dirs=2 if R >= 7 else 4, temp=T, minimal=False, independent=True) for R in key_R for T in (1., 2., 4.)])
+write('xext_sample_shared.jsonl', [job('sample_shared_x11', mode='crn', R=R, steps=600,
+      dirs=2 if R >= 7 else 4, temp=T, minimal=False) for R in key_R for T in (1., 2., 4.)])
 write('xext_alpha_prompt.jsonl', [job('alpha_prompt_x11', mode='loop', R=R, prompt=p, steps=600,
-      alpha=a) for p in (1, 2, 3, 4) for R in key_R for a in (.25, .5, .75)])
+      dirs=2 if R >= 7 else 4, alpha=a) for p in (1, 2, 3, 4) for R in key_R for a in (.25, .5, .75)])
 write('xext_key_seed.jsonl', [job('R_key_x11', mode=m, R=R, steps=600,
       dirs=1 if R >= 13 else (2 if R >= 7 else 8), seed=s, minimal=False)
       for R in key_R for s in range(7102, 7114) for m in ('ar', 'loop')])
-write('xext_states_seed.jsonl', [job('R_states_seed_x11', mode='loop', R=R, steps=1000, dirs=8,
-      seed=s, minimal=False, states=True) for R in key_R for s in range(7102, 7106)])
+write('xext_states_seed.jsonl', [job('R_states_seed_x11', mode='loop', R=R, steps=1000,
+      dirs=2 if R >= 7 else 4, seed=s, minimal=False, states=True) for R in key_R for s in range(7102, 7106)])
 write('xext_long_prompt_seed.jsonl', [job('long_prompt_seed_x11', mode='loop', R=R, prompt=p,
       steps=1600, dirs=1 if R >= 13 else (2 if R >= 7 else 4), seed=s, minimal=False, states=True)
       for p in (1, 2, 3, 4, 5) for R in key_R for s in (7102, 7103)])
-write('xext_layer.jsonl', [job('layer_x11', mode=m, R=R, steps=400, dirs=8,
-      no_lp=False, save_layers=','.join(str(i) for i in range(24)))
+write('xext_layer.jsonl', [job('layer_x11', mode=m, R=R, steps=400,
+      dirs=2 if R >= 7 else 4, no_lp=False, save_layers=','.join(str(i) for i in range(24)))
       for R in key_R for m in ('ar', 'loop')])
-write('xext_allrows.jsonl', [job('all_rows_x11', mode=m, R=R, steps=400, dirs=8,
-      states=True, all_rows=True) for R in range(1, 13) for m in ('ar', 'loop')])
+write('xext_allrows.jsonl', [job('all_rows_x11', mode=m, R=R, steps=400,
+      dirs=2 if R >= 7 else 4, states=True, all_rows=True) for R in range(1, 13) for m in ('ar', 'loop')])
 rows = []
 for R in (5, 8):
     for m in ('ar', 'loop'):
         for comp in ('attention', 'mlp'):
             for l in range(24):
-                d = job('component_x11', mode=m, R=R, steps=400, dirs=4,
+                d = job('component_x11', mode=m, R=R, steps=400, dirs=2,
                         component=comp, component_scale=0., component_layers=str(l))
                 d['out'] = f'{ROOT}/{TAG}/p0/component_x11/R{R}/{comp}/L{l}/s0/{m}'
                 rows.append(d)
@@ -84,7 +84,7 @@ for R in (5, 8):
     for m in ('ar', 'loop'):
         for comp in ('attention', 'mlp'):
             for scale in (.5, 2.):
-                d = job('component_dose_x11', mode=m, R=R, steps=400, dirs=4,
+                d = job('component_dose_x11', mode=m, R=R, steps=400, dirs=2,
                         component=comp, component_scale=scale, component_layers='12')
                 d['out'] = f'{ROOT}/{TAG}/p0/component_dose_x11/R{R}/{comp}/L12/s{scale:g}/{m}'
                 rows.append(d)
