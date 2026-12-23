@@ -98,3 +98,15 @@ for comp in ('attention', 'mlp'):
 write('xext_smoke_component.jsonl', rows)
 write('xext_highR_retry.jsonl', [job('R_sweep', mode=m, R=R, prompt=p, steps=600,
       dirs=1 if R >= 13 else 2) for p in range(6) for R in range(7, 25) for m in ('ar', 'loop')])
+write('xext_reserve_key.jsonl', [job('R_key_reserve_x11', mode=m, R=R, steps=600,
+      dirs=1 if R >= 13 else (2 if R >= 7 else 8), seed=s, minimal=False)
+      for R in key_R for s in range(7114, 7131) for m in ('ar', 'loop')])
+write('xext_reserve_long.jsonl', [job('long_reserve_x11', mode='loop', R=R, prompt=p,
+      steps=1600, dirs=1 if R >= 13 else (2 if R >= 7 else 4), seed=s,
+      minimal=False, states=True) for p in range(6) for R in key_R for s in range(7104, 7110)])
+write('xext_reserve_temp.jsonl', [job('temp_reserve_x11', mode='loop', R=R, prompt=p,
+      steps=600, dirs=1 if R >= 13 else (2 if R >= 7 else 4), temp=T, minimal=False)
+      for p in range(6) for R in (3, 4, 6) for T in (1., 2., 4., 8.)])
+write('xext_reserve_temp_rand.jsonl', [job('temp_reserve_x11_rand', mode='loop', R=R, prompt=p,
+      steps=600, dirs=1 if R >= 13 else (2 if R >= 7 else 4), temp=T, minimal=False)
+      for p in range(6) for R in (3, 4, 6) for T in (1., 2., 4., 8.)])

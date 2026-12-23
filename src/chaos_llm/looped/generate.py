@@ -322,7 +322,7 @@ def run_job(ad, family, args):
             resume_meta = torch.load(args.resume_from, map_location=device)
         checks = {
             "R": R, "r": float(args.r), "mode": args.mode,
-            "temp": float(args.temp), "loop_alpha": float(args.loop_alpha),
+            "loop_alpha": float(args.loop_alpha),
             "seed": int(args.seed), "prompt_index": int(args.prompt_index),
             "sample_independent": bool(args.sample_independent), "sample_seed": int(args.sample_seed),
         }
