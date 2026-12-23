@@ -173,9 +173,7 @@ The decoded sequences make the mechanism concrete: moderate temperature produces
 
 **Figure 17.** Matched Inkling trained/Base LOOP dynamics at $r=30$, $R=3$, prompt 0. Base has higher token entropy and a higher-dimensional PCA footprint, while trained Inkling moves faster in state space. Both reach similar final amplification, so "faster divergence" is specifically a token-latency statement.
 
-![Inkling recurrence-depth control](looped_report/figures/deep_inkling_R.png)
-
-**Figure 17b.** Recurrence-depth control in trained versus Base Inkling at $r=0.001$. Post-training changes how $R$ maps to token divergence, hidden-state amplification, and periodicity; Base is not simply a more stable version of the same dynamics.
+{{INKLING_R_BLOCK}}
 
 ![Zero-radius floor](looped_report/figures/final_inkling_zero_radius_floor.png)
 

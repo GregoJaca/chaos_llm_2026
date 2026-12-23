@@ -67,10 +67,14 @@ def main() -> None:
         "deep_layer_loc_inkling.png", "deep_layer_loc_ouro14_fp32.png",
         "deep_layer_loc_ouro26_fp32.png", "deep_layer_loc_huginn_fp32.png",
         "deep_long_inkling.png", "deep_powerlaws.png", "deep_temp_geometry.png",
-        "deep_temp_trained_random.png", "deep_trained_base_geometry.png", "deep_inkling_R.png",
+        "deep_temp_trained_random.png", "deep_trained_base_geometry.png",
     ]
     if (DEEP / "deep_temp_switch.png").exists():
         required.append("deep_temp_switch.png")
+    irrows = read_csv(DEEP / "deep_inkling_R.csv") if (DEEP / "deep_inkling_R.csv").exists() else []
+    ir_complete = len(set(x["tag"] for x in irrows)) == 2 and (DEEP / "deep_inkling_R.png").exists()
+    if ir_complete:
+        required.append("deep_inkling_R.png")
     missing = [name for name in required if not (DEEP / name).exists()]
     if missing:
         raise FileNotFoundError(f"Missing deep-dynamics figures: {missing}")
@@ -139,6 +143,13 @@ def main() -> None:
         ("Ouro-2.6B", "4", "repeated word fragment", "6.36", "0.00"),
     ], ["Model", "T", "end behavior", "end entropy", "end EOS fraction"])
 
+    if ir_complete:
+        inkling_r_block = """![Inkling recurrence-depth control](looped_report/figures/deep_inkling_R.png)
+
+**Figure 17b.** Recurrence-depth control in trained versus Base Inkling at $r=0.001$. Post-training changes how $R$ maps to token divergence, hidden-state amplification, and periodicity; Base is not simply a more stable version of the same dynamics."""
+    else:
+        inkling_r_block = ""
+
     values = {
         "{{GENERATED_UTC}}": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         "{{EXEC_SUMMARY}}": "\n".join(exec_summary),
@@ -147,6 +158,7 @@ def main() -> None:
         "{{R8_PROMPT_TABLE}}": p8table,
         "{{LONG_TABLE}}": ltable,
         "{{HIGH_T_TABLE}}": high_t,
+        "{{INKLING_R_BLOCK}}": inkling_r_block,
     }
     text = TEMPLATE.read_text(encoding="utf-8")
     for key, value in values.items():
