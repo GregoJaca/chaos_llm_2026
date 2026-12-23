@@ -214,7 +214,7 @@ The perturbation-subspace result is consistent with the earlier local-Jacobian a
 ## 11. Reproducibility
 
 - Master run table: `results/looped_expanded/analysis/expanded_summary.csv`.
-- Deep dynamics metrics: `results/looped_expanded/deep_figures/*.csv`.
+- Deep dynamics metrics: `looped_report/metrics/*.csv`.
 - Figure suite: `results/looped_expanded/deep_figures/`.
 - Exact recipes and continuation details: `looped_expanded_methods.md`.
 - Final source and PDF: `looped_report.md` and `looped_report/looped_report.pdf`.

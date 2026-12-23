@@ -54,6 +54,10 @@ def main() -> None:
         old.unlink()
     shutil.copy2(ROOT / "analysis" / "expanded_summary.csv", OUT_DIR / "expanded_summary.csv")
     shutil.copy2(REPO / "looped_expanded_methods.md", OUT_DIR / "looped_expanded_methods.md")
+    metrics_dir = OUT_DIR / "metrics"
+    metrics_dir.mkdir(parents=True, exist_ok=True)
+    for csv_path in DEEP.glob("*.csv"):
+        shutil.copy2(csv_path, metrics_dir / csv_path.name)
 
     required = [
         "deep_ar_threshold.png",
