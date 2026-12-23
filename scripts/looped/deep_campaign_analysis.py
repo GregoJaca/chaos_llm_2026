@@ -183,6 +183,8 @@ def analyze_run(path, root):
                    temp=temp, loop_alpha=float(meta.get('loop_alpha', 1.0)),
                    seed=int(meta.get('seed', 0)), random_init=int(bool(meta.get('random_init', False))),
                    dirs=int(meta['dirs']), T=T, minimal=int(bool(meta.get('minimal', False))),
+                   component=meta.get('component', ''), component_scale=float(meta.get('component_scale', 1.0)),
+                   component_layers=meta.get('component_layers', ''),
                    flip_rate=float(fl.mean()), unique_frac=float(np.unique(tr).size / T),
                    top1_concentration=float(np.max(np.unique(tr, return_counts=True)[1]) / T),
                    period=p, period_score=period, last_change=int(changes[-1]) if changes.size else 0,
@@ -193,6 +195,7 @@ def analyze_run(path, root):
             if H <= T:
                 h = window_stats(fl, H)
                 row[f'any_T{H}'] = h['any_frac']; row[f'win_T{H}'] = h['win_frac']
+                if H <= len(a): row[f'amp_T{H}'] = float(a[min(H, T) - 1])
         if z['m_ref'].size:
             m = np.asarray(z['m_ref'], float) / max(temp, 1e-12)
             ent = np.asarray(z['ent_ref'], float)
@@ -245,7 +248,29 @@ def analyze_run(path, root):
             c = np.asarray(controls)
             row['control_margin_med'] = finite_med(c[:, 0]); row['control_entropy_med'] = finite_med(c[:, 1])
             row['control_a_med'] = finite_med(c[:, 2])
-        return row, events
+        hazard = []
+        if z['m_ref'].size and temp == 1.0:
+            mb = [-np.inf, .25, .5, 1, 2, 4, 8, np.inf]
+            ab = [-np.inf, -1, 0, 1, 2, 3, np.inf]
+            em = np.asarray([e['margin'] for e in events]); ea = np.asarray([np.log10(max(e['a'], 1e-30)) for e in events])
+            if controls:
+                cm, ca, _ = np.asarray(controls).T
+                cla = np.log10(np.maximum(ca, 1e-30))
+            else:
+                cm = cla = np.asarray([])
+            for lo, hi in zip(mb[:-1], mb[1:]):
+                ne = int(np.sum((em >= lo) & (em < hi))); nc = int(np.sum((cm >= lo) & (cm < hi)))
+                hazard.append(dict(tag=tag, kind='margin', lo=lo, hi=hi, event_count=ne, control_count=nc))
+            for lo, hi in zip(ab[:-1], ab[1:]):
+                ne = int(np.sum((ea >= lo) & (ea < hi))); nc = int(np.sum((cla >= lo) & (cla < hi)))
+                hazard.append(dict(tag=tag, kind='loga', lo=lo, hi=hi, event_count=ne, control_count=nc))
+            for mlo, mhi in zip(mb[:-1], mb[1:]):
+                for alo, ahi in zip(ab[:-1], ab[1:]):
+                    ne = int(np.sum((em >= mlo) & (em < mhi) & (ea >= alo) & (ea < ahi)))
+                    nc = int(np.sum((cm >= mlo) & (cm < mhi) & (cla >= alo) & (cla < ahi)))
+                    hazard.append(dict(tag=tag, kind='joint', margin_lo=mlo, margin_hi=mhi, loga_lo=alo, loga_hi=ahi,
+                                       event_count=ne, control_count=nc))
+        return row, events, hazard
 
 
 def layer_metrics(path, root):
@@ -534,6 +559,40 @@ def make_figures(rows, out, plt):
         ax.set_ylabel(label); ax.axhline(1 if key == 'flip_margin_med' else 0, color='black', ls=':', lw=.8)
     save(fig, out / 'campaign_trigger_conditions.png', plt)
 
+    # 8b. Joint trigger hazard: first-flip events versus pre-first-flip controls.
+    hrows = read_csv(out / 'campaign_trigger_hazard.csv') if (out / 'campaign_trigger_hazard.csv').exists() else []
+    fig, axes = plt.subplots(2, 6, figsize=(19, 7))
+    for j, tag in enumerate(TAGS):
+        jr = [r for r in hrows if r['tag'] == tag and r['kind'] == 'joint']
+        mr = [r for r in hrows if r['tag'] == tag and r['kind'] == 'margin']
+        if not jr:
+            for i in range(2): axes[i, j].axis('off')
+            continue
+        mkeys = sorted(set((float(r['margin_lo']), float(r['margin_hi'])) for r in jr))
+        akeys = sorted(set((float(r['loga_lo']), float(r['loga_hi'])) for r in jr))
+        te = sum(int(r['event_count']) for r in jr); tc = sum(int(r['control_count']) for r in jr)
+        c = np.full((len(akeys), len(mkeys)), np.nan)
+        for r in jr:
+            ai = akeys.index((float(r['loga_lo']), float(r['loga_hi'])))
+            mi = mkeys.index((float(r['margin_lo']), float(r['margin_hi'])))
+            ne, nc = int(r['event_count']), int(r['control_count'])
+            if ne + nc >= 5:
+                c[ai, mi] = np.log10(((ne + .5) / max(te, 1)) / ((nc + .5) / max(tc, 1)))
+        im = axes[0, j].imshow(c, aspect='auto', origin='lower', cmap='RdBu_r', vmin=-2, vmax=2)
+        axes[0, j].set_xticks(range(len(mkeys))); axes[0, j].set_xticklabels(['<.25', '.25-.5', '.5-1', '1-2', '2-4', '4-8', '8+'], rotation=45, fontsize=7)
+        axes[0, j].set_yticks(range(len(akeys))); axes[0, j].set_yticklabels(['<-1', '-1-0', '0-1', '1-2', '2-3', '3+'], fontsize=7)
+        axes[0, j].grid(False); axes[0, j].set_title(PRETTY[tag])
+        if j == 0: axes[0, j].set_ylabel('log10 a(t) at first flip')
+        # Marginal event/control densities in margin.
+        for key, color, label in (('event_count', COLORS[tag], 'first flip'), ('control_count', AR_GRAY, 'pre-flip control')):
+            vals = np.array([int(r[key]) for r in mr], float); vals /= max(vals.sum(), 1)
+            axes[1, j].plot(range(len(vals)), vals, color=color, marker='o', ms=3, lw=1.8, label=label)
+        axes[1, j].set_xticks(range(len(mkeys))); axes[1, j].set_xticklabels(['<.25', '.25-.5', '.5-1', '1-2', '2-4', '4-8', '8+'], rotation=45, fontsize=7)
+        axes[1, j].set_xlabel('reference margin at T=1')
+        if j == 0: axes[1, j].set_ylabel('fraction'); axes[1, j].legend(frameon=False)
+    fig.suptitle('When hidden amplification becomes an argmax change (red = event-enriched)', y=1.02)
+    save(fig, out / 'campaign_trigger_hazard.png', plt)
+
     # 9. Layer-localized mechanism: adjacent-layer log gain, early and late.
     lrows = read_csv(out / 'campaign_layer_gain.csv') if (out / 'campaign_layer_gain.csv').exists() else []
     fig, axes = plt.subplots(4, 6, figsize=(19, 11))
@@ -557,6 +616,64 @@ def make_figures(rows, out, plt):
             if i == 3: axes[i, j].set_xlabel('normalized depth')
     fig.suptitle('Where perturbation norm grows inside the architecture (zero = neutral)', y=1.01)
     save(fig, out / 'campaign_layer_mechanism.png', plt)
+
+    # 9b. Causal component ablations, normalized to the matched no-intervention run.
+    comp_specs = [('ouro14_fp32', 5), ('ouro14_fp32', 8), ('ouro26_fp32', 8), ('ouro26_fp32', 12),
+                  ('inkling_fp32', 3), ('inkling_fp32', 5), ('inkling_base_fp32', 5)]
+    fig, axes = plt.subplots(2, len(comp_specs), figsize=(22, 5.5))
+    baseline = {}
+    for r in rows:
+        if r['phase'].startswith(('R_sweep', 'R_states')) and r['prompt'] == 0 and 'amp_T400' in r:
+            baseline[(r['tag'], r['mode'], r['R'])] = r
+    for j, (tag, R) in enumerate(comp_specs):
+        rr = [r for r in rows if r['tag'] == tag and r['R'] == R and r['mode'] == 'loop'
+              and r['phase'] == 'component']
+        if not rr or (tag, 'loop', R) not in baseline:
+            for i in range(2): axes[i, j].axis('off')
+            continue
+        b = baseline[(tag, 'loop', R)]
+        layers = sorted(set(int(r['component_layers']) for r in rr))
+        for i, (metric, basekey, title, vmax) in enumerate((('amp_T400', 'amp_T400', 'Δlog10 amplification', 2),
+                                                             ('win_T400', 'win_T400', 'Δ sustained token win', 1))):
+            c = np.zeros((2, len(layers)))
+            for ci, comp in enumerate(('attention', 'mlp')):
+                for li, l in enumerate(layers):
+                    vals = [r for r in rr if r['component'] == comp and int(r['component_layers']) == l]
+                    if metric == 'amp_T400':
+                        eff = [np.log10(max(fnum(r, metric), 1e-12)) - np.log10(max(fnum(b, basekey), 1e-12)) for r in vals]
+                    else:
+                        eff = [fnum(r, metric) - fnum(b, basekey) for r in vals]
+                    c[ci, li] = finite_med(eff)
+            lim = vmax
+            axes[i, j].imshow(c, aspect='auto', cmap='RdBu_r', vmin=-lim, vmax=lim)
+            axes[i, j].set_yticks([0, 1]); axes[i, j].set_yticklabels(['attention', 'MLP'])
+            axes[i, j].set_xticks(range(len(layers))); axes[i, j].set_xticklabels(layers, rotation=90, fontsize=7)
+            axes[i, j].grid(False)
+            if i == 0: axes[i, j].set_title(f'{PRETTY[tag]} R={R}')
+            if j == 0: axes[i, j].set_ylabel(title)
+            if i == 1: axes[i, j].set_xlabel('ablated layer')
+    fig.suptitle('Causal branch ablations after prefill (zero = no effect; blue = reduced)', y=1.02)
+    save(fig, out / 'campaign_component_ablation.png', plt)
+
+    # 9c. Dose response at a middle recurrent layer.
+    fig, axes = plt.subplots(2, 4, figsize=(16, 7))
+    for j, tag in enumerate(('ouro14_fp32', 'ouro26_fp32', 'inkling_fp32', 'inkling_base_fp32')):
+        rr = [r for r in rows if r['tag'] == tag and r['mode'] == 'loop' and r['phase'] == 'component_dose']
+        R = max((r['R'] for r in rr), default=0)
+        rr = [r for r in rr if r['R'] == R]
+        for comp, color in (('attention', COLORS[tag]), ('mlp', 'black')):
+            for i, metric in enumerate(('amp_T400', 'win_T400')):
+                scales = sorted(set(r['component_scale'] for r in rr if r['component'] == comp))
+                vals = [finite_med([fnum(r, metric) for r in rr if r['component'] == comp and r['component_scale'] == s]) for s in scales]
+                if scales:
+                    if metric == 'amp_T400': axes[i, j].semilogy(scales, vals, marker='o', color=color, ls='-' if comp == 'attention' else '--', label=comp)
+                    else: axes[i, j].plot(scales, vals, marker='o', color=color, ls='-' if comp == 'attention' else '--', label=comp)
+        if j == 0:
+            axes[0, j].set_ylabel('amplification at t=400'); axes[1, j].set_ylabel('sustained token win')
+            axes[0, j].legend(frameon=False)
+        axes[0, j].set_title(f'{PRETTY[tag]} R={R}')
+        axes[1, j].set_xlabel('branch output scale')
+    save(fig, out / 'campaign_component_dose.png', plt)
 
     # 10. The learned-stabilization figure: T x R maps for trained/Base/random.
     temp_specs = [('ouro14_fp32', 'temp_R', False, 'Ouro-1.4B trained'),
@@ -708,7 +825,7 @@ def main():
     ap.add_argument('--no-figures', action='store_true')
     args = ap.parse_args()
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
-    runs, events, layers = [], [], []
+    runs, events, layers, hazards = [], [], [], []
     seen = set()
     for root_s in args.root:
         root = Path(root_s)
@@ -718,13 +835,14 @@ def main():
             if key in seen: continue
             seen.add(key)
             try:
-                row, ev = analyze_run(path, root)
-                runs.append(row); events.extend(ev); layers.extend(layer_metrics(path, root))
+                row, ev, haz = analyze_run(path, root)
+                runs.append(row); events.extend(ev); layers.extend(layer_metrics(path, root)); hazards.extend(haz)
             except Exception as e:
                 print('FAILED ANALYSIS', path, repr(e), flush=True)
     write_csv(out / 'campaign_runs.csv', runs)
     write_csv(out / 'campaign_trigger_events.csv', events)
     write_csv(out / 'campaign_layer_gain.csv', layers)
+    write_csv(out / 'campaign_trigger_hazard.csv', hazards)
     write_csv(out / 'campaign_transitions.csv', transition_table(runs))
     print(f'analyzed {len(runs)} runs, {len(events)} trigger events, {len(layers)} layer rows', flush=True)
     if not args.no_figures:

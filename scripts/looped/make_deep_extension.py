@@ -20,7 +20,8 @@ STATE_N = {'ouro14_fp32': 800, 'ouro26_fp32': 600, 'huginn_fp32': 800,
 def job(tag, phase, *, mode, R, prompt=0, steps=800, dirs=8, seed=7101,
         temp=1.0, alpha=1.0, minimal=True, states=False, all_rows=False,
         no_lp=True, save_layers='', sample_independent=False, save_cache=False,
-        resume_from='', resume_allow_temp_change=False):
+        resume_from='', resume_allow_temp_change=False, component='', component_scale=1.0,
+        component_layers=''):
     suffix = ''
     if 'alpha' in phase:
         suffix += f'/a{alpha:g}'
@@ -36,6 +37,7 @@ def job(tag, phase, *, mode, R, prompt=0, steps=800, dirs=8, seed=7101,
              save_states=states, save_readout_only=True, save_all_rows=all_rows,
              save_layers=save_layers, sample_independent=sample_independent,
              sample_seed=1234 + seed % 1000, save_cache=save_cache,
+             component=component, component_scale=component_scale, component_layers=component_layers,
              resume_from=resume_from, resume_allow_temp_change=resume_allow_temp_change,
              out=f'{SPARK}/{tag}/p{prompt}/{phase}/R{R}{suffix}/{mode}')
     return d
@@ -165,4 +167,41 @@ for tag in ('ouro14_fp32', 'ouro26_fp32'):
                 temp=T, minimal=False)
             for p in (3, 4) for R in (3, 4, 6) for T in (1.0, 2.0, 4.0, 8.0)]
     write(f'ext_temp_prompt_more_rand_{tag}.jsonl', rows)
+
+# Causal residual-branch interventions after prefill. Layer sweeps localize
+# necessity; dose responses at a middle layer distinguish partial from complete loss.
+COMP = {
+    'ouro14_fp32': ([5, 8], list(range(24)), 12),
+    'ouro26_fp32': ([8, 12], [0, 8, 16, 24, 32, 40, 47], 24),
+    'inkling_fp32': ([3, 5], list(range(24)), 12),
+    'inkling_base_fp32': ([5], list(range(24)), 12),
+}
+for tag, (Rs, ls, mid) in COMP.items():
+    rows = []
+    for R in Rs:
+        for m in ('ar', 'loop'):
+            for comp in ('attention', 'mlp'):
+                for l in ls:
+                    d = job(tag, 'component', mode=m, R=R, steps=400, dirs=4,
+                            component=comp, component_scale=0.0, component_layers=str(l))
+                    d['out'] = f'{SPARK}/{tag}/p0/component/R{R}/{comp}/L{l}/s0/{m}'
+                    rows.append(d)
+    write(f'ext_component_{tag}.jsonl', rows)
+    rows = []
+    for R in Rs:
+        for m in ('ar', 'loop'):
+            for comp in ('attention', 'mlp'):
+                for scale in (.5, 2.0):
+                    d = job(tag, 'component_dose', mode=m, R=R, steps=400, dirs=4,
+                            component=comp, component_scale=scale, component_layers=str(mid))
+                    d['out'] = f'{SPARK}/{tag}/p0/component_dose/R{R}/{comp}/L{mid}/s{scale:g}/{m}'
+                    rows.append(d)
+    write(f'ext_component_dose_{tag}.jsonl', rows)
+    rows = []
+    for comp in ('attention', 'mlp'):
+        d = job(tag, 'smoke_component', mode='loop', R=2, steps=10, dirs=2,
+                component=comp, component_scale=0.0, component_layers=str(mid))
+        d['out'] = f'{SPARK}/{tag}/p0/smoke_component/R2/{comp}/L{mid}/s0/loop'
+        rows.append(d)
+    write(f'ext_smoke_component_{tag}.jsonl', rows)
 

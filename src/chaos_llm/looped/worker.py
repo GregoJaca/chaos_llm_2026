@@ -23,7 +23,7 @@ _REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."
 if _REPO not in sys.path and os.path.isdir(os.path.join(_REPO, "src")):
     sys.path.insert(0, os.path.join(_REPO, "src"))
 
-from chaos_llm.looped.generate import build_argparser, load_adapter, run_job  # noqa: E402
+from chaos_llm.looped.generate import build_argparser, load_adapter, run_job, remove_component_hooks  # noqa: E402
 
 
 def main():
@@ -87,6 +87,7 @@ def main():
             fail += 1
             print(f"[worker] FAILED {i+1}/{len(jobs)}: {e!r}", flush=True)
             traceback.print_exc()
+            remove_component_hooks(ad)
             try:
                 torch.cuda.empty_cache()
             except Exception:

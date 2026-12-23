@@ -176,6 +176,34 @@ def exit_pdf_from_gates(gates_list):
 
 
 @torch.inference_mode()
+def remove_component_hooks(ad):
+    for h in getattr(ad, "_component_hooks", []):
+        h.remove()
+    ad._component_hooks = []
+
+
+def install_component_hooks(ad, family, component, layers, scale):
+    """Scale a residual branch after prefill, leaving the prompt state untouched."""
+    remove_component_hooks(ad)
+    if not component or scale == 1.0:
+        return
+    if family == "ouro":
+        modules = ad.model.model.layers
+    elif family == "inkling":
+        modules = ad.text.layers
+    else:
+        raise ValueError(f"component interventions not implemented for {family}")
+    ad._component_hooks = []
+    for layer in layers:
+        if not hasattr(modules[layer], component):
+            raise ValueError(f"{family} layer {layer} has no {component}")
+        def hook(mod, inp, out, scale=scale):
+            if isinstance(out, tuple):
+                return (out[0] * scale,) + out[1:]
+            return out * scale
+        ad._component_hooks.append(getattr(modules[layer], component).register_forward_hook(hook))
+
+
 def run_job(ad, family, args):
     os.makedirs(args.out, exist_ok=True)
     t0 = time.time()
@@ -316,6 +344,12 @@ def run_job(ad, family, args):
         cache = out["cache"]
         readout = out["readout"][:, -1, :]
         logits = ad.logits_from_readout(readout)
+
+    # Interventions begin only after prefill: prompt representations and the
+    # initial perturbation are identical across component conditions.
+    install_component_hooks(ad, family, args.component,
+                            [int(x) for x in args.component_layers.split(",") if x.strip()],
+                            args.component_scale)
 
     # arrays
     dh_lp = np.zeros((K, nl, R, steps), np.float32) if not args.no_lp else None
@@ -578,6 +612,7 @@ def run_job(ad, family, args):
                   f"({time.time()-t_start:.0f}s)", flush=True)
 
     wall = time.time() - t0
+    remove_component_hooks(ad)
     npz = dict(
         dh_lp=dh_lp if dh_lp is not None else np.zeros((0,), np.float32),
         hn_lp=hn_lp if hn_lp is not None else np.zeros((0,), np.float32),
@@ -610,7 +645,9 @@ def run_job(ad, family, args):
         prompt_index=int(args.prompt_index),
         steps=steps, dirs=K, r=args.r, r_eff_median=float(np.median(r_eff)),
         seed=args.seed, direction_mode=args.direction_mode,
-        mode=args.mode, temp=args.temp, loop_alpha=args.loop_alpha, ref_file=args.ref_file,
+        mode=args.mode, temp=args.temp, loop_alpha=args.loop_alpha,
+        component=args.component, component_scale=float(args.component_scale),
+        component_layers=args.component_layers, ref_file=args.ref_file,
         sample_seed=args.sample_seed, sample_independent=bool(args.sample_independent),
         layers=layers, no_lp=bool(args.no_lp), minimal=bool(args.minimal),
         hidden_size=D, n_layers=n_layers, init_scale=args.init_scale,
@@ -657,6 +694,10 @@ def build_argparser():
     ap.add_argument("--temp", type=float, default=1.0)
     ap.add_argument("--loop-alpha", type=float, default=1.0,
                     help="LOOP feedback interpolation: alpha*soft expected + (1-alpha)*argmax embedding")
+    ap.add_argument("--component", choices=["", "attention", "mlp"], default="",
+                    help="residual branch to intervene on after prefill")
+    ap.add_argument("--component-scale", type=float, default=1.0)
+    ap.add_argument("--component-layers", default="", help="comma-separated layer indices")
     ap.add_argument("--ref-file", default="")
     ap.add_argument("--sample-seed", type=int, default=7)
     ap.add_argument("--sample-independent", action="store_true",
