@@ -51,7 +51,7 @@ def main() -> None:
         raise RuntimeError("PDF is unexpectedly short")
     if image_count < args.min_figures:
         raise RuntimeError(f"PDF has only {image_count} embedded images")
-    for phrase in ("Looped language models II", "silent state drift", "degenerate token fixed point"):
+    for phrase in ("Looped language models III", "Token stability is not state stability", "degenerate token fixed point"):
         if phrase not in pdf_text:
             raise RuntimeError(f"PDF text is missing expected phrase: {phrase}")
     if "\\(" in pdf_text or "\\)" in pdf_text:
