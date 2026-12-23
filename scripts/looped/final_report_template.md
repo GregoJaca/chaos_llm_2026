@@ -101,7 +101,7 @@ The clearest new result comes from holding $r$ and prompt 0 fixed and sweeping $
 
 ![Perturbation subspace](looped_report/figures/deep_perturbation_subspace.png)
 
-**Figure 8b.** Dimensionality and alignment of the perturbation subspace for Ouro-1.4B across $R$. LOOP concentrates perturbation variance into a few effective directions at small $R$, aligns successive perturbations, and produces large norm growth at intermediate and large $R$. AR remains high-dimensional and nearly unaligned until $R=8$, where its subspace also collapses.
+**Figure 8b.** Dimensionality and alignment of the perturbation subspace for Ouro-1.4B across $R$ on prompt 0. LOOP concentrates perturbation variance into a few effective directions at small $R$, aligns successive perturbations, and peaks near $1.4\times10^4$ median norm growth at $R=5$. AR remains high-dimensional and nearly unaligned until $R=8$, where its subspace also collapses. The low-$R$ LOOP alignment replicates on prompts 1 and 2, but the dramatic $R=8$ norm growth and AR subspace collapse are prompt-specific.
 
 {{R_TABLE}}
 
