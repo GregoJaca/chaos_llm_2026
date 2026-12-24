@@ -34,11 +34,11 @@ def write(name, rows):
 
 
 write('xext_R_prompt.jsonl', [job('R_sweep_more', mode=m, R=R, prompt=p, steps=600,
-      dirs=1 if R >= 13 else (2 if R >= 7 else 4)) for p in (3, 4, 5) for R in range(1, 25) for m in ('ar', 'loop')])
+      dirs=1 if R >= 11 else (2 if R >= 7 else 4)) for p in (3, 4, 5) for R in range(1, 25) for m in ('ar', 'loop')])
 write('xext_states.jsonl', [job('R_states_x11', mode=m, R=R, steps=1000,
-      dirs=2 if R >= 13 else (4 if R >= 7 else 8), minimal=False, states=True) for R in range(1, 25) for m in ('ar', 'loop')])
+      dirs=2 if R >= 11 else (4 if R >= 7 else 8), minimal=False, states=True) for R in range(1, 25) for m in ('ar', 'loop')])
 write('xext_long.jsonl', [job('long_R_x11', mode='loop', R=R, steps=1600,
-      dirs=1 if R >= 13 else (2 if R >= 7 else 4), minimal=False, states=True) for R in range(1, 25)])
+      dirs=1 if R >= 11 else (2 if R >= 7 else 4), minimal=False, states=True) for R in range(1, 25)])
 write('xext_temp_R.jsonl', [job('temp_R_x11', mode='loop', R=R, steps=600, temp=T,
       minimal=False, save_cache=(R == 4 and T == 4.)) for R in (2, 3, 4, 6, 8) for T in (1., 2., 4., 8.)])
 write('xext_temp_R_rand.jsonl', [job('temp_R_x11_rand', mode='loop', R=R, steps=600, temp=T,
@@ -57,12 +57,12 @@ write('xext_sample_shared.jsonl', [job('sample_shared_x11', mode='crn', R=R, ste
 write('xext_alpha_prompt.jsonl', [job('alpha_prompt_x11', mode='loop', R=R, prompt=p, steps=600,
       dirs=2 if R >= 7 else 4, alpha=a) for p in (1, 2, 3, 4) for R in key_R for a in (.25, .5, .75)])
 write('xext_key_seed.jsonl', [job('R_key_x11', mode=m, R=R, steps=600,
-      dirs=1 if R >= 13 else (2 if R >= 7 else 8), seed=s, minimal=False)
+      dirs=1 if R >= 11 else (2 if R >= 7 else 8), seed=s, minimal=False)
       for R in key_R for s in range(7102, 7114) for m in ('ar', 'loop')])
 write('xext_states_seed.jsonl', [job('R_states_seed_x11', mode='loop', R=R, steps=1000,
       dirs=2 if R >= 7 else 4, seed=s, minimal=False, states=True) for R in key_R for s in range(7102, 7106)])
 write('xext_long_prompt_seed.jsonl', [job('long_prompt_seed_x11', mode='loop', R=R, prompt=p,
-      steps=1600, dirs=1 if R >= 13 else (2 if R >= 7 else 4), seed=s, minimal=False, states=True)
+      steps=1600, dirs=1 if R >= 11 else (2 if R >= 7 else 4), seed=s, minimal=False, states=True)
       for p in (1, 2, 3, 4, 5) for R in key_R for s in (7102, 7103)])
 write('xext_layer.jsonl', [job('layer_x11', mode=m, R=R, steps=400,
       dirs=2 if R >= 7 else 4, no_lp=False, save_layers=','.join(str(i) for i in range(24)))
@@ -97,16 +97,16 @@ for comp in ('attention', 'mlp'):
     rows.append(d)
 write('xext_smoke_component.jsonl', rows)
 write('xext_highR_retry.jsonl', [job('R_sweep', mode=m, R=R, prompt=p, steps=600,
-      dirs=1 if R >= 13 else 2) for p in range(6) for R in range(7, 25) for m in ('ar', 'loop')])
+      dirs=1 if R >= 11 else 2) for p in range(6) for R in range(7, 25) for m in ('ar', 'loop')])
 write('xext_reserve_key.jsonl', [job('R_key_reserve_x11', mode=m, R=R, steps=600,
-      dirs=1 if R >= 13 else (2 if R >= 7 else 8), seed=s, minimal=False)
+      dirs=1 if R >= 11 else (2 if R >= 7 else 8), seed=s, minimal=False)
       for R in key_R for s in range(7114, 7131) for m in ('ar', 'loop')])
 write('xext_reserve_long.jsonl', [job('long_reserve_x11', mode='loop', R=R, prompt=p,
-      steps=1600, dirs=1 if R >= 13 else (2 if R >= 7 else 4), seed=s,
+      steps=1600, dirs=1 if R >= 11 else (2 if R >= 7 else 4), seed=s,
       minimal=False, states=True) for p in range(6) for R in key_R for s in range(7104, 7110)])
 write('xext_reserve_temp.jsonl', [job('temp_reserve_x11', mode='loop', R=R, prompt=p,
-      steps=600, dirs=1 if R >= 13 else (2 if R >= 7 else 4), temp=T, minimal=False)
+      steps=600, dirs=1 if R >= 11 else (2 if R >= 7 else 4), temp=T, minimal=False)
       for p in range(6) for R in (3, 4, 6) for T in (1., 2., 4., 8.)])
 write('xext_reserve_temp_rand.jsonl', [job('temp_reserve_x11_rand', mode='loop', R=R, prompt=p,
-      steps=600, dirs=1 if R >= 13 else (2 if R >= 7 else 4), temp=T, minimal=False)
+      steps=600, dirs=1 if R >= 11 else (2 if R >= 7 else 4), temp=T, minimal=False)
       for p in range(6) for R in (3, 4, 6) for T in (1., 2., 4., 8.)])
