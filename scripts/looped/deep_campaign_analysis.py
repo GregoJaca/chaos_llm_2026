@@ -424,8 +424,10 @@ def make_figures(rows, out, plt):
             vals = np.array([g.get((R,), np.nan) for R in Rs])
             if metric == 'amp': vals = np.log10(np.maximum(vals, 1e-12))
             axes[i, j].imshow(vals[None, :], aspect='auto', cmap=cmap, vmin=lo, vmax=hi)
-            axes[i, j].set_yticks([]); axes[i, j].set_xticks(range(len(Rs)))
-            axes[i, j].set_xticklabels(Rs if len(Rs) <= 17 else Rs[::2], fontsize=7)
+            axes[i, j].set_yticks([])
+            tick_idx = list(range(len(Rs))) if len(Rs) <= 17 else list(range(0, len(Rs), 2))
+            axes[i, j].set_xticks(tick_idx)
+            axes[i, j].set_xticklabels([Rs[k] for k in tick_idx], fontsize=7)
             axes[i, j].grid(False)
             if i == 0: axes[i, j].set_title(PRETTY[tag])
             if j == 0: axes[i, j].set_ylabel(title)
@@ -606,7 +608,7 @@ def make_figures(rows, out, plt):
             # Use the first selected transition cell; layer ordering is the mechanism.
             rr = [r for r in rr if r['path'] == paths[0]]
             layers = sorted(set(int(r['layer']) for r in rr))
-            vals = [finite_med([float(r['log_layer_gain']) for r in rr if int(r['layer']) == l]) for l in layers]
+            vals = [finite_med([float(r['log_layer_gain']) for r in rr if int(r['layer']) == l and r.get('log_layer_gain', '') not in ('', 'nan')]) for l in layers]
             axes[i, j].plot(np.array(layers) / max(layers), vals, color=COLORS[tag] if mode == 'loop' else AR_GRAY,
                             lw=2 if mode == 'loop' else 1.2, ls='-' if mode == 'loop' else '--')
             axes[i, j].axhline(0, color='black', lw=.8)
